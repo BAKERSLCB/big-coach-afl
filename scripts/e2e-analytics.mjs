@@ -203,6 +203,9 @@ async function main() {
         if (await match.isVisible()) break;
         await prompts.first().click();
       }
+      // The first match's intro can still cover the skip pill on a slow phone.
+      const introSkip = page.locator('[data-intro-skip]');
+      await page.addLocatorHandler(introSkip, () => introSkip.tap());
       await skipFromPill(page);
       await page.locator('[data-back-to-club]:visible').first().waitFor({ timeout: 60_000 });
       for (let i = 0; i < 40 && !seen.events.some(e => e.event === 'match_finished'); i++) await wait(500);
@@ -296,6 +299,9 @@ async function main() {
         if (await match.isVisible()) break;
         await prompts.first().click();
       }
+      // The first match's intro can still cover the skip pill on a slow phone.
+      const introSkip = page.locator('[data-intro-skip]');
+      await page.addLocatorHandler(introSkip, () => introSkip.tap());
       await skipFromPill(page);
       await page.locator('[data-back-to-club]:visible').first().waitFor({ timeout: 60_000 }).catch(() => null);
       const writes = () => seen.events.filter((e) => e.event === '$exception' && e.properties?.failure_operation === 'save_write');
