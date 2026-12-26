@@ -11,7 +11,7 @@ const origin = 'https://localhost';
 const key = 'nrlsim.shareStats';
 const failures = [];
 try {
-  for (const scenario of ['failed', 'in-flight', 'other-tab']) {
+  for (const scenario of ['blocked-choice', 'failed', 'in-flight', 'other-tab']) {
     const ctx = await browser.newContext({
       serviceWorkers: 'block', hasTouch: true, viewport: { width: 844, height: 390 },
       userAgent: 'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36',
@@ -30,6 +30,7 @@ try {
       };
     });
     const events = [];
+    let sdkLoads = 0;
     let withdrawn = false;
     let release;
     const hold = new Promise(resolve => { release = resolve; });
@@ -37,6 +38,7 @@ try {
       const req = route.request();
       const url = new URL(req.url());
       if (url.origin === origin) {
+        if (url.pathname.includes('posthogClient-')) sdkLoads++;
         if (url.pathname === '/blank') return route.fulfill({ contentType: 'text/html', body: 'blank' });
         const path = resolve(root, url.pathname === '/' ? 'index.html' : '.' + url.pathname);
         if (!path.startsWith(root + sep)) return route.abort();
@@ -53,10 +55,43 @@ try {
     });
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
+    if (scenario === 'blocked-choice') await page.addInitScript(k => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === k && value === 'yes') {
+          window.failedConsentWrite = true;
+          throw new DOMException('Full', 'QuotaExceededError');
+        }
+        return write.call(this, name, value);
+      };
+      window.choices = [];
+      window.addEventListener('storage', event => {
+        if (event.key === k || event.key === null) window.choices.push(event.newValue);
+      });
+    }, key);
     await page.goto(origin + '/?analytics-probe=handled');
     await page.locator('[data-share-ask]').getByRole('button', { name: 'Share stats' }).click();
     if (await page.locator('[data-nrl-prologue-start]').count()) await page.locator('[data-nrl-back]').click();
     await page.locator('[data-nrl-settings]').first().click();
+    if (scenario === 'blocked-choice') {
+      assert.ok(await page.evaluate(() => window.failedConsentWrite));
+      await page.waitForTimeout(4500);
+      const other = await ctx.newPage();
+      await other.goto(origin + '/blank');
+      await other.evaluate(k => localStorage.setItem(k, 'no'), key);
+      await page.waitForFunction(() => window.choices.includes('no'));
+      await page.evaluate(() => { void Promise.reject(new TypeError('after-no')); });
+      await other.evaluate(() => localStorage.clear());
+      await page.waitForFunction(() => window.choices.includes(null));
+      await page.evaluate(() => { void Promise.reject(new RangeError('after-clear')); });
+      await page.waitForTimeout(1500);
+      release();
+      console.log(scenario, { sdkLoads, events, attempts: await page.evaluate(() => window.attempts) });
+      assert.equal(sdkLoads, 0, 'failed opt-in must leave the SDK unloaded');
+      assert.deepEqual(events, []);
+      await ctx.close();
+      continue;
+    }
     for (let n = 0; n < 150 && !events.some(e => e.code === 'synthetic_probe'); n++) await page.waitForTimeout(100);
     assert.ok(events.some(e => e.name === '$exception' && e.code === 'synthetic_probe'), 'positive control');
     if (scenario === 'other-tab') {

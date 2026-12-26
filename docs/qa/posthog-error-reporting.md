@@ -11,7 +11,9 @@ Run `npm run e2e:analytics` and then `node scripts/e2e-analytics-withdrawal.mjs`
 with the same output directory. To exercise a local Android QA build, pass its
 fake-token dist directory as the script argument. Use a made-up public token
 only. The withdrawal check serves local files and intercepts every external
-request. In each case it first requires a synthetic handled exception, then
+request. A failed consent write must leave the SDK unloaded, including after a
+refusal in another tab and a storage clear. For a stored yes the test first
+requires a synthetic handled exception, then
 withdraws sharing after failure, during a held request or from another tab.
 Reconnect, unload and reload must generate no further attempts.
 

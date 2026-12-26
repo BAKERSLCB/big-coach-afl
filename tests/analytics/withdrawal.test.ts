@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { __analyticsStatus, __resetAnalytics, setShareStats, startErrorReporting, type ClientLoader } from '../../src/analytics';
-import { keepShareChoice } from '../../src/analytics/consent';
+import { keepShareChoice, shareChoice } from '../../src/analytics/consent';
 import { stubLocalStorage } from '../commercial/memStorage';
+import { SHARE_STATS_KEY } from '../../src/core/storageKeys';
 
 const env = { VITE_POSTHOG_KEY: 'phc_TESTtoken0123456789abcdef' };
 const now = (run: () => void) => run();
@@ -47,4 +48,19 @@ it.each(['resolve', 'reject'])('ignores a late %s from an earlier opt-in', async
   await current;
   setShareStats(false);
   expect(stop).toHaveBeenCalledTimes(1);
+});
+
+it('keeps an unrecorded yes off after a cross-tab refusal and storage clear', async () => {
+  const write = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => { throw new Error('quota'); });
+  const load = vi.fn<ClientLoader>();
+  keepShareChoice('yes');
+  write.mockRestore();
+  await startErrorReporting({ env, load, defer: now });
+  expect(load).not.toHaveBeenCalled();
+  localStorage.setItem(SHARE_STATS_KEY, 'no');
+  expect(shareChoice()).toBe('no');
+  localStorage.clear();
+  expect(shareChoice()).not.toBe('yes');
+  keepShareChoice('yes');
+  expect(shareChoice()).toBe('yes');
 });
