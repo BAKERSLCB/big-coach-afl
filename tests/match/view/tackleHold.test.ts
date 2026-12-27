@@ -274,13 +274,13 @@ describe('a highlight in the watched match', () => {
     } finally { pb.destroy(); }
   }, 30000);
 
-  it('drops an unfinished save when the player seeks through it silently (#2008)', () => {
+  it.each([0, 100])('drops an unfinished save on a silent seek to tick %i (#2008)', target => {
     const { pb, offerReplay } = watch(1, 2726);
     try {
       pb.update(50);
       expect(pb.controlPicture.events.some(e => e.detail === 'ankle-tap')).toBe(true);
       const { runner } = pb as unknown as { runner: Runner };
-      runner.seek(100);
+      runner.seek(target);
       runner.step();
       expect(offerReplay).not.toHaveBeenCalled();
     } finally { pb.destroy(); }
