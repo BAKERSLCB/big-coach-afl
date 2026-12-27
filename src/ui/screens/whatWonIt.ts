@@ -252,6 +252,10 @@ export const WON_IT_CSS = `
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px;
   padding: 6px 9px; background: var(--nrl-panel); border-radius: 8px; font-size: 0.8125rem;
 }
+@media (max-height: 390px) {
+  html[data-text-size] .nrl-won:has(.nrl-won-call) { gap: 4px; }
+  html[data-text-size] .nrl-won-call { column-gap: 6px; padding-block: 4px; }
+}
 .nrl-call-time { font-variant-numeric: tabular-nums; color: var(--nrl-muted); }
 .nrl-call-play { display: flex; flex-wrap: wrap; column-gap: 8px; overflow-wrap: anywhere; color: var(--nrl-text-2); }
 .nrl-call-play strong { color: var(--nrl-text); }
