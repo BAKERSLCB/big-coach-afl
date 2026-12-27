@@ -51,8 +51,8 @@ const rake = [
  * there under their own steam. Never freeze a running player onto his mark. */
 export function ruckPicture(p: PitchPicture, player: PlayerSnap, s: Snapshot): PitchPicture {
   const pace = s.ruckPace;
-  if (!pace || s.phase?.kind !== 'ruck' || player.binned || player.absent || player.interchanging) return p;
-  if (p.action === 'ptb' || p.action === 'dummyHalf') return { ...p, ruck: pace };
+  if (s.phase?.kind !== 'ruck' || player.binned || player.absent || player.interchanging) return p;
+  if (pace && (p.action === 'ptb' || p.action === 'dummyHalf')) return { ...p, ruck: pace };
   if (!player.ruckRole || p.possession || (p.action !== 'idle' && p.action !== 'ready')
     || (p.strideFrame ?? -1) >= 0 || !s.ball.holder) return p;
   const near = Math.hypot(player.x - s.ball.x, player.y - s.ball.y);

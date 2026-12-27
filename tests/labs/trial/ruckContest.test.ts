@@ -50,6 +50,8 @@ describe('the drive, the rise and the heel (#2004)', () => {
     const dh = { ...player, ruckRole: 'scoop' as const };
     const marker = { ...player, side: 'away' as const, ruckRole: 'marker' as const };
     expect(ruckPicture(p, dh, s)).toMatchObject({ ruck: 'scoop', possession: false });
+    const { ruckPace: _pace, ...ordinary } = s;
+    expect(ruckPicture(p, dh, ordinary).ruck).toBe('scoop');
     expect(ruckPicture(p, marker, s)).toMatchObject({ ruck: 'marker', possession: false });
     for (const other of [player, { ...dh, x: 22 }, { ...dh, binned: true }, { ...marker, side: player.side }]) {
       expect(ruckPicture(p, other, s)).toBe(p);
@@ -80,7 +82,7 @@ describe('the drive, the rise and the heel (#2004)', () => {
         }
         for (const player of s.players) {
           if (!player.ruckRole) continue;
-          expect(s.ruckPace).toBeDefined();
+          expect(s.contact?.releaseTick).toBeDefined();
           expect(s.players.some(p => p.pose === 'ptb')).toBe(true);
           const p = playerPicture(player, player, s.tick, s.ball.holder, 1, pictureContext(s));
           if (ruckPicture(p, player, s).ruck === player.ruckRole) seen.add(player.ruckRole);

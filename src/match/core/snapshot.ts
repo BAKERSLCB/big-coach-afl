@@ -91,7 +91,7 @@ export interface FallSnap {
 }
 
 export interface PlayerSnap {
-  /** Actual ruck assignments on a quick or slow play-the-ball. Ends when the ball rolls. */
+  /** Actual ruck assignments on a play-the-ball after a tackle. Ends when the ball rolls. */
   ruckRole?: 'scoop' | 'marker';
   side: Side;
   slot: number;

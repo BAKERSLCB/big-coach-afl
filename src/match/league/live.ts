@@ -280,7 +280,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       && b.via === 'kick' && b.t0 === this.phaseSince ? this.players[this.lastKicker] : undefined;
     // Use the current cover and the actual onside markers. A handover or a tap has no pace.
     const pace = ph.kind === 'ruck' && !ph.handover ? ph.pace : null;
-    const waiting = pace && ph.kind === 'ruck' && ph.stage === 'ptb';
+    const waiting = ph.kind === 'ruck' && !ph.handover && ph.stage === 'ptb' && ph.contactStartedTick !== undefined;
     const scoop = waiting && this.dummyHalf(this.attacking);
     const players: PlayerSnap[] = this.players.map((p) => {
       const pending = this.pendingKick && this.players[this.pendingKick.kicker] === p ? this.pendingKick : null;

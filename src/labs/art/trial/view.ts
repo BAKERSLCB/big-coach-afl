@@ -265,7 +265,7 @@ class Drawing {
       const watching = watchKick(handling, player, this.snapshot, this.screenDir, !this.reduced);
       r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
-      if (this.snapshot.ruckPace && !this.reduced && tiles.size === 88) {
+      if ((player.ruckRole || this.snapshot.ruckPace) && !this.reduced && tiles.size === 88) {
         r.picture = ruckPicture(r.picture, player, this.snapshot);
       }
       r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
