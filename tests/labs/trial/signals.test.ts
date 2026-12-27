@@ -3,6 +3,9 @@ vi.mock('phaser', () => ({ default: { Scenes: { Events: { SHUTDOWN: 'shutdown' }
 import { TrialView } from '../../../src/labs/art/trial/view';
 import { Tiles } from '../../../src/labs/art/trial/tiles';
 import { scene, sheet } from './scene';
+import { DEFAULT_AWAY, DEFAULT_HOME, labSheet, withPlays } from '../../../src/match/lab/sheets';
+import { DEFAULT_ROTATION } from '../../../src/match/league/bench';
+import { LEGS_ENERGY } from '../../../src/match/league/fatigue';
 import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
 import { LiveSim } from '../../../src/match/league/live';
 import { signalPicture, signals, type Signal } from '../../../src/labs/art/trial/signals';
@@ -50,6 +53,49 @@ describe('reading an overlap in open play (#2005)', () => {
       chase.x = 40 - dir * 3;
       expect(signals(s)).toBeUndefined();
     }
+  });
+
+  it('sees a marked runner behind the ball and rejects a defender sprinting away from the play', () => {
+    for (const dir of [1, -1] as const) {
+      const { c, runner, chase, s } = passage(dir);
+      runner.x = c.x - 6 * dir;
+      chase.x = c.x - dir;
+      chase.y = runner.y;
+      chase.headX = -dir;
+      expect(signals(s)).toBeUndefined();
+      chase.x = c.x - 2 * dir;
+      chase.y = c.y + 9;
+      chase.headX = .6 * dir;
+      chase.headY = .8;
+      s.openRun!.through = true;
+      s.tick = 41;
+      expect(signals(s)).toBeUndefined();
+      chase.headY = -.8;
+      expect(signals(s)).toEqual({ chase });
+    }
+  });
+
+  it.each([[7, 'play'], [1, 'tackle']] as const)('yields the intercepted pass on seed %i to the next %s', (seed, phase) => {
+    const side = (club: string) => withPlays({ ...labSheet(club), rotation: DEFAULT_ROTATION }, undefined);
+    const sim = new LiveSim(side(DEFAULT_HOME), side(DEFAULT_AWAY), seed, {
+      touchJudges: true, scuffles: { mode: 'occasional' }, energy: LEGS_ENERGY.fresh, weather: 'clear', calls: [],
+    });
+    let before = sim.snapshot();
+    while (!sim.finished && sim.tick < 4000) {
+      sim.step();
+      const s = sim.snapshot();
+      if (!s.events.some(e => e.kind === 'intercept')) { before = s; continue; }
+      const interceptor = before.ball.flight?.receiver;
+      expect(before.ball.flight?.via).toBe('pass');
+      expect(signals(before)).toBeUndefined();
+      expect(s.phase?.kind).toBe(phase);
+      expect(interceptor).toMatchObject(s.ball.holder!);
+      // The first receiver steps on the catch. The other is wrapped immediately.
+      expect(phase === 'play' ? s.interception?.player : s.contact?.carrier).toEqual(interceptor);
+      expect(signals(s)).toBeUndefined();
+      return;
+    }
+    throw new Error('No intercepted pass in this passage');
   });
 
   it('stays quiet for an unavailable man, a covered pass, a scripted decoy or a whistle', () => {

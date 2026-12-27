@@ -25,8 +25,10 @@ function covered(s: Snapshot, runner: PlayerSnap, carrier: PlayerSnap, dir: numb
     if (d.side === runner.side || d.absent || d.binned || d.pose === 'down') return false;
     const gap = d.y - runner.y;
     if ((d.x - runner.x) ** 2 + gap ** 2 < 4 ** 2) return true;
-    const ahead = (d.x - carrier.x) * dir;
-    return ahead >= 0 && ahead <= 13 && Math.abs(gap) < 2.5 && available(d);
+    // The runner's lane begins at his feet. A defender between him
+    // and the passer can cover it even from behind the ball.
+    return (d.x - runner.x) * dir >= 0 && (d.x - carrier.x) * dir <= 13 &&
+      Math.abs(gap) < 2.5 && available(d);
   });
 }
 
@@ -54,9 +56,10 @@ export function signals(s: Snapshot): Signals | undefined {
     if (p.side !== c.side) {
       // A committed chaser leans into the run. Inside tackling distance
       // his guard, tackle or dive must be free to take over.
+      if (!openRun.through || depth <= 0 || p.headX * dir <= .55 || p.speed <= 4) continue;
       const d = depth * depth + width * width;
-      if (openRun.through && depth > 0 && p.headX * dir > .55 && p.speed > 4 &&
-          d > 4.5 ** 2 && d < 15 ** 2 && d < chase) {
+      const towards = p.headX * (c.x - p.x) + (p.headY ?? 0) * (c.y - p.y);
+      if (d > 4.5 ** 2 && d < 15 ** 2 && d < chase && towards > .2 * Math.sqrt(d)) {
         out.chase = p;
         chase = d;
       }
