@@ -3,7 +3,18 @@ import type { Signals } from '../../../match/view/support';
 import { screenHeading } from '../../../match/view/screenFacing';
 import type { PitchPicture } from './pose';
 
-export type Signal = 'ask' | 'askBack' | 'point' | 'pointBack' | 'chase';
+export type Signal = 'ask' | 'askBack' | 'point' | 'pointBack' | 'chase' | 'saveLift' | 'saveFist' | 'saveDrop';
+
+/** A single fist on the way back into place, with no new footwork. */
+export function savePicture(p: PitchPicture, player: PlayerSnap, s: Snapshot): PitchPicture {
+  if (player.heldUpRelease === undefined || s.phase?.kind !== 'set-piece' || s.contact || player.who !== p.who ||
+      p.possession || p.stop || p.jink !== undefined || p.stand || player.absent || player.binned || player.interchanging ||
+      player.fall || player.miss || (player.pose !== 'idle' && player.pose !== 'run') ||
+      (s.ball.holder?.side === player.side && s.ball.holder.slot === player.slot) || (p.action !== 'idle' && p.action !== 'run')) return p;
+  const age = s.tick - player.heldUpRelease;
+  if (age < 0 || age >= 12) return p;
+  return { ...p, signal: age < 3 ? 'saveLift' : age < 8 ? 'saveFist' : 'saveDrop' };
+}
 
 export function signalPicture(p: PitchPicture, player: PlayerSnap, read: Signals, screenDir: number, ball: Snapshot['ball']): PitchPicture {
   if (p.possession || p.tired === 2 || p.stand || p.jink !== undefined || p.stop ||

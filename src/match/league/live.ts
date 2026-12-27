@@ -465,6 +465,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const heldUp = contact.outcome === 'held-up' && this.tick < contact.releaseTick! && c
         && (ph.kind === 'set-piece' || ph.kind === 'half-time' || ph.kind === 'full-time')
         && contact.defenders.every(d => this.at(d.side, d.slot).key === d.who);
+      // The first defender is the man the held-up call names. Let him
+      // acknowledge it once he is up and only during this restart.
+      if (contact.outcome === 'held-up' && ph.kind === 'set-piece' && ph.t0 === contact.resolvedTick &&
+          contact.releaseTick !== undefined && this.tick >= contact.releaseTick) {
+        const saved = contact.defenders[0];
+        const man = saved && players.find(p => p.side === saved.side && p.slot === saved.slot && p.who === saved.who);
+        if (man && !man.binned && !man.interchanging && (man.pose === 'run' || man.pose === 'idle') &&
+            (man.side !== ball.holder?.side || man.slot !== ball.holder.slot)) man.heldUpRelease = contact.releaseTick;
+      }
       if (holding || escaping || offloading || heldUp) snap.contact = { ...contact,
         phaseTick: ph.kind === 'ruck' || ph.kind === 'tackle' ? ph.t0 : contact.resolvedTick ?? contact.startedTick,
         ...(ph.kind === 'ruck' && ph.stage !== 'dh' ? { releaseTick: ph.stage === 'down' ? ph.t0 + ph.down : ph.t0 } : {}),

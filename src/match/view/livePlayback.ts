@@ -48,7 +48,7 @@ import { awardCaption, CallerCGeneral, oneToBeat, takesLead } from '../../fx/cal
 import { callerReplay, type CallerContext } from '../../fx/callerC';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
-import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
+import { DefensiveReplay, HighlightCalls, finishCall, type ReplayCall } from './highlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
 import { followChase, type Chase } from './chase';
 import { SHOT_MAX_SPEED, shotHeld, shotPace, tryShot, type TryShot } from './tryShot';
@@ -417,6 +417,7 @@ export class LivePlayback {
   /** The replay's own kick watch: the live one only goes forward (N15.3's note). */
   private readonly replayKicks = new KickWatch();
   private readonly highlights: HighlightCalls;
+  private readonly defensiveReplay = new DefensiveReplay();
   /** Finish the dive before offering it. A replay can only show ticks already played. */
   private pendingSave: ReplayCall | null = null;
   private standsSeen = 0;
@@ -1466,6 +1467,9 @@ export class LivePlayback {
   }
 
   private finishHighlights(): void {
+    const silent = this.skipping || !this.runner.onEvents || !!this.pendingSave;
+    const win = this.defensiveReplay.step(this.runner.cur, silent);
+    if (win) this.offerHighlight(win.tick, win.call);
     if (this.pendingSave && (this.skipping || this.sim.phaseKind !== 'tackle')) {
       if (!this.skipping) this.offerHighlight(this.runner.tick, this.pendingSave);
       this.pendingSave = null;
