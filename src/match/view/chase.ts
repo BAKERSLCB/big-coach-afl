@@ -4,9 +4,12 @@ import { FIELD_LENGTH, toFieldPt } from '../core/field';
 import type { PlayerSnap, SimEvent, Snapshot } from '../core/snapshot';
 import { kickFrame, type Frame, type WorldPt } from './kickLayer';
 import { HALF_BREAK } from './lineBreak';
+import { BUMP_TICKS, STRIP_TICKS } from './contactLayout';
 
 export interface Chase {
   started: number;
+  showFrom: number;
+  /** Negative while the runner is still sharing the bump or strip picture. */
   age: number;
   dir: 1 | -1;
   carrier: PlayerSnap;
@@ -38,7 +41,7 @@ function covering(s: Snapshot, carrier: PlayerSnap, dir: number, previous?: Play
  * follow the same man, including his sheet ID, one simulation tick at a time. */
 export function followChase(s: Snapshot, previous: Chase | null, event?: SimEvent): Chase | null {
   const { openRun, ball } = s;
-  if (!openRun?.through || !ball.holder || ball.flight || s.contact || s.phase?.kind !== 'play' ||
+  if (!openRun?.through || !ball.holder || ball.flight || s.phase?.kind !== 'play' ||
       s.attacking !== ball.holder.side) return null;
   const { side, slot } = ball.holder;
   const carrier = s.players.find(p => p.side === side && p.slot === slot);
@@ -51,7 +54,18 @@ export function followChase(s: Snapshot, previous: Chase | null, event?: SimEven
   } else if (!previous || s.tick < previous.started || previous.dir !== dir ||
       previous.carrier.side !== side || previous.carrier.slot !== slot || previous.carrier.who !== carrier.who) return null;
   const started = previous?.started ?? s.tick;
-  return { started, age: s.tick - started, dir, carrier, cover: covering(s, carrier, dir, previous?.cover) };
+  // A resolved bust stays in the snapshot for twenty ticks. If he breaks
+  // the line in that interval, keep the one event and let the bump finish.
+  let showFrom = previous?.showFrom ?? started;
+  const c = s.contact;
+  if (c && c.outcome !== 'offload') {
+    if ((c.outcome !== 'break-tackle' && c.outcome !== 'strip') || c.resolvedTick === undefined) return null;
+    const runner = c.outcome === 'strip' ? c.defenders[0] : c.carrier;
+    if (runner?.side === side && runner.slot === slot && runner.who === carrier.who) {
+      showFrom = Math.max(showFrom, c.resolvedTick + (c.outcome === 'strip' ? STRIP_TICKS : BUMP_TICKS));
+    }
+  }
+  return { started, showFrom, age: s.tick - showFrom, dir, carrier, cover: covering(s, carrier, dir, previous?.cover) };
 }
 
 /** The runner's middle and his whole stride get first claim on the clear

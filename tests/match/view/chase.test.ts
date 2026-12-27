@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { shirtForSeat, shirtSide } from '../../../src/art/match/crowd';
 import { crowdSeats, CLASSIC_GROUND } from '../../../src/art/match/stadium';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, toFieldPt } from '../../../src/match/core/field';
 import type { PlayerSnap, SimEvent, Snapshot } from '../../../src/match/core/snapshot';
@@ -105,11 +106,19 @@ describe.each([1, -1] as const)('one clean break, direction %i (#2007)', dir => 
           expect(watchChase({ ...row, age: 0 }, seat, 'home', 0)).not.toBe(8);
           expect(watchChase(row, seat, 'home', 3)).toBe(3);
           expect(watchChase(row, seat, 'home', 5)).toBe(5);
-          expect(watchChase(row, seat, 'away', 0)).toBe(seat.r <= .48 ? 8 : 0);
+          if (watchChase(row, seat, 'away', 0) === 8) expect(watchChase(row, seat, 'home', 0)).toBe(8);
         }
       }
     }
   });
+});
+
+it('lets a neutral fan get up and a home fan stay seated regardless of the shirt assignment', () => {
+  const row = { ...frontRow(start(play().s)!), age: 16 };
+  const seats = crowdSeats().map(seat => ({ ...seat, gx: row.gx, gy: -2 }));
+  const byShirt = (side: 'home' | null) => seats.filter(seat => shirtSide(shirtForSeat(seat)) === side)
+    .map(seat => watchChase(row, seat, side, 0));
+  for (const side of ['home', null] as const) expect(new Set(byShirt(side))).toEqual(new Set([0, 8]));
 });
 
 it('keeps empty, exiting and binned seats out of the two bench reactions', () => {

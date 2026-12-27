@@ -1321,7 +1321,7 @@ export class LivePlayback {
   /** One cue for the picture and the ground. Use the speed the coach chose,
    * even if a key moment has briefly slowed a fast match. */
   get chase(): Chase | null {
-    if (!this.pursuit || this.speed > 2 || this.replayGate !== 'off' || this.skipping || this.awaitingSkip ||
+    if (!this.pursuit || this.pursuit.age < 0 || this.speed > 2 || this.replayGate !== 'off' || this.skipping || this.awaitingSkip ||
         this.finishEmitted || this.chaseMotion?.matches || this.runner.tick < this.pursuit.started) return null;
     return this.pursuit;
   }

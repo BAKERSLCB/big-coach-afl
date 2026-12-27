@@ -120,6 +120,27 @@ function frames(pb: LivePlayback, until: () => boolean, max = 400_000): number {
 
 const sim = (pb: LivePlayback) => (pb as unknown as { sim: { phaseKind: string; matchSeconds: number } }).sim;
 
+it.each([[5, 2888, 2889, 2972, 'tackle'], [13, 1882, 1882, 1959, 'try']] as const)(
+  'keeps the clean break after a bust on seed %i (#2007)', (seed, at, visible, end, phase) => {
+    const pb = playback(false, 1, seed);
+    const { runner } = pb as unknown as { runner: Runner };
+    runner.seek(at);
+    expect(runner.cur.events.some(e => e.kind === 'line-break')).toBe(true);
+    expect(runner.cur.contact?.outcome).toBe('break-tackle');
+    if (at < visible) { expect(pb.chase).toBeNull(); runner.step(); }
+    expect(pb.chase?.started).toBe(at);
+    expect(pb.chase?.age).toBe(0);
+    while (runner.tick < end - 1) {
+      runner.step();
+      expect(pb.chase?.age).toBe(runner.tick - visible);
+    }
+    runner.step();
+    expect(pb.controlPhase).toBe(phase);
+    expect(pb.chase).toBeNull();
+    pb.destroy();
+  },
+);
+
 it('rebuilds the same chase and yields to speed, replay, motion and skip (#2007)', async () => {
   const motion = { matches: false };
   vi.stubGlobal('window', { matchMedia: () => motion });

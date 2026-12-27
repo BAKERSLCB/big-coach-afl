@@ -1,3 +1,4 @@
+import { noise2 } from '../../art/pixel';
 import type { CrowdPose } from '../../art/match/crowd';
 import { RING, TIER_D, type CrowdSeat } from '../../art/match/stadium';
 import { FIELD_LONG, FIELD_WIDE, fieldToGrid } from '../../scenes/matchField';
@@ -17,7 +18,6 @@ export function frontRow(chase: Chase) {
 export function watchChase(row: ReturnType<typeof frontRow>, seat: CrowdSeat, side: Side | null, pose: CrowdPose): CrowdPose {
   if (pose !== 0 && pose !== 1) return pose;
   const { gx, gy, r } = seat;
-  if (r > (side === row.side ? .85 : side ? .48 : .35)) return pose;
   const depth = Math.max(-gy, gy - FIELD_WIDE);
   const along = (gx - row.gx) * row.dir;
   const sideline = depth >= RING && depth < RING + TIER_D * 2;
@@ -27,7 +27,11 @@ export function watchChase(row: ReturnType<typeof frontRow>, seat: CrowdSeat, si
     const end = row.dir === 1 ? gx - FIELD_LONG : -gx;
     if (end < RING || end > RING + TIER_D * 2 || along > 9 || Math.abs(gy - row.gy) > 3.8) return pose;
   }
-  const delay = Math.floor(r * 6);
+  // The shirt colour already uses r. Draw a separate stable value so a
+  // neutral can still stand and a local can stay in his seat.
+  const id = Math.floor(r * 1e6);
+  if (noise2(id, 13, 29) > (side === row.side ? .85 : side ? .48 : .35)) return pose;
+  const delay = Math.floor(noise2(id, 14, 29) * 6);
   if (row.age < delay) return pose;
   return row.age < delay + 5 || along > (sideline ? 3.4 : 7) ? 6 : 8;
 }
