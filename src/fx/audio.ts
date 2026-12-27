@@ -20,6 +20,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 //    pointer/key listener that resume()s it on the first user gesture.
 
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
+import { devCalls } from './callerCGeneral';
 import { currentTrial } from '../labs/callerTrial';
 import { syncDevMarker } from '../labs/marker';
 import { callerCEnabled, commentaryMode, devCommentaryOn, devSettingsEntryVisible, setCommentaryMode } from '../labs/flags';
@@ -532,7 +533,9 @@ export class AudioEngine {
     if (!this.ctx) return null;
     try {
       const trial = currentTrial();
-      if (trial && url.startsWith(import.meta.env.BASE_URL + 'audio/caller-c/')) {
+      const prefix = import.meta.env.BASE_URL + 'audio/caller-c/';
+      if (trial && url.startsWith(prefix)
+        && !(devCommentaryOn() && devCalls.some(key => url === prefix + key + '.m4a'))) {
         const clip = trial.clips.get(url);
         // decodeAudioData takes ownership. Keep the verified original for later matches.
         return clip && !signal?.aborted ? await this.decodePilotClip(this.ctx, clip.slice(0), signal) : null;
