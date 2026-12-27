@@ -8,7 +8,9 @@ import { advanceContactAnimation } from '../../../src/match/view/contactAnimatio
 import { frameKey, matchCast } from '../../../src/labs/art/trial/frame';
 import { matchPose, type PitchPicture } from '../../../src/labs/art/trial/pose';
 import { ruckPicture } from '../../../src/labs/art/trial/ruck';
-import { sheet } from './scene';
+import { TrialView } from '../../../src/labs/art/trial/view';
+import { Tiles } from '../../../src/labs/art/trial/tiles';
+import { scene, sheet } from './scene';
 
 const sheets = { home: sheet('H'), away: sheet('A') };
 const person = [...matchCast(sheets).home.values()][0]!;
@@ -60,6 +62,49 @@ describe('the drive, the rise and the heel (#2004)', () => {
       expect(ruckPicture(busy, dh, s)).toBe(busy);
     }
     expect(ruckPicture(p, dh, { ...s, phase: { kind: 'play', since: 20 } })).toBe(p);
+  });
+
+  it('honours motion changes on a paused ruck and keeps one ball through the roll', () => {
+    const preference = { matches: false };
+    vi.stubGlobal('window', { matchMedia: () => preference });
+    const output = scene({ contact: true });
+    const view = new TrialView(output.surface, sheets);
+    const frames = vi.spyOn(Tiles.prototype, 'prepare');
+    try {
+      view.drawing.select(88);
+      const sim = new LiveSim(sheets.home, sheets.away, 1);
+      let previous = sim.snapshot();
+      while (sim.tick < 4000 && !sim.finished) {
+        sim.step();
+        const now = sim.snapshot();
+        if (previous.ruckPace && previous.ball.holder && now.ball.flight?.via === 'roll') {
+          const draw = (s: Snapshot, reduced: boolean) => {
+            preference.matches = reduced;
+            frames.mockClear();
+            view.draw(previous, s, 1);
+            expect(view.drawing.report().reason).toBe('trial');
+            const pictures = frames.mock.calls.map(([, , p]) => p);
+            expect(pictures.filter(p => p.possession).length + Number(output.ballSprite.visible)).toBe(1);
+            return pictures;
+          };
+          const heel = draw(previous, false).find(p => p.action === 'ptb');
+          expect(heel?.ruck).toBe(previous.ruckPace);
+          expect(draw(previous, true).some(p => p.ruck)).toBe(false);
+          expect(draw(previous, false).find(p => p.action === 'ptb')).toEqual(heel);
+          for (const reduced of [true, false]) {
+            expect(draw(now, reduced).some(p => p.possession)).toBe(false);
+            expect(output.ballSprite.visible).toBe(true);
+          }
+          return;
+        }
+        previous = now;
+      }
+      throw new Error('No paced roll in the recorded passage');
+    } finally {
+      frames.mockRestore();
+      view.drawing.dispose(false);
+      vi.unstubAllGlobals();
+    }
   });
 
   it('reconstructs effort and assignments on actual rucks with no earlier pictures', () => {
