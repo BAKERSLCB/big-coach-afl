@@ -1467,18 +1467,18 @@ export class LivePlayback {
   }
 
   private finishHighlights(): void {
-    const silent = this.skipping || !this.runner.onEvents || !!this.pendingSave;
-    const win = this.defensiveReplay.step(this.runner.cur, silent);
+    const silent = this.skipping || !this.runner.onEvents;
+    const win = this.defensiveReplay.step(this.runner.cur, silent || !!this.pendingSave);
     if (win) this.offerHighlight(win.tick, win.call);
-    if (this.pendingSave && (this.skipping || this.sim.phaseKind !== 'tackle')) {
-      if (!this.skipping) this.offerHighlight(this.runner.tick, this.pendingSave);
+    if (this.pendingSave && (silent || this.sim.phaseKind !== 'tackle')) {
+      if (!silent) this.offerHighlight(this.runner.tick, this.pendingSave);
       this.pendingSave = null;
     }
     const stands = this.sim.goalLineStands;
     while (this.standsSeen < stands.length) {
       const { side, sets, outcome } = stands[this.standsSeen++]!;
       const heldOnLast = outcome === 'held-up' && this.runner.cur.events.some(e => e.kind === 'handover');
-      if (!this.skipping && (heldOnLast || outcome === 'turnover' || outcome === 'strip' || outcome === 'error')) {
+      if (!silent && (heldOnLast || outcome === 'turnover' || outcome === 'strip' || outcome === 'error')) {
         this.opts.overlay?.lineHeld?.(side === 'home' ? 'away' : 'home', sets);
       }
     }

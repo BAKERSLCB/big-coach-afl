@@ -274,6 +274,18 @@ describe('a highlight in the watched match', () => {
     } finally { pb.destroy(); }
   }, 30000);
 
+  it('drops an unfinished save when the player seeks through it silently (#2008)', () => {
+    const { pb, offerReplay } = watch(1, 2726);
+    try {
+      pb.update(50);
+      expect(pb.controlPicture.events.some(e => e.detail === 'ankle-tap')).toBe(true);
+      const { runner } = pb as unknown as { runner: Runner };
+      runner.seek(100);
+      runner.step();
+      expect(offerReplay).not.toHaveBeenCalled();
+    } finally { pb.destroy(); }
+  });
+
   it('offers the ankle tap after the fall and returns to exactly the same live tick, score and event log', () => {
     const roar = vi.fn();
     const off = bus.on('match:try-saved', roar);
