@@ -1,8 +1,8 @@
 import { CENTRE, FOOT } from '../../../art/prototype/player';
 import type { CarryPose } from '../chibi/carry';
 import { sum, type P } from '../chibi/ink';
+import type { TryFinish } from '../../../match/view/tryFinish';
 
-export type TryFinish = 'nearCorner' | 'farCorner' | 'posts';
 export const TRY_LANDING = 8;
 const SLIDE_STOP = 13;
 const GROUND_BALL = 4 * FOOT - 11;

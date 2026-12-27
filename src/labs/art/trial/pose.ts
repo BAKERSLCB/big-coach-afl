@@ -1,7 +1,7 @@
 import { CENTRE, FOOT, WIDTH } from '../../../art/prototype/player';
 import { momentHandoff } from '../../../art/match/moments';
 import { finishPose } from './finish';
-import type { TryFinish } from './tryDive';
+import type { TryFinish } from '../../../match/view/tryFinish';
 import { aerialPose } from './aerial';
 import { expression, isMoment, momentPose, palmOff } from './moments';
 import type { PlayerSnap } from '../../../match/core/snapshot';

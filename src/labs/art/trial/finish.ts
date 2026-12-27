@@ -4,12 +4,12 @@ import { stance, type CarryPose } from '../chibi/carry';
 import type { ChibiLook } from '../chibi/identity';
 import { sum, type P } from '../chibi/ink';
 import { CENTRE } from '../../../art/prototype/player';
-import { FIELD_LENGTH, FIELD_WIDTH, MID_X, MID_Y } from '../../../match/core/field';
-import { inBonusZone, postsFor } from '../../../match/league/goals';
+import { MID_X } from '../../../match/core/field';
+import { finishAt } from '../../../match/view/tryFinish';
 import type { TryCheer } from '../../../match/view/tryCheer';
 import type { PitchPicture } from './pose';
 import type { Sight } from './sight';
-import { tryDivePose, tryDiveLift, type TryFinish } from './tryDive';
+import { tryDivePose, tryDiveLift } from './tryDive';
 export { TRY_LANDING, tryDiveTravel } from './tryDive';
 
 const CHEER_START = 20;
@@ -40,16 +40,6 @@ export class CornerView {
     for (const [item, depth] of this.changed) item.setDepth(depth);
     this.changed.clear();
   }
-}
-
-/** A visual reach within six metres of a flag. The centre finish uses
- * the exact bonus-zone boundary. Neither test awards points. */
-function finishAt(player: PlayerSnap): TryFinish | undefined {
-  const dir = player.x < MID_X ? -1 : 1;
-  if (inBonusZone(player, postsFor(dir, FIELD_LENGTH, MID_Y), dir)) return 'posts';
-  if (player.y <= 6) return 'farCorner';
-  if (player.y >= FIELD_WIDTH - 6) return 'nearCorner';
-  return undefined;
 }
 
 /** Only the awarded scorer gets this sequence. A held-up carrier or a dive
