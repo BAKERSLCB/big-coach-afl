@@ -1,0 +1,48 @@
+# Watching your Nines side
+
+**27 December 2026 · Agreed direction, first ten in development.** [Tracker #2003](https://github.com/ch-leon/nrl-sim/issues/2003) · [Roadmap](../../hub/roadmap.md) · [Existing player art](../2026-12-chibi-art-and-animation.md)
+
+The winger has one hand up. Your half shows the ball and goes himself. The fullback gets across and saves it. Watch again. Were you screaming for the pass before the half even turned? That's the test. You should be able to read a choice, see what it cost and recognise your own players in the passage.
+
+These are sixteen design briefs. Each describes a first useful change, a direction for later work and what to watch to judge it. The tracker and linked PRs record delivery. The descriptions below include work beyond this first pass.
+
+## First ten changes
+
+| Priority | What to watch | Work |
+|---|---|---|
+| 1 | Who won the first impact and where did the defender plant? | [Tackles #2004](https://github.com/ch-leon/nrl-sim/issues/2004) |
+| 2 | Is the defence ready by the time the hooker collects? | [Ruck #2004](https://github.com/ch-leon/nrl-sim/issues/2004) |
+| 3 | Who wants it even when the pass never comes? | [Support #2005](https://github.com/ch-leon/nrl-sim/issues/2005) |
+| 4 | Who sees the overlap and who has to chase? | [Defence #2005](https://github.com/ch-leon/nrl-sim/issues/2005) |
+| 5 | Did he step, fend or tear free? | [Skills #2006](https://github.com/ch-leon/nrl-sim/issues/2006) |
+| 6 | How did he get it down at the flag or under the posts? | [Finishes #2006](https://github.com/ch-leon/nrl-sim/issues/2006) |
+| 7 | Can the covering defender get there? | [Camera #2007](https://github.com/ch-leon/nrl-sim/issues/2007) |
+| 8 | Which defender deserves to see that again? | [Stops and replays #2008](https://github.com/ch-leon/nrl-sim/issues/2008) |
+| 9 | Did the hill and the bench see the chance before the result? | [Anticipation #2007](https://github.com/ch-leon/nrl-sim/issues/2007) |
+| 10 | Which call or piece of training showed up, and how did it end? | [Coaching #2009](https://github.com/ch-leon/nrl-sim/issues/2009) |
+
+The camera and spectators share the same clean break, so 7 and 9 travel together. Review each change against its own issue. Leave rule changes, new saves and wider season features for separate decisions.
+
+## Sixteen plans
+
+| On the field | Around the match |
+|---|---|
+| [1. Skill moves](01-skills.md) | [9. Emotion and personality](09-personality.md) |
+| [2. Contact and momentum](02-contact.md) | [10. Crowd, bench and officials](10-ground.md) |
+| [3. The ruck](03-ruck.md) | [11. Venues and club growth](11-venues.md) |
+| [4. Support and defensive communication](04-support.md) | [12. Weather and wear](12-weather.md) |
+| [5. Try finishes](05-finishes.md) | [13. Broadcast and replay](13-broadcast.md) |
+| [6. Defensive heroes](06-defence.md) | [14. Coaching and training](14-coaching.md) |
+| [7. Kicking and the oval ball](07-kicking.md) | [15. Between plays](15-stoppages.md) |
+| [8. Camera and big moments](08-direction.md) | [16. Rare bits of cheek](16-cheek.md) |
+
+## How to judge a change
+
+Start with a full match at normal speed and sound off. Pick the moment before the popup. Who's available, who's committed and where's the ball? Check an ordinary carry between the highlights. With two short halves and five tackles to work with, a quiet second is worth protecting.
+
+1. **Compare the same play.** Record revision, seed, teams, tick, settings and viewport. Use Match Lab for the players and a watched career for the camera, bench, report and controls. On [the starting revision](https://github.com/ch-leon/nrl-sim/commit/0e3eca3b90c029b262ec3d5894e47416fe2c6976), `#lab?seed=1` shows group contact at 147, the roll sequence at 157, pickup at 172 and a big hit at 319. Re-find the events if main changes.
+2. **Show both endings.** Include a stopped runner, a call that fails, a decoy and a clean win. Reverse the direction, seek into the action, pause and repeat at ×2 and ×4. Test a mid-play change to Reduce Motion. Keep one ball and the same people, score, clock and possession.
+3. **Keep the match playable.** Check a small landscape phone and a larger view, with commentary and coaching controls. Check frame cost, texture reuse, skip, restore, replay and the next restart. Log actual device evidence separately from browser emulation. Keep screenshots in review artifacts.
+4. **Protect the rules.** The simulation owns identities, positions, timing, choices and results. Use current or already witnessed events only. Keep simulation random draws, headless results and career settlements unchanged. Any new law or balance change needs a separate issue, [rules spec](../../specs/BAK-208-match-rules-and-skills.md) and [balance plan](../../../balance/README.md).
+
+The work builds on the [earlier seven plays](../../project/records/workspace-pages/match-sim-improvements-seven-plays-to-review.md) and [big moments](../../specs/match-big-moments.md). Keep outstanding phone, accessibility and performance findings visible in their original issues.

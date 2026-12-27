@@ -1,11 +1,13 @@
 # Roadmap
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 Status checked against GitHub on 7 Nov 2026. Merged tooling is not the same as a
 live gameplay change; work still open below has not shipped.
 
 ## Now
+
+- **[Watching your Nines side](../plans/watched-nines/README.md).** Sixteen match-day plans and the [first ten changes](https://github.com/ch-leon/nrl-sim/issues/2003), from first contact to the play that shows what training and coaching did. Start with a tackle and follow the ball all the way to the next runner.
 
 - **Launch scope agreed 26 December.** Develop, tune and test [Normal Management](../specs/1313-roguelite-start.md) for public careers. Maintain existing saves. Keep Roguelite behind Developer Settings. Verify [one purchase and restore per storefront](marketing.md#pricing) before charging. Defer cross-platform sales until ownership and cloud saves work across devices.
 
