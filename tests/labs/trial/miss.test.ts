@@ -104,7 +104,14 @@ describe('live sidesteps and fends', () => {
       expect(press.farHand).toBe('palm');
       expect([press.centre, press.carry.wrist, press.near.ankle, press.far.ankle])
         .toEqual([base.centre, base.carry.wrist, base.near.ankle, base.far.ankle]);
-      if (behind) expect(press.look).toBe('behind');
+      if (behind) {
+        expect(press.look).toBe('behind');
+        for (const facing of ['front', 'side', 'back'] as const) for (const frame of [2, 3, 4]) {
+          const q = matchPose(person.look, { ...p, frame, facing, fendAim: [36, 84] }, 0);
+          expect(q.free.shoulder[0] - q.carry.shoulder[0]).toBeGreaterThan(facing === 'side' ? 10 : 20);
+          if (frame !== 3) expect(q.free.wrist[0]).toBeGreaterThan(q.centre[0] + 15);
+        }
+      }
       expect(matchPose(person.look, { ...p, frame: 5 }, 0)).toEqual(base);
       const other = { ...p, fendAim: [152 - aim[0], aim[1]] as [number, number] };
       expect(frameKey(person, p, 0, 88)).not.toBe(frameKey(person, other, 0, 88));

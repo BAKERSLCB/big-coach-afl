@@ -257,6 +257,9 @@ function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1, low = false,
   // The elbow follows the shoulder partway. The grip, oval and boots stay put.
   q.carry.elbow = sum(q.carry.elbow, lean * .5, (drop - roll * .35) * .5);
   if (burst) {
+    // Tuck the elbow as the torso crosses the planted foot. The rear
+    // painter swings that elbow 20 units back from shoulder + 8.
+    if (q.backswing) q.backswing = Math.max(0, Math.min(q.backswing, (q.carry.shoulder[0] - 9) / 20));
     // The weight transfers to the other foot halfway through the cut.
     // Drive the freed knee up, without pulling the sole off its mark.
     const free = phase < 2 ? q.far : q.near;
@@ -280,20 +283,24 @@ function sidestep(q: CarryPose, phase: 0 | 1 | 2 | 3, side: -1 | 1, low = false,
 function meetFend(q: CarryPose, p: PitchPicture, target: P) {
   const side = target[0] < CENTRE * 4 ? -1 : 1;
   const load = p.frame === 2, press = p.frame === 3;
-  const lean = side * (load ? -5 : press ? 5 : 1);
+  const lean = side < 0 ? (load ? -3 : press ? -13 : -6) : load ? -5 : press ? 5 : 1;
   const dip = load ? 6 : p.lowEscape ? 4 : 0;
   turnShoulders(q, p.facing, lean, dip, side * (load ? -8 : press ? 12 : 4));
   q.carry.elbow = sum(q.carry.elbow, lean * .5, dip * .5);
-  q.free.shoulder = sum(q.neck, side * (p.facing === 'side' ? 9 : 15), 8);
-  if (side < 0) q.look = 'behind';
+  if (side < 0) {
+    // Rotate the far shoulder inwards. The free arm reaches across the
+    // back of the jersey instead of originating on the carrying shoulder.
+    q.look = 'behind';
+    q.free.shoulder = blend(q.free.shoulder, sum(q.neck, 6, 5), press ? .7 : .4);
+  }
   if (load) {
-    reach(q.free, sum(q.free.shoulder, side * 6, 15), -side * 13, 4);
+    reach(q.free, sum(q.free.shoulder, 6, 15), -side * 13, 4);
   } else if (press) {
     const x = Math.max(18, Math.min(4 * WIDTH - 18, target[0] - side * 4));
     const y = Math.max(48, Math.min(118, target[1] + 5));
-    reach(q.free, [x, y], 0, 5);
+    reach(q.free, [x, y], 0, side < 0 ? -6 : 5);
   } else {
-    reach(q.free, sum(q.free.shoulder, 18 * side, 16), -side * 5, 11);
+    reach(q.free, sum(q.free.shoulder, side < 0 ? 3 : 18, 16), -side * 5, 11);
   }
   q.farHand = 'palm';
   q.freeAngle = side > 0 ? -78 : -104;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { appearanceFor } from '../../../src/art/prototype/player';
 import { buildKit } from '../../../src/art/match/kit';
 import { CARRIERS, referenceLook } from '../../../src/labs/art/chibi/identity';
 import type { P } from '../../../src/labs/art/chibi/ink';
@@ -50,6 +51,21 @@ describe('a successful chibi sidestep', () => {
       expect(side * (cut.free.wrist[0] - cut.free.shoulder[0])).toBeLessThan(-12);
       expect(Math.abs(spine(exit))).toBeLessThan(Math.abs(spine(cut)));
       expect(exit.hip[1]).toBeLessThan(cut.hip[1]);
+    }
+  });
+
+  it('keeps the elbow inside the frame even for the broadest cut from behind', () => {
+    const prop = uniform('home', 'first', buildKit(0x263363, 0xdb1071, 'v'), { ...appearanceFor('first', 'prop'), build: 'stocky' });
+    for (const movement of ['cutForward', 'cutBack'] as const) {
+      for (const facing of ['front', 'back', 'side'] as const) for (const lowEscape of [true, false]) {
+        for (const jink of [0, 1, 2, 3] as const) {
+          const p: PitchPicture = { ...runnerPicture, who: prop.id, jink, facing, movement, lowEscape, burst: true, strideFrame: jink < 2 ? 0 : 3 };
+          const tile = drawFrame(prop, p, 0, 88);
+          let clipped = 0;
+          for (let y = 0; y < tile.h; y++) clipped += tile.get(0, y).alpha + tile.get(tile.w - 1, y).alpha;
+          expect(clipped, JSON.stringify(p)).toBe(0);
+        }
+      }
     }
   });
 
