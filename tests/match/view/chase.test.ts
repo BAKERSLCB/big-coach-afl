@@ -4,7 +4,7 @@ import { crowdSeats, CLASSIC_GROUND } from '../../../src/art/match/stadium';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, toFieldPt } from '../../../src/match/core/field';
 import type { PlayerSnap, SimEvent, Snapshot } from '../../../src/match/core/snapshot';
 import { chaseFrame, followChase } from '../../../src/match/view/chase';
-import { frontRow, watchChase } from '../../../src/match/view/chaseCrowd';
+import { frontRow, watchChase } from '../../../src/scenes/matchChaseCrowd';
 import { cameraFrame, FRAME_MARGIN } from '../../../src/match/view/kickLayer';
 import { shownBreak } from '../../../src/match/view/lineBreak';
 import { benchPoses, benchSeated } from '../../../src/match/view/officials';
