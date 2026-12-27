@@ -167,6 +167,7 @@ function yourCalls(w: WhatWon, mine: Side, won: WonRow[]): CoachMoment[] {
   const rank = (c: CoachMoment) => (c.play || c.special ? 4 : 0) + (c.player ? 2 : 0)
     + (['try', 'line-break', 'intercept', 'strip', 'offload', 'field-goal'].includes(c.how) ? 1 : 0);
   const picks = new Map<boolean, CoachMoment>();
+  const timed = new Set<WonRow>();
   for (const c of w.coaching ?? []) {
     if (c.side !== mine) continue;
     // The card already says what happened. Add who called it and when,
@@ -179,6 +180,10 @@ function yourCalls(w: WhatWon, mine: Side, won: WonRow[]): CoachMoment[] {
         (play && row.kind === 'play' && row.move === PLAYS_BY_ID[play.play].name && c.how === (play.tries ? 'try' : 'line-break'))
       ));
       if (card) {
+        // He can pull off the same special in each half. The single card
+        // belongs to the first successful firing, in match order.
+        if (timed.has(card)) continue;
+        timed.add(card);
         card.verdict += (c.play ? ' · your call' : '') + ' at ' + when(c);
         continue;
       }

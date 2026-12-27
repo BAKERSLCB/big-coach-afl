@@ -200,7 +200,7 @@ function lessonPartner(play: UsedLesson['firstUse'], sheets?: Sheets): string | 
       m.fixtureId !== play.fixtureId || m.week !== play.week || m.season !== play.season || !name(own, play.actorId) ||
       !m.lessons.some(l => l.actorId === play.actorId && l.skill === play.skill)) return;
   const id = play.skill === 'offloadKing' ? play.receiverId : play.defenderId;
-  if (id !== play.actorId) return name(play.skill === 'offloadKing' ? own : other, id);
+  return id === play.actorId ? undefined : name(play.skill === 'offloadKing' ? own : other, id);
 }
 
 function lessonMove(play: UsedLesson['firstUse'], sheets?: Sheets): string {

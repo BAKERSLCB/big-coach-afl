@@ -195,6 +195,20 @@ describe('Your calls (#2009)', () => {
     expect(other.calls).toHaveLength(1);
   });
 
+  it('credits the first success once when the same player delivers in both halves', () => {
+    const s = special({ playerId: 'st', byCoach: true });
+    const c = { ...first, side: 'home' as const, playerId: 'st', player: 'Sione Taufa', how: 'bust',
+      special: 'posts-charge' as const, text: 'Posts charge · busted through' };
+    const w: Won = { traits: [], specials: [s, { ...s }], coaching: [
+      c, { ...c, tick: 4900, minute: 3, second: 40 },
+    ] };
+    const r = buildWhatWonIt(w, ctx)!;
+    expect(r.calls).toBeUndefined();
+    expect(r.won).toHaveLength(1);
+    expect(r.won[0]!.verdict).toBe('Came off · your call at 0:38');
+    expect(w.coaching).toHaveLength(2);
+  });
+
   it('leaves a successful special on its own card and keeps a player-called one separate', () => {
     const c = { ...first, side: 'home' as const, playerId: 'st', player: 'Sione Taufa', how: 'bust',
       special: 'posts-charge' as const, text: 'Posts charge · busted through' };
