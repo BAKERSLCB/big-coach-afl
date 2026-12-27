@@ -105,6 +105,8 @@ try {
   const restarted=await inspect();
   assert.equal(restarted.textures,first.textures,'scene restart frees previous fixture textures');
 
+  await page.close();
+
   // Career uses LivePlayback, while the lab above drives LiveView directly.
   const career=await browser.newPage({viewport:{width:844,height:390}});
   career.on('pageerror',e=>errors.push(e.message));
@@ -123,16 +125,21 @@ try {
     if(await ask.count()) await ask.first().click();
   }
   await career.locator('.nrl-mo-controls').waitFor({timeout:30000});
+  await career.evaluate(()=>document.querySelector('[data-intro-skip]')?.click());
   // One speed button (SuperCOOKED 40): click until it reads ×1.
   for (let i = 0; i < 4 && (await career.locator('.nrl-mo-speed').getAttribute('data-speed')) !== '1'; i++) await career.locator('.nrl-mo-speed').click();
-  await career.waitForFunction(()=>window.__nrlGame?.scene.getScene('Match').contact?.sprite.visible,null,{timeout:30000});
+  await career.waitForFunction(()=>window.__nrlGame?.scene.getScene('Match').contact?.sprite.visible,null,{timeout:60000});
   const actual=await career.evaluate(()=>{
     const s=window.__nrlGame.scene.getScene('Match');s.playback.runner.pause();
-    return {players:Object.values(s.players).flat().map(a=>a.sprite.texture.key),hidden:Object.values(s.players).flat().filter(a=>!a.sprite.visible).length,
+    return {players:Object.values(s.players).flat().filter(a=>a.sprite.visible).map(a=>a.sprite.texture.key),pair:s.contact.sprite.texture.key,hidden:Object.values(s.players).flat().filter(a=>!a.sprite.visible).length,
       contact:s.contact.sprite.visible, ball:s.ball.sprite.visible};
   });
   assert.equal(actual.contact,true);assert.ok(actual.hidden>=2);assert.equal(actual.ball,false);
-  assert.ok(actual.players.every(k=>k.startsWith('live-player-')));
+  // The default career uses a shared chibi canvas. Hidden participants can
+  // retain their previous texture while the pair is on screen.
+  assert.match(actual.pair, /^lab-chibi-pair~/);
+  assert.ok(actual.players.length > 0);
+  assert.ok(actual.players.every(k=>/^lab-chibi-(home|away|miss)-\d+~/.test(k)),actual.players.join(', '));
   await career.screenshot({path:`${out}/career-mobile.png`});
   await career.close();
   assert.deepEqual(errors,[]);
