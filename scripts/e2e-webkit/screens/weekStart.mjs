@@ -79,7 +79,7 @@ export async function runWeekStart(browser) {
         const sprite = window.__nrlGame.scene.getScene('Grounds').facilitySprites.get(id);
         return sprite?.alpha === 1 && sprite.scaleX === 1;
       }, paddock);
-      const player = await page.evaluate(() => {
+      const player = await page.evaluate(withCard => {
         const state = window.__nrlState();
         // The paddock went up on the free plot nearest the middle of the view. Plant these on others.
         const taken = state.facilities.filter(f => f.y === 13).map(f => f.x);
@@ -92,18 +92,25 @@ export async function runWeekStart(browser) {
         p.xp = 99.9; // A level is due even if this player was injured in Round 1.
         state.settings.weekSummary = true;
         delete state.settings.spendPointsMyself;
+        // A supporters' milestone falls due with the week, so its card opens before the payout. The
+        // totals must wait behind it for the coins, as they do in a week with no card.
+        if (withCard) {
+          state.reputation = Math.max(state.reputation, 50);
+          state.clubLoop.supporters.reached = ['standingRoom', 'gotASong'];
+        }
         // Park an unanswered card, so the ✉ inbox is its red pill through the payout (#1378). It is
         // not due for weeks, so the advance ignores it.
         state.eventDeck.pending.push({ id: 'week-start-panel', cardId: 'fanDay', season: state.season, week: state.week, expiresAt: 10000 });
         return p.id;
-      });
+      }, reducedMotion === 'no-preference');
       await openNav(page, 'squad');
       await openNav(page, 'club');
 
       const notices = page.locator('.nrl-toast-lane');
       // #1378: the grounds carry no chip column to clear during the payout any more.
       assert.equal(await page.locator('.nrl-hub-chips').count(), 0, 'The grounds mount no chip column');
-      await page.evaluate(() => window.__nrlNotify({ text: 'Already waiting at Week Start', kind: 'info' }));
+      // The week can queue more than the lane keeps, and it trims its oldest plain notices first. A danger one is never trimmed.
+      await page.evaluate(() => window.__nrlNotify({ text: 'Already waiting at Week Start', kind: 'danger' }));
       await settle(page);
       if (reducedMotion === 'no-preference') {
         await page.locator(effects).waitFor();
