@@ -1,10 +1,10 @@
-import { noise2 } from '../../art/pixel';
-import type { CrowdPose } from '../../art/match/crowd';
-import { RING, TIER_D, type CrowdSeat } from '../../art/match/stadium';
-import { FIELD_LONG, FIELD_WIDE, fieldToGrid } from '../../scenes/matchField';
-import { toFieldPt } from '../core/field';
-import type { Side } from '../core/snapshot';
-import type { Chase } from './chase';
+import { noise2 } from '../art/pixel';
+import type { CrowdPose } from '../art/match/crowd';
+import { RING, TIER_D, type CrowdSeat } from '../art/match/stadium';
+import { FIELD_LONG, FIELD_WIDE, fieldToGrid } from './matchField';
+import { toFieldPt } from '../match/core/field';
+import type { Side } from '../match/core/snapshot';
+import type { Chase } from '../match/view/chase';
 
 /** Project once per crowd update, in the stand's own grid. */
 export function frontRow(chase: Chase) {

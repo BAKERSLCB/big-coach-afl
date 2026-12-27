@@ -30,7 +30,7 @@ import { CameraController } from '../world/camera';
 import { cssZoom, screenDensity } from '../world/viewport';
 import { toFieldPt } from '../match/core/field';
 import { chaseFrame } from '../match/view/chase';
-import { frontRow, watchChase } from '../match/view/chaseCrowd';
+import { frontRow, watchChase } from './matchChaseCrowd';
 import { bus } from '../core/events';
 import { button, getRoot, mount } from '../ui/dom';
 import { haptic } from '../ui/haptics';
