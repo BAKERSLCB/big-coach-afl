@@ -15,7 +15,7 @@ import { inFinalsTrial } from '../../prologue/finalsTrial';
 import { cardWeekPlayLine, showCardWeekPlay } from '../../match/league/cardWeekPlay';
 import { bus } from '../../core/events';
 import { getState, type Fixture, type GameState } from '../../core/state';
-import { lessonReport } from '../../systems/miniMissions/evidence';
+import { calledLesson, lessonReport } from '../../systems/miniMissions/evidence';
 import { leagueIntervalInProgress, leagueIntervalStart, matchLessonUses } from '../../core/time';
 import type { MatchCashQuote } from '../../data/financeRules';
 import { competitionRewardPromiseId } from '../../data/competitionRewards';
@@ -952,8 +952,15 @@ export function initMatchReport(opts: ReportOpts = {}): () => void {
       const uses = matchLessonUses(state,fixture,accepted.instance.season);
       const lessons = uses.filter(l => 'pupil' in l);
       const walls = uses.filter(l => 'player' in l);
-      if (lessons.length) report.lessons = lessons.map(lessonReport);
-      if (walls.length) report.walls = walls.map(lessonReport);
+      if (lessons.length) report.lessons = lessons.map(l => {
+        const line = lessonReport(l, sheets ?? undefined);
+        const card = report.whatWon;
+        const call = calledLesson(l, sheets, card?.calls);
+        if (!call || !card?.calls) return line;
+        card.calls = card.calls.filter(c => c !== call);
+        return line + ' · Your call paid off';
+      });
+      if (walls.length) report.walls = walls.map(l => lessonReport(l));
     }
     // The isolated calendar keeps its existing report copy, but its Cup
     // rounds still have a saved stage and must never use the legacy round fallback.
