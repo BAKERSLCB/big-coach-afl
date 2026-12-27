@@ -30,6 +30,14 @@ describe('a successful chibi sidestep', () => {
         expect(q.carry.wrist).toEqual(base.carry.wrist);
         expect([q.near.ankle, q.near.angle, q.far.ankle, q.far.angle])
           .toEqual([base.near.ankle, base.near.angle, base.far.ankle, base.far.angle]);
+        const burst = matchPose(look, { ...cut, burst: true }, 0);
+        expect([burst.centre, burst.carry.wrist, burst.near.ankle, burst.far.ankle])
+          .toEqual([base.centre, base.carry.wrist, base.near.ankle, base.far.ankle]);
+        if (jink === 1) expect(burst.hip[1]).toBeGreaterThan(q.hip[1]);
+        if (jink === 2) {
+          expect(burst.near.knee[1]).toBeLessThan(q.near.knee[1]);
+          expect(side * spine(burst)).toBeGreaterThan(side * spine(q));
+        }
         const ball = hand(person, cut, 0);
         expect(hand(person, { ...cut, left: true }, 0)).toEqual({ x: -ball.x, y: ball.y });
         return q;
