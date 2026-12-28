@@ -1072,7 +1072,8 @@ async function play() {
       });
       watch.observe(root, { attributes: true, attributeFilter: ['class'] });
     });
-    await tap('.nrl-mo-replay');
+    // A new highlight can replace the chip. Let Playwright resolve it again during the press.
+    await press(btn, { timeout: 2000 });
     await page.waitForFunction(() => document.querySelector('.nrl-match-overlay')?.hasAttribute('data-replay-block'), null, { timeout: 15000 });
     const block = Number(await page.locator('.nrl-match-overlay').getAttribute('data-replay-block'));
     if (!Number.isFinite(block)) throw new Error(`replay block is not a number`);
