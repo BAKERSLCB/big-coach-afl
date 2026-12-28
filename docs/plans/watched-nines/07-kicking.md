@@ -29,4 +29,6 @@ The camera gives a high ball room above the players on a short screen. Drag, man
 
 The match mixer plays the boot at launch, a quieter knock for the turf and a different sound for a catch or spill. A goal decision gets the reaction once. Restoring a match in flight rebuilds its picture silently. All the extra flight information comes from the existing kick and rebound. The receiver, the adjudication, the clock and the random draws stay with the match.
 
+An instant replay has its own trail and fade. When live play resumes, an old kick stays off screen and a recent one finishes fading from where it paused. Skip Set can stop on a strike. The ball stays in frame and the next contact is audible without repeating the skipped boot. The interval clears the previous half’s trail.
+
 For the phone check in the match lab, try seed 1 at ticks 43–120 for the opening catch, 580–645 for a cross-field kick, 3309–3357 for a missed conversion and 3862–3951 for a spill. Seed 2 has a grubber at 2057–2093. Check once at ×1 and again at ×4. The standalone lab publishes the contact cues but has no match mixer of its own. Listen in a watched fixture. Real device checks remain with [#1708](https://github.com/ch-leon/nrl-sim/issues/1708).

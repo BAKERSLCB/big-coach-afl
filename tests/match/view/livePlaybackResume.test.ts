@@ -11,6 +11,7 @@ import { runMatch } from '../../../src/match/league/match';
 import { NINES } from '../../../src/match/league/rules';
 import { LivePlayback, type LivePlaybackOptions, type LivePlaybackScene, type SkipJob } from '../../../src/match/view/livePlayback';
 import { LiveView } from '../../../src/match/view/liveView';
+import type { KickLayer } from '../../../src/match/view/kickLayer';
 import { momentumShapes, momentumWindow, type MomentumEvent } from '../../../src/match/view/momentum';
 import { installLiveMatch, type LiveMatchNative } from '../../../src/native/liveMatch';
 import type { MatchEvent } from '../../../src/sim/events';
@@ -101,6 +102,138 @@ function watchUntil(pb: LivePlayback, done: () => boolean) {
     pb.update(100);
   }
 }
+
+function kickPlayback(seed: number, opts: Partial<LivePlaybackOptions> = {}) {
+  const heard: string[] = [];
+  bus.on('match:kick-contact', e => heard.push(e.kind));
+  bus.on('match:kick-caught', () => heard.push('catch'));
+  const pb = new LivePlayback(scene({ popupFrame: undefined }), options(seed, { overlay: null, speed: 2, ...opts }));
+  const probe = pb as unknown as { kickLayer: KickLayer; beginReplay(tick: number): Promise<void> };
+  const frame = (ms: number) => { pb.update(ms); pb.late(ms); };
+  const framing = () => pb.kickFraming({ width: 740, height: 360 }, 2);
+  return { pb, probe, frame, framing, heard };
+}
+
+it('keeps the opening kick faded after replaying the first try and pausing on return', async () => {
+  const { pb, probe, frame, framing, heard } = kickPlayback(6);
+  try {
+    for (let i = 0; i < 300 && pb.tick < 275; i++) frame(50);
+    expect(pb.recordedEvents.some(e => e.kind === 'try')).toBe(true);
+    expect(probe.kickLayer.active).toBe(false);
+    expect(framing()).toBeNull();
+    const tick = pb.tick;
+    await probe.beginReplay(275);
+    expect(pb.replayFraming()).not.toBeNull();
+    for (let i = 0; i < 170 && pb.replayFraming(); i++) frame(50);
+    expect(pb.replayFraming()).toBeNull();
+    expect(pb.tick).toBe(tick);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    pb.hold();
+    frame(1500);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    expect(heard).toEqual(['boot', 'catch']);
+  } finally { pb.destroy(); }
+});
+
+it('rebuilds a kick silently when Skip Set stops on the strike', () => {
+  const { pb, probe, frame, framing, heard } = kickPlayback(14, { controlsSide: 'home' });
+  try {
+    for (let n = 0; n < 9; n++) {
+      const sounds = heard.length;
+      pb.skipSet();
+      expect(heard).toHaveLength(sounds);
+      frame(16);
+    }
+    const kick = pb.controlPicture.ball.flight!;
+    expect(kick).toMatchObject({ startedTick: 2590, kick: { peak: 13 } });
+    const soundAtLaunch = [...heard];
+    expect(framing()).not.toBeNull();
+    for (let i = 0; i < 100 && pb.tick < 2605; i++) frame(16);
+    expect(pb.tick).toBeGreaterThanOrEqual(2605);
+    expect(probe.kickLayer.active).toBe(true);
+    expect(framing()).not.toBeNull();
+    expect(pb.controlPicture.ball.flight).toEqual(kick);
+    expect(heard).toEqual(soundAtLaunch);
+    for (let i = 0; i < 350 && pb.tick <= kick.arrivesTick; i++) frame(16);
+    expect(pb.controlPicture.ball.flight?.rebound).toBeDefined();
+    expect(heard.slice(soundAtLaunch.length)).toEqual(['spill']);
+  } finally { pb.destroy(); }
+});
+
+it('preserves the exact live fade through a replay of the same catch', async () => {
+  const { pb, probe, frame, framing, heard } = kickPlayback(6);
+  try {
+    for (let i = 0; i < 150 && probe.kickLayer.msSinceDown === null; i++) frame(50);
+    const elapsed = probe.kickLayer.msSinceDown;
+    expect(elapsed).toBeGreaterThan(0);
+    expect(framing()).not.toBeNull();
+    await probe.beginReplay(120);
+    frame(6000);
+    expect(pb.replayFraming()).not.toBeNull();
+    frame(50);
+    expect(pb.replayFraming()).toBeNull();
+    expect(probe.kickLayer.msSinceDown).toBe(elapsed);
+    pb.hold();
+    frame(1500);
+    expect(probe.kickLayer.msSinceDown).toBe(elapsed);
+    expect(framing()).not.toBeNull();
+    pb.release();
+    frame(200);
+    expect(framing()).toBeNull();
+    expect(heard).toEqual(['boot', 'catch']);
+  } finally { pb.destroy(); }
+});
+
+it('returns to the parked flight if skipping to full time fails', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { pb, probe, frame, framing, heard } = kickPlayback(6, {
+    skipElsewhere: async () => { throw new Error('Worker unavailable'); },
+  });
+  try {
+    watchUntil(pb, () => heard.length > 0);
+    frame(16);
+    const before = framing();
+    expect(before).not.toBeNull();
+    const parked = pb.tick;
+    const failed = new Promise<void>(resolve => pb.skip(resolve));
+    frame(500);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    await failed;
+    expect(pb.tick).toBe(parked);
+    expect(framing()).toEqual(before);
+    frame(16);
+    expect(probe.kickLayer.active).toBe(true);
+    watchUntil(pb, () => heard.length > 1);
+    expect(heard).toEqual(['boot', 'catch']);
+  } finally { pb.destroy(); log.mockRestore(); }
+});
+
+it('leaves the previous half’s kick behind during the interval and the second run-on', () => {
+  const { pb, probe, frame, framing, heard } = kickPlayback(6);
+  try {
+    watchUntil(pb, () => pb.controlPhase === 'half-time');
+    pb.hold(true);
+    frame(1500);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    const atBreak = heard.length;
+    expect(pb.armRunOn()).toBe(true);
+    pb.hurryBreak();
+    frame(1500);
+    expect(pb.runOnStaged).toBe(true);
+    expect(framing()).toBeNull();
+    expect(probe.kickLayer.active).toBe(false);
+    expect(heard).toHaveLength(atBreak);
+    pb.release(true);
+    pb.endRunOn();
+    watchUntil(pb, () => heard.length > atBreak);
+    expect(framing()).not.toBeNull();
+    expect(heard.slice(atBreak)).toEqual(['boot']);
+  } finally { pb.destroy(); }
+});
 
 it.each([1, 4] as const)('holds a kick and restores the flight without playing a second boot at ×%i', speed => {
   const heard: string[] = [];
