@@ -17,7 +17,7 @@ import { ImpactTurf } from './impactTurf';
 import { CornerView, finishPicture, tryDiveTravel } from './finish';
 import { bootRelease, kickBeat } from './strike';
 import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, landingTick, offloadBallCentre } from '../../../art/prototype/contact';
-import { heldUpPicture, type ContactAnimation } from '../../../match/view/contactAnimation';
+import { bootsGiveChase, heldUpPicture, type ContactAnimation } from '../../../match/view/contactAnimation';
 import type { ContactLayout } from '../../../match/view/contactLayout';
 import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../art/prototype/player';
 import type { PlayerSnap, Side, Snapshot } from '../../../match/core/snapshot';
@@ -318,6 +318,7 @@ class Drawing {
         r.miss = fallenTackler(f, this.visualTime, this.screenDir,
           { x: r.actor.sprite.x, y: r.actor.groundY }, (x, y) => this.scene.fieldToWorld(x, y),
           runner ? shoulderAdvantage(runner.look, who.look) : 0);
+        if (r.miss.highlight && bootsGiveChase(this.snapshot, player)) r.miss.chase = f.behind ? 1 : -1;
       } else if (player.dummyBite && !this.reduced && !r.hidden && !picture.possession &&
           ['guard', 'run', 'idle', 'handsOnHips'].includes(picture.action)) {
         const m = emptyTackle(player.dummyBite, this.visualTime, this.screenDir, { x: r.actor.sprite.x, y: r.actor.groundY });
@@ -377,10 +378,16 @@ class Drawing {
               const { sprite, groundY } = r.actor;
               const age = this.visualTime - cue.arrivesTick;
               const pic = r.picture!;
+              const pose = matchPose(r.who!.look, pic, substep(r.person!, pic));
               if (rocketBoots(this.snapshot, receiver, cue.arrivesTick)) {
-                const pose = matchPose(r.who!.look, pic, substep(r.person!, pic));
                 this.turf.rockets(sprite.x, groundY, age, pic.lift ?? 0, pose, pic.left);
-              } else this.turf.wings(sprite.x, groundY, age, pic.lift ?? 0);
+              } else {
+                // Attach the wings just below the neck. The knees compress and
+                // the torso leans forward as the receiver brings the ball down.
+                const x = sprite.x + (pose.neck[0] / 4 - CENTRE) * (pic.left ? -1 : 1);
+                const height = (pic.lift ?? 0) + FOOT - pose.neck[1] / 4 - 3;
+                this.turf.wings(x, groundY, age, height);
+              }
             }
           }
           if (separate && r.miss && r.person?.fall) r.actor.setSpriteVisible(true);
