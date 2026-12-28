@@ -74,6 +74,8 @@ What's in the game, with the PR that added each.
 
 - **See where your call went.** Match Report can show one call that paid off and one that fell short, with the clock and the runner when the play identifies him. A first-use lesson names the man who caught the offload or the defender the pupil beat when the match sheets confirm it. [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
 
+- **Golden Point from your side.** If they nick it at the death, the full-time card and Match Report now say “Lost in golden point”. If you win it, both say “Won in golden point”. [#2055](https://github.com/ch-leon/nrl-sim/issues/2055)
+
 - **Know him by the way he takes it.** The winger who throws both arms up for a mate’s try can grab his head after a spill and raise both fists after a save. The skipper taps his chest or puts his hands on his hips. A spent player gives a nod. [#2030](https://github.com/ch-leon/nrl-sim/issues/2030)
 
 - **A word from the skipper.** As the scrum forms after a spill, a nearby captain can offer a hand and get a nod back. At the interchange gate, watch the bloke coming off wave to his replacement. [#2033](https://github.com/ch-leon/nrl-sim/issues/2033)
