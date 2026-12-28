@@ -43,7 +43,7 @@ describe('exceptional match pictures', () => {
   it('keeps wings more common, with the same choice for a named jumper through a seek or shirt change', () => {
     const clock = { half: 1, seconds: 75, minute: 2, siren: false, finished: false };
     const s: Snapshot = { tick: 2127, players: [], events: [], label: '', clock, score: { home: 0, away: 0 },
-      ball: { x: 45, y: 30, lift: 1 } };
+      ball: { x: 45, y: 30, lift: 1, holder: null } };
     const wade = { side: 'away' as const, slot: 0, who: 'Wade Fullbrook' };
     const picks = Array.from({ length: 1024 }, (_, t) => rocketBoots(s, wade, t));
     expect(picks.filter(Boolean).length).toBeGreaterThan(240);
