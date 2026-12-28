@@ -37,12 +37,11 @@ export async function runLabsControls(browser) {
     await page.locator('[data-nrl-start]').tap();
     await confirmStartingLeague(page);
     await page.locator('[data-expansion-work]').tap();
-    await page.locator('.nrl-tutorial-skip').tap();
     await page.clock.setSystemTime(Date.now());
     // Seed 2 reaches our fifth tackle in the opening league match. Seed 1 can
     // finish without another eligible carry after the 150 live samples.
     // Keep the existing controlled replay settings (#1629, #1630, #1796).
-    await page.evaluate(() => window.__nrlTune({ 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'live.restartChaseOn': 0, 'touch.autoGround': 1 }));
+    await page.evaluate(() => window.__nrlTune({ 'live.holdGoalLine': 0, 'live.meetPassM': 0, 'live.finishFromM': 0, 'live.runOnOn': 0, 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0, 'live.shortLineBust': 0, 'dhCover.on': 0, 'live.restartChaseOn': 0, 'touch.autoGround': 1 }));
     await openNav(page, 'settings');
     await page.locator('.nrl-labs-open').tap();
     await page.locator('[data-experiment="match-controls"]').check();
