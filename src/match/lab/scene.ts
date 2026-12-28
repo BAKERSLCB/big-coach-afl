@@ -284,7 +284,10 @@ export class LabScene extends MatchScene {
       this.closeupUntil = 0;
       this.endCloseUp();
     }
-    if (r.cur.ball.flight?.via === 'kick' || r.cur.conversion) {
+    // A link can land on the catch or rebound without ever painting a frame in flight.
+    const kick = this.kicks.kick;
+    if (r.cur.ball.flight?.via === 'kick' || r.cur.conversion || kick?.downTick === r.tick ||
+        (kick?.reboundUntil ?? -1) >= r.tick) {
       const controls = document.querySelector('.nrl-lab')?.getBoundingClientRect();
       if (controls) this.kickMargins.left = Math.min(controls.right + 24, window.innerWidth - 160);
     }

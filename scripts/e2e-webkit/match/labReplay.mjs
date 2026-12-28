@@ -109,10 +109,10 @@ export async function runLabReplay(browser) {
   };
   const current = async () => (await page.evaluate(capture, 1)).frames[0];
   try {
-    // #2044. The current seed-1 kick one tick before the catch, including both ends of the trail.
-    await page.goto(new URL('?artTrial=88#lab?seed=1&tick=119', BASE).href);
+    // #2044. Open on the catch, when the flight has gone but both ends of the trail still matter.
+    await page.goto(new URL('?artTrial=88#lab?seed=1&tick=120', BASE).href);
     await page.waitForFunction(() => window.__lab?.game.scene.getScene('Lab')?.view?.drawing?.renderReason === 'trial');
-    const { linked, scrubbed, expired } = await page.evaluate(async () => {
+    const { linked, approach, scrubbed, expired } = await page.evaluate(async () => {
       const { ctrl, game } = window.__lab;
       const scene = game.scene.getScene('Lab');
       const read = async () => {
@@ -121,17 +121,20 @@ export async function runLabReplay(browser) {
         const k = scene.kicks.kick;
         return { tick, playing, events: history.length, launch: cur.ball.flight?.startedTick,
           strike: k?.strikeTick, boot: k?.strikeTip, path: k?.path, landing: k?.flight?.landing,
-          frame: scene.kickFrame, zoom: scene.cameras.main.zoom };
+          frame: scene.kickFrame, zoom: scene.cameras.main.zoom, margin: scene.kickMargins.left };
       };
       const linked = await read();
+      ctrl.seek(linked.tick - 1);
+      const approach = await read();
       ctrl.seek(linked.tick);
       const scrubbed = await read();
       ctrl.seek(130);
-      return { linked, scrubbed, expired: scene.kicks.kick === null };
+      return { linked, approach, scrubbed, expired: scene.kicks.kick === null };
     });
-    assert.equal(linked.tick, 119);
+    assert.equal(linked.tick, 120);
     assert.equal(linked.playing, false);
-    assert.ok(linked.launch < linked.tick && linked.strike === linked.launch, 'cold link follows the actual kick');
+    assert.ok(approach.launch < linked.tick && linked.strike === approach.launch, 'cold link follows the actual kick');
+    assert.ok(approach.path.at(-1)?.tip && !linked.launch);
     assert.ok(linked.boot && linked.landing && linked.frame && linked.path.at(-1)?.tip);
     assert.equal(linked.zoom, linked.frame.zoom, 'the paused kick opens at its own zoom');
     assert.deepEqual(linked, scrubbed, 'same flight from a link or a scrub');
