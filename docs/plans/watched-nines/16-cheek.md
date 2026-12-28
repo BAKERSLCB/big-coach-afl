@@ -10,7 +10,7 @@ Watch a towering kick come down. Most catches look ordinary. If the receiver was
 
 On revision 64 with the default sides, try `?artTrial=88#lab?seed=1&tick=2127` for Wade Fullbrook. Then try seed 4 at tick 1102 for his wings, or seed 6 at 8198 for Sonny Tamihana facing the other way. Start a second early and watch at ×1 or ×2.
 
-We compared each tick of seven complete fixtures before and after the change. Seeds 1 to 6 and 26 produced the same 16 rare moments across 61,998 ticks. Nine were high balls. Six kept the wings and three got the boots. Seed 26 finished without a single gag. Count the contest once when the receiver changes on the way in. Those counts describe this set of matches. There’s no weekly quota.
+We compared every tick of seven complete fixtures before and after the change. Across 61,998 ticks on seeds 1–6 and 26, [the shared selector](../../../src/labs/art/trial/highlights.ts) picked the same 16 moments. Nine were high balls. Six kept the wings and three got the boots. The contest at seed 3, tick 8181 counts once even though the receiver changed as the kick came down. [Separate step and fend reactions](../../../src/labs/art/trial/miss.ts) sit outside that count. Seed 26 finished without a gag from either group.
 
 ## Choosing another variation
 
