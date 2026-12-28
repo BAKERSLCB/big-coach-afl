@@ -546,7 +546,7 @@ export class MatchOfficials {
       j.image.setPosition(x, y).setDepth(y + 1).setOrigin((left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT).setFlipX(left);
       j.shadow.setPosition(x, y);
     }
-    const poses = benchPoses(who, side, this.opts.chase?.());
+    const poses = benchPoses(who, side, this.opts.chase?.(), cur.injuredOnBench);
     const shown = JSON.stringify([!!this.textureFor, poses, ...who]);
     if (shown !== b.shown) {
       b.shown = shown;
