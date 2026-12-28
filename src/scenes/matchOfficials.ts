@@ -29,8 +29,9 @@ import { CONVERSION_SIGNAL_TICKS, TOUCH_JUDGE_FADE_TICKS, conversionJudges } fro
 import { TICK_S } from '../match/core/engine';
 import { clamp, lerp, type Vec } from '../match/core/vec';
 import { toFieldPt } from '../match/core/field';
+import type { Chase } from '../match/view/chase';
 import type { PlayerSnap, Side, Snapshot } from '../match/core/snapshot';
-import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot, type BenchSheet, type RefSignal } from '../match/view/officials';
+import { BENCH, REF, SIX_AGAIN_POSE_TICKS, benchJog, benchPoses, benchSeat, benchSeated, binSeat, binnedSpot, refCoversCarrier, refereeSignal, refereeSpot, type BenchPose, type BenchSheet, type RefSignal } from '../match/view/officials';
 import type { MatchArtRegistry } from './matchArt';
 import { BOARD_TEX_H, BOARD_TEX_W, PREMIER_SCOREBOARD_LIFT, boardColor, drawPremierTrophy, drawScoreboard, flashWord, premierTrophyOrigin, scoreboardOrigin, type BoardState } from '../art/match/scoreboard';
 import type { GroundLook } from '../art/match/stadium';
@@ -76,6 +77,7 @@ class Canvas {
 }
 
 export interface OfficialsOptions {
+  chase?: () => Chase | null;
   kits: Record<Side, Kit>;
   sheets: Record<Side, BenchSheet>;
   look: (who: string) => Appearance;
@@ -124,6 +126,7 @@ export interface BenchFrame {
   kit: Kit;
   seats: readonly Vec[];
   who: readonly string[];
+  poses?: readonly BenchPose[];
   width: number;
   height: number;
 }
@@ -543,21 +546,23 @@ export class MatchOfficials {
       j.image.setPosition(x, y).setDepth(y + 1).setOrigin((left ? WIDTH - CENTRE : CENTRE) / WIDTH, FOOT / HEIGHT).setFlipX(left);
       j.shadow.setPosition(x, y);
     }
-    const shown = JSON.stringify([!!this.textureFor, ...who]);
+    const poses = benchPoses(who, side, this.opts.chase?.(), cur.injuredOnBench);
+    const shown = JSON.stringify([!!this.textureFor, poses, ...who]);
     if (shown !== b.shown) {
       b.shown = shown;
       const { w, h } = b.canvas;
-      const texture = this.textureFor?.({ role: 'bench', side, kit: this.opts.kits[side], seats: b.seats, who, width: w, height: h });
+      const texture = this.textureFor?.({ role: 'bench', side, kit: this.opts.kits[side], seats: b.seats, who, ...(poses && { poses }), width: w, height: h });
       if (texture) {
         if (b.image.texture.key !== texture) b.image.setTexture(texture).setDisplaySize(w, h);
       } else {
         const people = b.seats.map((_, i) => {
           const w = who[i];
           if (!w) return null;
-          let pic = this.seated.get(`${side}/${w}`);
+          const id = `${side}/${w}/${poses?.[i] ?? 'sit'}`;
+          let pic = this.seated.get(id);
           if (!pic) {
-            pic = drawSeatedPlayer(this.opts.look(w), this.opts.kits[side]);
-            this.seated.set(`${side}/${w}`, pic);
+            pic = drawSeatedPlayer(this.opts.look(w), this.opts.kits[side], poses?.[i]);
+            this.seated.set(id, pic);
           }
           return pic;
         });
