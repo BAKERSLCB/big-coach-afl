@@ -22,7 +22,14 @@ A grounded tackle uses the same fall as the pair of players. A fast release brin
 
 On a wet pitch, look for two low fans of spray, a dark skid and grass on the runner's shorts. An idle hooker can wipe his hands on his shorts during a break. A player with the ball or a job to do keeps his hands for that job. Dry boots flick up a few clods instead. Reduce Motion keeps the wet mark and shorts but drops the spray and wipe.
 
-Compare `#lab?seed=1&tick=155` with `#lab?seed=1&wx=rain&tick=155` on rules revision 64. Wade Fullbrook comes down between Xavier Stampton and Levi Fonoti in both. On the wet run, look for Taj Quartermaine before the first restart at tick 7 and a slide at 2007. See the [renderer checks](../../../tests/labs/trial/weather.test.ts) and [#2032](https://github.com/ch-leon/nrl-sim/issues/2032). Persistent mud after the restart is still open.
+Use the default Match Lab sides on rules revision 64. Start a few ticks early to see the landing. Each pair below has the same players, positions, ball, score and clock in both conditions.
+
+| Look for | Dry | Rain |
+|---|---|---|
+| Wade Fullbrook coming down between Xavier Stampton and Levi Fonoti | `?artTrial=88#lab?seed=1&tick=155` | `?artTrial=88#lab?seed=1&wx=rain&tick=155` |
+| Wiremu Goalby sliding in after his dive | `?artTrial=88#lab?seed=2&tick=422` | `?artTrial=88#lab?seed=2&wx=rain&tick=422` |
+
+On the wet run with seed 1, look for Taj Quartermaine before the first restart at tick 7. See the [renderer checks](../../../tests/labs/trial/weather.test.ts) and [#2032](https://github.com/ch-leon/nrl-sim/issues/2032). Persistent mud after the restart is still open.
 
 ## Fixture lighting
 
