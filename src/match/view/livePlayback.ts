@@ -48,7 +48,7 @@ import { awardCaption, CallerCGeneral, oneToBeat, takesLead } from '../../fx/cal
 import { callerReplay, type CallerContext } from '../../fx/callerC';
 import type { VoiceCommentary } from '../../fx/voiceCommentary';
 import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commentary';
-import { HighlightCalls, finishCall, type ReplayCall } from './highlights';
+import { DefensiveReplay, HighlightCalls, finishCall, type ReplayCall } from './highlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
 import { followChase, type Chase } from './chase';
 import { SHOT_MAX_SPEED, shotHeld, shotPace, tryShot, type TryShot } from './tryShot';
@@ -417,8 +417,9 @@ export class LivePlayback {
   /** The replay's own kick watch: the live one only goes forward (N15.3's note). */
   private readonly replayKicks = new KickWatch();
   private readonly highlights: HighlightCalls;
+  private readonly defensiveReplay = new DefensiveReplay();
   /** Finish the dive before offering it. A replay can only show ticks already played. */
-  private pendingSave: ReplayCall | null = null;
+  private pendingSave: { tick: number; call: ReplayCall } | null = null;
   private standsSeen = 0;
   /** The tackle count on the chip (holdTackle), null until the first frame. */
   private shownTackle: ShownTackle | null = null;
@@ -1425,7 +1426,7 @@ export class LivePlayback {
       }
       const call = this.highlights.note(e, cur, memory);
       if (call && !this.skipping) {
-        if (e.kind === 'tackle') this.pendingSave = call;
+        if (e.kind === 'tackle') this.pendingSave = { tick: e.tick, call };
         else this.offerHighlight(e.tick, call);
       }
       if (!restoring && (e.kind === 'coach-call' || e.kind === 'call-paid')) this.opts.overlay?.setCalls?.(this.sim.callsMade, this.sim.callsPaid);
@@ -1466,15 +1467,20 @@ export class LivePlayback {
   }
 
   private finishHighlights(): void {
-    if (this.pendingSave && (this.skipping || this.sim.phaseKind !== 'tackle')) {
-      if (!this.skipping) this.offerHighlight(this.runner.tick, this.pendingSave);
+    const silent = this.skipping || !this.runner.onEvents;
+    // A seek to kick-off has no silent steps on which to clear an old fall.
+    if (this.pendingSave && this.runner.tick < this.pendingSave.tick) this.pendingSave = null;
+    const win = this.defensiveReplay.step(this.runner.cur, silent || !!this.pendingSave);
+    if (win) this.offerHighlight(win.tick, win.call);
+    if (this.pendingSave && (silent || this.sim.phaseKind !== 'tackle')) {
+      if (!silent) this.offerHighlight(this.runner.tick, this.pendingSave.call);
       this.pendingSave = null;
     }
     const stands = this.sim.goalLineStands;
     while (this.standsSeen < stands.length) {
       const { side, sets, outcome } = stands[this.standsSeen++]!;
       const heldOnLast = outcome === 'held-up' && this.runner.cur.events.some(e => e.kind === 'handover');
-      if (!this.skipping && (heldOnLast || outcome === 'turnover' || outcome === 'strip' || outcome === 'error')) {
+      if (!silent && (heldOnLast || outcome === 'turnover' || outcome === 'strip' || outcome === 'error')) {
         this.opts.overlay?.lineHeld?.(side === 'home' ? 'away' : 'home', sets);
       }
     }

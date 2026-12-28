@@ -10,7 +10,8 @@ import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
 import { LiveSim } from '../../../src/match/league/live';
 import { LIVE } from '../../../src/match/league/live/knobs';
 import { signals } from '../../../src/match/view/support';
-import { signalPicture, type Signal } from '../../../src/labs/art/trial/signals';
+import { DefensiveReplay } from '../../../src/match/view/highlights';
+import { savePicture, signalPicture, type Signal } from '../../../src/labs/art/trial/signals';
 import { buildKit } from '../../../src/art/match/kit';
 import { appearanceFor } from '../../../src/art/prototype/player';
 import { drawFrame, frameKey, uniform } from '../../../src/labs/art/trial/frame';
@@ -133,6 +134,9 @@ describe('reading an overlap in open play (#2005)', () => {
       expect(interceptor).toMatchObject(s.ball.holder!);
       // The first receiver steps on the catch. The other is wrapped immediately.
       expect(phase === 'play' ? s.interception?.player : s.contact?.carrier).toEqual(interceptor);
+      const replay = new DefensiveReplay();
+      expect(replay.step(s, false)).toBeNull();
+      expect(replay.step({ ...s, tick: s.tick + 1, events: [], phase: { kind: 'ruck', since: s.tick + 1 } }, false)?.call.label).toBe('Replay intercept');
       expect(signals(s)).toBeUndefined();
       return;
     }
@@ -158,7 +162,7 @@ describe('reading an overlap in open play (#2005)', () => {
   });
 
   it('changes only the upper body, uses distinct art and keeps the foot plant in both views', () => {
-    const moves: Signal[] = ['ask', 'askBack', 'point', 'pointBack', 'chase'];
+    const moves: Signal[] = ['ask', 'askBack', 'point', 'pointBack', 'chase', 'saveLift', 'saveFist', 'saveDrop'];
     for (const facing of ['front', 'side', 'back'] as const) for (const left of [true, false]) {
       const p = { ...travel, facing, left };
       const base = matchPose(person.look, p, 1);
@@ -173,6 +177,10 @@ describe('reading an overlap in open play (#2005)', () => {
           expect(q.free.wrist[1]).toBeLessThan(q.neck[1] - 20);
           expect(q.free.wrist[0]).toBeGreaterThan(q.neck[0] + 28);
         }
+        if (signal === 'saveFist') {
+          expect(q.farHand).toBe('fist');
+          expect(q.free.wrist[1]).toBeLessThan(q.neck[1] - 23);
+        }
         if (signal === 'askBack') expect(q.look).toBe('behind');
         if (signal === 'pointBack') expect(q.nearHand).toBe('point');
         const pixels = drawFrame(person, pic, 1, 88).data;
@@ -180,6 +188,26 @@ describe('reading an overlap in open play (#2005)', () => {
       }
       expect(keys.size).toBe(moves.length);
     }
+  });
+
+  it('salutes once after release and never takes a man out of a live assignment (#2008)', () => {
+    const { s, runner } = passage();
+    s.phase = { kind: 'set-piece', since: s.tick - 10 };
+    runner.heldUpRelease = s.tick;
+    const show = (age: number) => savePicture(travel, runner, { ...s, tick: s.tick + age });
+    expect(show(-1)).toBe(travel);
+    expect(show(0).signal).toBe('saveLift');
+    expect(show(4).signal).toBe('saveFist');
+    expect(show(8).signal).toBe('saveDrop');
+    expect(show(12)).toBe(travel);
+    for (const change of [{ who: 'replacement' }, { pose: 'down' }, { binned: true }, { interchanging: true }, { absent: true }]) {
+      expect(savePicture(travel, { ...runner, ...change }, s)).toBe(travel);
+    }
+    for (const kind of ['play', 'ruck', 'tackle', 'half-time', 'full-time']) {
+      expect(savePicture(travel, runner, { ...s, phase: { ...s.phase, kind } })).toBe(travel);
+    }
+    s.ball.holder = runner;
+    expect(show(5)).toBe(travel);
   });
 
   it('draws the same support on a cold seek and steps aside for reduced motion', () => {

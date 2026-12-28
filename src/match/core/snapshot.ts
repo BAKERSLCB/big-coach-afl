@@ -138,6 +138,8 @@ export interface PlayerSnap {
   aerialCatchTick?: number;
   tryTick?: number;
   celebrationTick?: number;
+  /** The credited defender is back up after holding a runner off the turf. Set-piece only. */
+  heldUpRelease?: number;
   /** His error (knock-on, spill, stripped), missed goal or sin bin, for a short reaction (#667): reported for REACT_SNAP_TICKS after it. Presentation only. */
   reactTick?: number;
   react?: 'error' | 'miss' | 'bin';
