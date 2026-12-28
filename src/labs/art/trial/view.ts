@@ -32,7 +32,8 @@ import { hold } from './hold';
 import { aim } from './passing';
 import { movement, travelView } from './plant';
 import { canPaint, passage, sharedContact } from './passage';
-import { substep, type PitchPicture } from './pose';
+import { matchPose, substep, type PitchPicture } from './pose';
+import { rocketBoots } from './rocketBoots';
 import { standing } from './standing';
 import type { Sight } from './sight';
 import { DEFAULTS, Tiles, type TrialOptions } from './tiles';
@@ -350,7 +351,13 @@ class Drawing {
             if (cue && receiver && receiver.who === r.picture!.who && receiver.side === r.person!.side &&
                 receiver.slot === r.person!.slot && cue.releasedTick === undefined &&
                 highlight(cue.players.length === 2 ? 'contest' : 'catch', cue.arrivesTick, receiver)) {
-              this.turf.wings(r.actor.sprite.x, r.actor.groundY, this.visualTime - cue.arrivesTick, r.picture!.lift ?? 0);
+              const { sprite, groundY } = r.actor;
+              const age = this.visualTime - cue.arrivesTick;
+              const pic = r.picture!;
+              if (rocketBoots(this.snapshot, receiver, cue.arrivesTick)) {
+                const pose = matchPose(r.who!.look, pic, substep(r.person!, pic));
+                this.turf.rockets(sprite.x, groundY, age, pic.lift ?? 0, pose, pic.left);
+              } else this.turf.wings(sprite.x, groundY, age, pic.lift ?? 0);
             }
           }
           if (separate && r.miss && r.person?.fall) r.actor.setSpriteVisible(true);

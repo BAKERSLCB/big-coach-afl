@@ -3,6 +3,8 @@ import type { ContactAnimation } from '../../../match/view/contactAnimation';
 import type { ContactLayout } from '../../../match/view/contactLayout';
 import { highlight } from './highlights';
 import { catchHighlight } from './catchHighlight';
+import { drawRockets } from './rocketBoots';
+import type { CarryPose } from '../chibi/carry';
 import { hitHighlight } from './hitHighlight';
 import { tryHighlight } from './tryHighlight';
 import { TRY_LANDING } from './tryDive';
@@ -43,6 +45,10 @@ export class ImpactTurf {
       g.fillStyle(0x4e3626, 1 - t * .7).fillRect(u, v, width, 1);
       g.fillStyle(i % 2 ? 0xbedd65 : 0x93be54, 1 - t).fillRect(u, v - 1, width, 1);
     }
+  }
+
+  rockets(x: number, y: number, age: number, lift: number, pose: CarryPose, left: boolean) {
+    drawRockets(this.canvas(), x, y, age, lift, pose, left);
   }
 
   wings(x: number, y: number, age: number, lift: number) {
