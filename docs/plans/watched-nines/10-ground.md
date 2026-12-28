@@ -30,3 +30,5 @@ Cast a few regulars at home fixtures. The bloke with the pie, a kid in the fullb
 [First pass #2007](https://github.com/ch-leon/nrl-sim/issues/2007) brings up a band in the first two rows beside the run and around the corner. Heads go up first. Some supporters stand, some stay put and no hands go up in celebration on the strength of the break. The same crowd tick and fan pictures cover a full stand and a thin hill.
 
 On the bench, up to three attacking reserves and one anxious opponent lean forward. One attacking reserve can push off the seat on a longer run. [The boots stay planted](../../../tests/labs/trial/seated.test.ts). The picture uses the current occupants after interchanges, leaves a space for a jogger and keeps the bin separate. Each side keeps its existing canvas. Fast playback and Reduce Motion omit both reactions. A save or a score still gets the existing response.
+
+Players who came off injured stay seated, even on replay. Try `?artTrial=88#lab?seed=80&tick=8950` with the default sides. The first two home reserves sit out Ryder Thornwell’s break while the third rises and the fourth leans forward.
