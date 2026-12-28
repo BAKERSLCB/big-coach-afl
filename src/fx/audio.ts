@@ -21,6 +21,7 @@ import { clubLoopOn } from '../systems/clubLoop';
 
 import { spendsPointsMyself, setSpendPointsMyself } from '../systems/training';
 import { openers, surnames } from './callerFinals';
+import { conversionClips, playClips, reactionClips } from './callerCPlay';
 import { devCalls } from './callerCGeneral';
 import { currentTrial } from '../labs/callerTrial';
 import { syncDevMarker } from '../labs/marker';
@@ -31,13 +32,12 @@ import { bus, type Events } from '../core/events';
 import type { MatchEvent } from '../sim/events';
 import { applyMomentumEvent, decayMomentum } from '../sim/weather';
 import { getState, setState, setMatchSettings, type GameState } from '../core/state';
-import { el, button, openModal, closeModal, screenKey, segmented } from '../ui/dom';
+import { el, button, openModal, screenKey, segmented } from '../ui/dom';
 import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
 import { haptic, hapticsAvailable } from '../ui/haptics';
 import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
-import { startTutorial } from '../ui/tutorial';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
 import { canInstall, promptInstall } from './pwa';
 import { privacyLink } from '../ui/privacyLink';
@@ -46,7 +46,7 @@ import { careerNamespace } from '../core/storage/local';
 import { currentCareerMode } from '../labs/coordinateSwitch';
 import { withSlotWriter } from '../core/storage/writerSession';
 
-const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames].map(key => key + '.m4a'));
+const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...playClips, ...conversionClips, ...reactionClips].map(key => key + '.m4a'));
 
 // ── Public sfx names (BAK-200) ─────────────────────────────────────────────
 
@@ -518,7 +518,25 @@ export class AudioEngine {
   private readonly speechQueue: (() => void)[] = [];
   private readonly sampleQueue: (() => void)[] = [];
 
-  private async decodePilotClip(ctx: AudioContext, data: ArrayBuffer, signal?: AbortSignal): Promise<AudioBuffer | null> {
+  // Decode speech at the files' native rate. Otherwise a 48 kHz output device
+  // spends half as much again on every cached line. Playback stays on the live
+  // context, which resamples just the sounds currently playing.
+  private speechDecoder: BaseAudioContext | undefined;
+
+  private callerDecoder(ctx: AudioContext): BaseAudioContext {
+    if (this.speechDecoder) return this.speechDecoder;
+    this.speechDecoder = ctx;
+    if (devCommentaryOn() && ctx.sampleRate > 32000 && typeof OfflineAudioContext !== 'undefined') {
+      try {
+        this.speechDecoder = new OfflineAudioContext(1, 1, 32000);
+      } catch {
+        // Reserve at the live rate on devices without a separate decoder.
+      }
+    }
+    return this.speechDecoder;
+  }
+
+  private async decodePilotClip(ctx: BaseAudioContext, data: ArrayBuffer, signal?: AbortSignal): Promise<AudioBuffer | null> {
     if (this.decoding < 2) this.decoding++;
     else await new Promise<void>(ready => (signal ? this.speechQueue : this.sampleQueue).push(ready));
     try {
@@ -541,12 +559,13 @@ export class AudioEngine {
         && !(devCommentaryOn() && devSupplementPaths.has(url.slice(prefix.length)))) {
         const clip = trial.clips.get(url);
         // decodeAudioData takes ownership. Keep the verified original for later matches.
-        return clip && !signal?.aborted ? await this.decodePilotClip(this.ctx, clip.slice(0), signal) : null;
+        return clip && !signal?.aborted ? await this.decodePilotClip(this.callerDecoder(this.ctx), clip.slice(0), signal) : null;
       }
       const response = await fetch(url, signal ? { signal } : undefined);
       if (!response.ok) return null;
       const data = await response.arrayBuffer();
-      return callerCEnabled() ? await this.decodePilotClip(this.ctx, data, signal) : await this.ctx.decodeAudioData(data);
+      const decoder = url.startsWith(prefix) ? this.callerDecoder(this.ctx) : this.ctx;
+      return callerCEnabled() ? await this.decodePilotClip(decoder, data, signal) : await this.ctx.decodeAudioData(data);
     } catch {
       return null; // Missing media and interrupted loads leave the ticker (or the music cue) out.
     }
@@ -664,7 +683,7 @@ export class AudioEngine {
   }
 
   get commentarySampleRate(): number {
-    return this.ctx?.sampleRate ?? 0;
+    return this.ctx && !this.disposed ? this.callerDecoder(this.ctx).sampleRate : 0;
   }
 
   /** Schedule both parts on the audio clock. A frame or a timer between them would change the pause. */
@@ -949,6 +968,7 @@ export class AudioEngine {
   dispose(fade = 0): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.speechDecoder = undefined;
     for (const off of this.unsubs) off();
     this.unsubs = [];
     for (const t of this.timers) clearTimeout(t);
@@ -1150,7 +1170,7 @@ function callerSwitch() {
  * Build the Settings dialog (#349 E1) and return its opener, for the ⚙ menu's
  * Settings item and the match's pause sheet: sound, the
  * match settings (coach calls, rival matches on the engine, #350 X3: they were
- * on Fixtures), the tutorial's Replay, saves and the PWA Install. Every switch is
+ * on Fixtures), saves and the PWA Install. Every switch is
  * read from getState().settings when the dialog opens; sound flows through the
  * engine (which persists via setState), the match settings are saved at once.
  * No-op in non-browser envs. GitHub #9 / BAK-202 S6 + BAK-204 Install button.
@@ -1239,11 +1259,6 @@ export function initAudioUi(): () => void {
     window.addEventListener('appinstalled', () => setTimeout(syncInstallVisibility, 0));
   }
 
-  const replayBtn = button('Replay tutorial', () => {
-    closeModal();
-    startTutorial(true);
-  }, { class: 'nrl-btn-outline' });
-
   const exportBtn = button('Export save', () => downloadSave(getState()), { class: 'nrl-btn-outline' });
   // Import replaces the slot being played and reloads, so it asks first, on its own row.
   // The names file (#398) shares the row: every player's and club's name, out or in.
@@ -1327,7 +1342,7 @@ export function initAudioUi(): () => void {
         weekSummary.row,
         // The launch demo's club is not a career to take away or swap out (#1321).
         ...(inFinalsTrial() ? [] : [label('Your save', 'nrl-settings-save-label'),
-          el('div', { class: 'nrl-audio-row nrl-audio-btnrow nrl-settings-pair' }, exportBtn, replayBtn), importRow]),
+          el('div', { class: 'nrl-audio-row nrl-audio-btnrow' }, exportBtn), importRow]),
         installRow, changesRow(), ...(shareStats ? [shareStats.row] : []), privacyLink()),
     ),
     // #398: text only, so it costs the popup no row; under the right column, as in the mockup.
