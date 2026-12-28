@@ -32,7 +32,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { pollCoachCall } from './e2e-coach-call.mjs';
+import { pollCoachCall, setCoachSpeed } from './e2e-coach-call.mjs';
 import { clubFinalsWeek, passAdvancePrompts, reachClubFixture } from './e2e-calendar.mjs';
 import { midseasonAdvanceNote, rivalEntrySigningsNote } from './e2e-rival-entry.mjs';
 import { weeksAdvanced } from './e2e-week-count.mjs';
@@ -1108,19 +1108,12 @@ async function play() {
     if (!halfTimeDone && (await halfTimeCard().count())) await playHalfTime(rec);
     if (await page.locator('.nrl-mo-final').count()) return 'no set call before full time';
     if (!(await page.locator('.nrl-mo-bar [data-coach]').count())) return 'no COACH button on the match screen';
-    // Look for a set call at ×1. Half-time can cover the bar between the check
-    // above and this tap, so continue the match before setting the speed.
-    try {
-      await matchSpeed(1).catch(async (e) => {
-        if (halfTimeDone || !(await halfTimeCard().count())) throw e;
-        await playHalfTime(rec);
-        await matchSpeed(1);
-      });
-    } catch (e) {
-      // Natural full time can cover the speed button between the check and tap.
-      if (await page.locator('.nrl-mo-final').count()) return 'no set call before full time';
-      throw e;
-    }
+    const breaks = {
+      halfTimePending: async () => !halfTimeDone && await halfTimeCard().isVisible(),
+      playHalfTime: () => playHalfTime(rec),
+      finished: async () => (await page.locator('.nrl-mo-final').count()) > 0,
+    };
+    if (!(await setCoachSpeed(1, { ...breaks, matchSpeed }))) return 'no set call before full time';
     // A call that lands names itself on the badge at once (MatchScene.makeCall), lights its tile
     // and shuts the tray a moment later (#608); one refused (the play moved on) rebuilds the rows,
     // and a tap inside 300ms of the rows changing makes no call: read it in the same task.
@@ -1128,9 +1121,7 @@ async function play() {
     // Re-check each attempt, not just once above: Continue the same real sheet
     // and keep requiring a made, lit set call and the tray's normal dismissal.
     const { call, empty, refused, finished } = await pollCoachCall({
-      halfTimePending: async () => !halfTimeDone && (await halfTimeCard().count()) > 0,
-      playHalfTime: () => playHalfTime(rec),
-      finished: async () => (await page.locator('.nrl-mo-final').count()) > 0,
+      ...breaks,
       wait,
       attemptCall: () => page.evaluate(() => {
         const coach = document.querySelector('.nrl-mo-bar [data-coach]');
@@ -1159,7 +1150,7 @@ async function play() {
     if (!call.lit) throw new Error(`${call.call} was made but its tile was not lit`);
     if (!trayClosed) throw new Error(`the tray stayed open after ${call.call} was made`);
     rec.notes.push(`called ${call.call}; badge reads "${call.badge}"${refused.length ? ` (${refused.length} refused first)` : ''}${empty ? `; ${empty} looks at an empty tray` : ''}`);
-    await matchSpeed(8);
+    await setCoachSpeed(8, { ...breaks, matchSpeed });
   });
   // N11: the half-time card comes up by itself and waits for Continue (#341); change the attack and play on.
   await step('half-time-plan', async (rec) => {
