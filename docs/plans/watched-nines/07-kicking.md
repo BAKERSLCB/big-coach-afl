@@ -31,4 +31,6 @@ The match mixer plays the boot at launch, a quieter knock for the turf and a dif
 
 An instant replay has its own trail and fade. When live play resumes, an old kick stays off screen and a recent one finishes fading from where it paused. Skip Set can stop on a strike. The ball stays in frame and the next contact is audible without repeating the skipped boot. The interval clears the previous half’s trail.
 
+[Opening a Match Lab link or Flag](https://github.com/ch-leon/nrl-sim/issues/2044) during a kick rebuilds the flight silently before the first frame. Open seed 1 at tick 110, then scrub to the same tick. The wide shot, trail from the boot and landing point should match. At tick 130 the catch is over and the old trail is gone.
+
 For the phone check in the match lab, try seed 1 at ticks 43–120 for the opening catch, 580–645 for a cross-field kick, 3309–3357 for a missed conversion and 3862–3951 for a spill. Seed 2 has a grubber at 2057–2093. Check once at ×1 and again at ×4. The standalone lab publishes the contact cues but has no match mixer of its own. Listen in a watched fixture. Real device checks remain with [#1708](https://github.com/ch-leon/nrl-sim/issues/1708).

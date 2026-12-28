@@ -115,7 +115,6 @@ export class LabScene extends MatchScene {
     this.sprintLayer.setRoster(new TraitRoster({ home: this.sheets.home, away: this.sheets.away }));
     this.legsLayer = new LegsLayer(this, DEPTH_POPUP - 2, FATIGUE);
     const r = this.controller.runner;
-    this.duelSim = r.current;
     const artStep = r.onStep;
     r.onStep = () => {
       artStep?.();
@@ -123,6 +122,9 @@ export class LabScene extends MatchScene {
       // Runner clears onEvents for seek/skip, but still rebuilds the art on every tick.
       if (r.playing && r.onEvents) this.kickSounds.step(r.prev, r.cur);
     };
+    // A link can start halfway through a kick. Observe the strike before painting the paused frame.
+    this.controller.loadBookmark();
+    this.duelSim = r.current;
     const record = this.controller.scuffles;
     let scuffle: BiffHandle | undefined;
     // Only live events open a dialog. Seeking and skipping leave onStep for the art observer.
@@ -153,7 +155,8 @@ export class LabScene extends MatchScene {
     };
     if (MATCH_PREVIEW) document.addEventListener('visibilitychange', onVisibility);
     if (MATCH_PREVIEW) window.addEventListener('resize', onResize);
-    this.view.draw(r.prev, r.cur, 0, 1);
+    this.view.draw(r.prev, r.cur, r.tick > 0 ? 1 : 0, 1);
+    if (this.kicks.kick) this.cutToFrame();
     if (this.controller.params.scrum) {
       // The corner fixture starts at the touchline. Frame the spill on the first
       // playable frame, including when the visitor just rotated out of portrait.
@@ -326,6 +329,7 @@ export class LabScene extends MatchScene {
   private checkDuelSource(sim: MatchSim): void {
     if (sim === this.duelSim) return;
     this.duelSim = sim;
+    if (this.kicks.kick) this.cutToFrame();
     this.popups?.clear();
     this.duelLayer?.clear();
     this.traits?.clear();

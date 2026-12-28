@@ -97,7 +97,8 @@ class Drawing {
   private failure = '';
   private candidate = false;
   get usingTrial(): boolean { return this.candidate; }
-  get preparing(): boolean { return this.pending > 0; }
+  private openingKick: Snapshot | undefined;
+  get preparing(): boolean { return this.pending > 0 || !!this.openingKick; }
   private waiting = false;
   private readonly originalPair: string | undefined;
   private pairDraws = 0;
@@ -145,11 +146,19 @@ class Drawing {
     return bootRelease(prev, s, alpha, this.screenDir, (x, y) => this.scene.fieldToWorld(x, y));
   }
 
+  trailPoint(s: Snapshot) {
+    // A bookmark can reach both the boot and the catching hands before anyone has been painted.
+    // Use that tick's cast until the first draw takes over. Keep ordinary and fallback art unchanged.
+    if (!this.draws && this.tiles && !this.failure) this.openingKick = s;
+    return this.candidate || this.openingKick ? this.launch(s) : undefined;
+  }
+
   get strikeTip() {
     return this.candidate ? this.strike : undefined;
   }
 
   begin(prev: Snapshot, s: Snapshot, alpha: number, heldTicks = 0) {
+    this.openingKick = undefined;
     const picture = heldUpPicture(s, this.scene.contact ? heldTicks : Infinity);
     this.held = picture === s ? 0 : Math.floor(heldTicks);
     s = picture;
@@ -458,9 +467,12 @@ class Drawing {
   private anchor(r: Request, p: PlayerPicture) {
     // Aerial flight reads the landing hand before the first actor is placed.
     // The cast is already known, even on a seek or a substitution.
-    if (!this.candidate && this.pending && r.person && r.person.who === p.who) {
-      const early = this.cast[r.person.side].get(p.who);
-      if (early) return hand(early, p, substep(r.person, p));
+    if (!this.candidate && this.preparing) {
+      const player = this.openingKick?.players.find(q => q.side + '-' + q.slot === r.slot) ?? r.person;
+      if (player && player.who === p.who) {
+        const early = this.cast[player.side].get(p.who);
+        if (early) return hand(early, p, substep(player, p));
+      }
     }
     if (!this.candidate || !r.who || !r.person || p.who !== r.picture?.who) return r.actor.ballAnchor(p);
     const source = this.snapshot.ball.flight?.source;
@@ -570,8 +582,8 @@ export class TrialView extends LiveView {
     const officials = scene.officials;
     super({
       players: drawing.players, ball: drawing.ball, focus: { carrier: t => scene.focus.carrier(drawing.ringAt(t)) },
-      // preparing is true exactly while this frame is being painted with the trial players (pending draws);
-      // a frame that falls back to the ordinary players keeps the plain flight path.
+      // Use the same lift while reconstructing a kick and while painting the players.
+      // A frame that falls back to the ordinary players keeps the plain flight path.
       approachKick: (point, above, t) => drawing.preparing || drawing.usingTrial ? approachKick(point, above, t, !drawing.reduced) : point,
       highCatchLift: (action, frame, contested) => drawing.reduced || !(drawing.preparing || drawing.usingTrial)
         ? defaultHighCatchLift(action, frame, contested) : chibiHighCatchLift(action, frame, contested),
@@ -592,8 +604,7 @@ export class TrialView extends LiveView {
   override get largePlayers(): boolean { return this.drawing.usingTrial; }
 
   override kickPoint(s: Snapshot, previous = s) {
-    // Only a frame painted with the trial players starts the trail at the boot; a fallback frame keeps the ordinary spot.
-    return (this.drawing.usingTrial ? this.drawing.launch(s) : undefined) ?? super.kickPoint(s, previous);
+    return this.drawing.trailPoint(s) ?? super.kickPoint(s, previous);
   }
 
   override draw(...args: Parameters<LiveView['draw']>) {

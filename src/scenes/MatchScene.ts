@@ -423,7 +423,7 @@ export class MatchScene extends Phaser.Scene {
   /** The ball is in a carrier's hands this frame (the ring is on him). */
   private carried = false;
   /** Bodies were placed this tick (a half's restart): the camera goes straight to the ball. */
-  private cutPending = false;
+  private cutPending: false | 'position' | 'frame' = false;
   /** The zoom the player left the camera at and when they last changed it (scene ms): automatic zoom returns REARM_MS later. */
   private handZoom = 0;
   private handZoomAt = 0;
@@ -944,7 +944,12 @@ export class MatchScene extends Phaser.Scene {
 
   /** The sides were put on their spots in one tick: the camera goes with them (LiveView calls this). */
   cut(): void {
-    this.cutPending = true;
+    this.cutPending ||= 'position';
+  }
+
+  /** A paused bookmark already has a chosen shot. Fit it before applying the ball's safe margins. */
+  protected cutToFrame(): void {
+    this.cutPending = 'frame';
   }
 
   /**
@@ -1082,7 +1087,8 @@ export class MatchScene extends Phaser.Scene {
         this.handZoomAt = this.time.now;
       } else {
         const kf = this.kickFrame;
-        if (kf && this.shotOn) cam.setZoom(stepZoom(cam.zoom, kf.zoom, delta));
+        if (kf && this.cutPending === 'frame') cam.setZoom(kf.zoom);
+        else if (kf && this.shotOn) cam.setZoom(stepZoom(cam.zoom, kf.zoom, delta));
         else if (kf || this.kickBack) cam.setZoom(easeZoom(cam.zoom, kf ? kf.zoom : this.zoomTarget, delta, kf ? KICK_OUT_PER_S : KICK_BACK_PER_S));
         else cam.setZoom(stepZoom(cam.zoom, this.zoomTarget, delta));
         this.autoZoom = cam.zoom;
