@@ -87,10 +87,10 @@ export type HeadStore = FrameStore<{ pixels: PixelBuffer; bytes: number }>;
 /** Contact uses its own braced drawing. Fatigue is painted after mounting the head. */
 function actorHead(store: HeadStore, person: Uniform, p: PitchPicture, pose: CarryPose) {
   const facing = pose.look ? 'side' : p.facing;
-  const key = person.id + '/' + facing + (p.blink ? '/blink' : '') + '/' + (pose.mouth ?? '') + '/' + (pose.hairSway ?? 0);
+  const key = person.id + '/' + facing + (p.blink ? '/blink' : '') + '/' + (pose.mouth ?? '') + '/' + (pose.eyes ?? '') + '/' + (pose.hairSway ?? 0);
   const hit = store.get(key);
   if (hit) return hit.pixels;
-  const pixels = head(person.look, palette(person.look, person.kit), facing, pose.hairSway, !!p.blink, false, pose.mouth);
+  const pixels = head(person.look, palette(person.look, person.kit), facing, pose.hairSway, !!p.blink, false, pose.mouth, pose.eyes);
   store.put(store.epoch, key, { pixels, bytes: pixels.data.byteLength });
   return pixels;
 }
