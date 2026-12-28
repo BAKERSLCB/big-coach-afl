@@ -9,6 +9,7 @@ import { ruckPicture } from './ruck';
 import { signals } from '../../../match/view/support';
 import { savePicture, signalPicture } from './signals';
 import { personalReaction } from './reactions';
+import { encouragement, encouragePicture, farewell } from './stoppages';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
 import { defaultHighCatchLift } from '../../../match/view/bombContest';
 import { highlight } from './highlights';
@@ -247,6 +248,7 @@ class Drawing {
     const tiles = this.tiles!;
     let hasMiss = false;
     const reading = !this.reduced && tiles.size === 88 && signals(this.snapshot);
+    const support = !this.reduced && tiles.size === 88 && this.snapshot.scrumError && encouragement(this.snapshot, this.screenDir);
     // LiveView has grouped the bodies for contact. Give the falling tacklers
     // their own sprites and shadows all the way through their recovery.
     const separate = !!layout && !this.reduced && tiles.size === 88 && state?.kind === 'break' &&
@@ -287,6 +289,7 @@ class Drawing {
           (player.celebrationTick !== undefined || player.react === 'error' || player.heldUpRelease !== undefined)) {
         r.picture = personalReaction(r.picture, player, this.snapshot, who.reaction);
       }
+      if (support) r.picture = encouragePicture(r.picture, player, support);
       if (!r.picture.signal) r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
       r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir, this.reduced, this.visualTime);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
@@ -458,11 +461,14 @@ class Drawing {
       const tiles = this.tiles!;
       if (frame.role === 'bench') return tiles.bench(frame, this.cast[frame.side]);
       if (frame.role === 'exit') {
-        const person = this.cast[frame.side].get(frame.who);
+        const { who, side, tired } = frame.exit;
+        const person = this.cast[side].get(who);
         if (!person) throw new Error('Missing outgoing player');
-        return tiles.prepare(`exit-${frame.side}-${frame.seat}`, person, {
-          who: frame.who, action: 'run', possession: false, facing: frame.facing, left: frame.left,
-          frame: frame.stride % 6, strideFrame: frame.stride, ...(frame.tired && { tired: frame.tired }),
+        const signal = !this.reduced && tiles.size === 88 && farewell(this.snapshot, frame.exit, frame.at, frame.left, this.screenDir);
+        return tiles.prepare(`exit-${side}-${frame.seat}`, person, {
+          who, action: 'run', possession: false, facing: frame.facing, left: frame.left,
+          ...(signal && { signal }),
+          frame: frame.stride % 6, strideFrame: frame.stride, ...(tired && { tired }),
         }, 0);
       }
       return tiles.official(frame);
