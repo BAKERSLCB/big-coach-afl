@@ -78,7 +78,7 @@ export class VoiceCommentary {
   private breakName: CallerName | undefined;
   private clearAside: (() => void) | undefined;
 
-  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture, intro?: FinalsCalls) {
+  constructor(private readonly mode: Exclude<CommentaryMode, 'off'>, private readonly audio: VoiceAudio, names: readonly CallerName[] = [], former = false, final?: Fixture, intro?: FinalsCalls, seed?: number) {
     this.volume = audio.commentaryVolume;
     const offState = bus.on('state:changed', () => this.syncVolume());
     const offStalled = audio.onStalled(() => this.stop());
@@ -94,7 +94,7 @@ export class VoiceCommentary {
       window.removeEventListener('pagehide', this.stop);
     };
     if (mode === 'caller-c') {
-      this.caller = new CallerCCache(audio, names, former, !!watch, intro);
+      this.caller = new CallerCCache(audio, names, former, !!watch, intro, seed);
       if (this.volume > 0) this.caller.warm();
     }
     if (mode === 'stock') {
@@ -133,13 +133,18 @@ export class VoiceCommentary {
     if (this.active && this.active.call.seconds > durationLimit(this.active.call.priority, speed)) this.stop();
   }
 
+  get banter() {
+    return this.caller?.banter;
+  }
+
   private offerCaller(cache: CallerCCache, key: string, cue: CallerLine, phaseStart?: number): void {
     if (key.startsWith('half-time:') || key.startsWith('full-time:') || key === 'golden-point') {
       this.stop();
       return;
     }
     const score = key === 'try' || key === 'try:bonus';
-    const award = awardClip(key);
+    const general = cache.play?.get(key);
+    const award = awardClip(key) || general === 'reset' || general === 'tighthead';
     // A bin can be announced in the same frame as the whistle that caused it.
     if (key.split(':', 1)[0] === 'sin-bin' && this.pending?.award === 'penalty') return;
     // Even without an available recording, don't talk over a score or an injury.
@@ -150,7 +155,11 @@ export class VoiceCommentary {
       if (this.pending?.priority === 1 || this.pending?.joke) this.pending = undefined;
     }
     const isBreak = key === 'line-break';
-    const routine = callerRoutine(key, cue);
+    // A later piece of colour in the same frame must never replace a break,
+    // a decision or a score. Unloaded clips leave no work for a later frame.
+    const reaction = cue.reaction && cache.banter?.[cue.reaction];
+    if ((general || reaction) && !award && this.pending) return;
+    const routine = callerRoutine(key, cue) ?? general ?? reaction;
     const repeatKey = cue.opener ?? key;
     if (!score && !isBreak && !routine) return;
     const priority = score ? 2 : 1;
@@ -168,9 +177,12 @@ export class VoiceCommentary {
     // without inventing a defender when there's no cover.
     const line = brief ? (cue.front ? { front: true } : {})
       : isBreak && cue.one && this.lastBreakWasOne ? { ...cue, one: false } : cue;
-    const selection: ReturnType<CallerCCache['select']> = routine
+    // A cold joke falls back to the straight event when one is available.
+    const joke = cue.conversionJoke && cache.banter?.event === key ? cache.banter.clip : reaction;
+    const banter = joke && cache.selectRoutine(joke, limit);
+    const selection: ReturnType<CallerCCache['select']> = banter ?? (routine
       ? cache.selectRoutine(routine, limit)
-      : cache.select(isBreak, line, limit);
+      : cache.select(isBreak, line, limit));
     if (!selection) return;
     let aside = cue.award;
     if (routine === 'scrum-joke' && cue.scrumJoke) aside = aside ? aside + '\n' + cue.scrumJoke : cue.scrumJoke;
@@ -181,7 +193,7 @@ export class VoiceCommentary {
       priority, seconds: selection.seconds,
       ...(routine === 'shape' ? { choice: 'kick' as const } : routine === 'running' ? { choice: 'run' as const } : {}),
       ...(award ? { award: key.startsWith('penalty') ? 'penalty' as const : 'turnover' as const } : {}),
-      joke: routine === 'shelf' || routine === 'scrum-joke' || (!!payoff && this.speed < 4),
+      joke: !!banter || routine === 'shelf' || routine === 'scrum-joke' || (!!payoff && this.speed < 4),
       ...(aside ? { aside } : {}),
       ...(!score && phaseStart !== undefined ? { phaseStart } : {}),
       play: end => {

@@ -79,9 +79,15 @@ Anyone with an account can download those, save them under the same names and ru
 
 The music is separate: Leon's anthem, [decision log](project/records/decision-log/anthem-music-plays-only-at-the-big-moments.md).
 
-## Caller C · 27 December 2026
+## Caller C
 
-The [dev playtest](specs/caller-c-commentary.md#ordinary-dev-visits) makes 90 AI-generated game clips available on the normal dev site. The production and offline packages exclude them.
+The [dev playtest](specs/caller-c-commentary.md#ordinary-dev-visits) makes 151 AI-generated game clips available on the normal dev site. The production and offline packages exclude them.
+
+The [match banter session](specs/caller-c-commentary.md#match-banter) continues the selected OpenAI Sound Caller C audition. The twelve cover, step and coaching reactions were trimmed, high-pass filtered at 80 Hz, faded, level matched and encoded as mono 32 kHz AAC targeting 32 kb/s. The original session stays private.
+
+The [conversion banter session](specs/caller-c-commentary.md#conversion-banter) continues the selected OpenAI Sound Caller C audition. Nine readings were trimmed, high-pass filtered at 80 Hz, faded, level matched and encoded as mono 32 kHz AAC targeting 32 kb/s. A tenth reading about the warm-up was left out after listening. The original session stays private.
+
+The [general play session](specs/caller-c-commentary.md#general-play) continues the same OpenAI Sound Caller C audition. All 40 calls were trimmed, high-pass filtered at 80 Hz, faded, level matched and encoded as mono 32 kHz AAC targeting 32 kb/s. The full session stays private.
 
 The [Redcliffe finals session](specs/caller-c-commentary.md#redcliffe-finals) continues the selected OpenAI Sound Caller C audition. Six club lines and 26 surname cuts were high-pass filtered at 80 Hz, faded and level matched. Two long lines were tightened to fit the four-second limit. Mono AAC at 32 kHz targets 40 kb/s for club lines and 32 kb/s for names. Trylingham and Leggett were left out after listening. The raw take stays private.
 
