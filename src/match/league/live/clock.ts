@@ -187,12 +187,12 @@ export abstract class LiveClock extends LiveSetPlays {
     for (const p of this.players) {
       if (p.subFor === null) continue;
       const there = dist(p.body.pos, p.subSpot) < 1.5;
-      if (there || this.tick - p.subAt >= Math.round(BENCH.jogOffS / TICK_S)) this.swapIn(p, p.subFor);
+      if (there || this.tick - p.subAt >= Math.round(BENCH.jogOffS / TICK_S)) this.swapIn(p, p.subFor, p.subFresh, there);
     }
   }
 
   /** The bench man takes this player's place (slot, role, spot); the player takes his on the bench. `fresh`: the coach's Fresh legs call (#367), which it pays. */
-  protected swapIn(p: Player, bi: number, fresh = p.subFresh): void {
+  protected swapIn(p: Player, bi: number, fresh = p.subFresh, metAtBench = false): void {
     const b = this.bench[p.side][bi];
     if (!b) return;
     this.bench[p.side][bi] = { name: p.name, key: p.key, ...(p.id ? { id: p.id } : {}), injuryRisk: p.injuryRisk, injured: p.hurt, stats: p.stats, traits: p.traits, stamina: p.stamina, energy: p.energy, position: ROLES[p.slot]!.name };
@@ -201,12 +201,14 @@ export abstract class LiveClock extends LiveSetPlays {
     if (BENCH.impact.on > 0 && this.phase.kind !== 'half-time') {
       this.visualExits = this.visualExits.filter(exit => this.tick - exit.tick < INTERCHANGE_EXIT_TICKS && (exit.side !== p.side || exit.who !== p.key));
       const tired = !p.hurt || p.gas.blown || p.energy < FATIGUE.spentAt ? 2 : p.energy < FATIGUE.tiredAt ? 1 : 0;
-      this.visualExits.push({ side: p.side, who: p.key, from: { ...p.body.pos }, tick: this.tick, tired });
+      this.visualExits.push({ side: p.side, who: p.key, from: { ...p.body.pos }, tick: this.tick, tired,
+        ...(metAtBench && !p.hurt && { replacement: { slot: p.slot, who: b.key } }) });
     }
     const out = p.name;
     const wasHurt = p.hurt;
     p.name = b.name;
     p.key = b.key;
+    p.react = null; // The outgoing player's mistake belongs to him, not the shirt.
     p.visualStep = null;
     p.visualMiss = null;
     if (b.id) {

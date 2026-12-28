@@ -8,6 +8,7 @@ import { DEFAULT_ROTATION } from '../../../src/match/league/bench';
 import { LEGS_ENERGY } from '../../../src/match/league/fatigue';
 import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
 import { LiveSim } from '../../../src/match/league/live';
+import { LIVE } from '../../../src/match/league/live/knobs';
 import { signals } from '../../../src/match/view/support';
 import { DefensiveReplay } from '../../../src/match/view/highlights';
 import { savePicture, signalPicture, type Signal } from '../../../src/labs/art/trial/signals';
@@ -77,11 +78,50 @@ describe('reading an overlap in open play (#2005)', () => {
     }
   });
 
-  it.each([[7, 'play'], [1, 'tackle']] as const)('yields the intercepted pass on seed %i to the next %s', (seed, phase) => {
+  it('respects the live marking radius on both sides, including a tired defender', () => {
+    for (const dir of [1, -1] as const) {
+      const { s, runner, chase } = passage(dir);
+      // Alongside the runner and outside his lane. At exactly the boundary
+      // the ordinary pass is still available. Inside it, no offer or warning.
+      chase.x = runner.x;
+      chase.y = runner.y + LIVE.markedM;
+      chase.blown = true;
+      expect(signals(s)?.ask).toBe(runner);
+      chase.y -= .1;
+      expect(signals(s)).toBeUndefined();
+      delete chase.freeRun;
+      expect(signals(s)?.ask).toBe(runner);
+    }
+  });
+
+  function lab(seed: number) {
     const side = (club: string) => withPlays({ ...labSheet(club), rotation: DEFAULT_ROTATION }, undefined);
-    const sim = new LiveSim(side(DEFAULT_HOME), side(DEFAULT_AWAY), seed, {
+    return new LiveSim(side(DEFAULT_HOME), side(DEFAULT_AWAY), seed, {
       touchJudges: true, scuffles: { mode: 'occasional' }, energy: LEGS_ENERGY.fresh, weather: 'clear', calls: [],
     });
+  }
+
+  it('keeps a real open call but withdraws both marked offers on revision 64', () => {
+    const sim = lab(5);
+    for (const [tick, name] of [[130, 'Wiremu Goalby'], [4194, 'Wade Trylingham'], [4968, 'Sonny Tamihana']] as const) {
+      while (sim.tick < tick && !sim.finished) sim.step();
+      const snap = sim.snapshot();
+      const runner = snap.players.find(p => p.who === name)!;
+      expect(runner.freeRun).toBe(true);
+      const ask = signals(snap)?.ask;
+      if (tick === 130) expect(ask).toBe(runner);
+      else {
+        const distance = Math.min(...snap.players.filter(p => p.side !== runner.side && p.freeRun)
+          .map(p => Math.hypot(p.x - runner.x, p.y - runner.y)));
+        expect(distance).toBeGreaterThan(4);
+        expect(distance).toBeLessThan(LIVE.markedM);
+        expect(ask).not.toBe(runner);
+      }
+    }
+  }, 30_000);
+
+  it.each([[55, 'play'], [158, 'tackle']] as const)('yields the intercepted pass on seed %i to the next %s', (seed, phase) => {
+    const sim = lab(seed);
     let before = sim.snapshot();
     while (!sim.finished && sim.tick < 4000) {
       sim.step();

@@ -411,6 +411,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
       score: { ...this.points },
       phase: { kind: ph.kind, since: this.phaseSince, ...(this.golden ? { golden: true } : {}) },
     };
+    const error = this.visualScrumError;
+    if (error && ph.kind === 'scrum' && ph.stage === 'form' && ph.t0 === error.tick) {
+      const man = this.at(error.player.side, error.player.slot);
+      const captain = this.onFieldCaptain(man.side);
+      const free = (p: Player) => this.onField(p) && p.subFor === null && !p.hurt && !this.locked(p) && this.tick >= p.busyUntil;
+      if (captain && captain !== man && man.key === error.player.who && free(man) && free(captain)) {
+        snap.scrumError = { player: { ...error.player }, captain: { side: captain.side, slot: captain.slot, who: captain.key } };
+      }
+    }
     const take = this.visualInterception;
     if (take && this.tick - take.tick < INTERCEPT_TICKS && ph.kind === 'play' && b.kind === 'held') {
       const h = this.players[b.by]!;

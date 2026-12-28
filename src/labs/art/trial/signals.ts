@@ -2,8 +2,9 @@ import type { PlayerSnap, Snapshot } from '../../../match/core/snapshot';
 import type { Signals } from '../../../match/view/support';
 import { screenHeading } from '../../../match/view/screenFacing';
 import type { PitchPicture } from './pose';
+import type { PartnerSignal } from './stoppages';
 
-export type Signal = 'ask' | 'askBack' | 'point' | 'pointBack' | 'chase' | 'saveLift' | 'saveFist' | 'saveDrop';
+export type Signal = 'ask' | 'askBack' | 'point' | 'pointBack' | 'chase' | 'saveLift' | 'saveFist' | 'saveDrop' | PartnerSignal;
 
 /** A single fist on the way back into place, with no new footwork. */
 export function savePicture(p: PitchPicture, player: PlayerSnap, s: Snapshot): PitchPicture {
