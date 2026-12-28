@@ -28,6 +28,7 @@ import {
   introCue,
 } from '../../src/fx/audio';
 import { createNewGame, getState } from '../../src/core/state';
+import * as trial from '../../src/labs/callerTrial';
 import { bus } from '../../src/core/events';
 
 // Vitest runs in Node. Tests inject fake audio contexts and event targets where
@@ -274,6 +275,63 @@ describe('AudioEngine (fake context)', () => {
     bus.clear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('decodes private dev clips twice without detaching the original or fetching missing names', async () => {
+    const url = '/audio/caller-c/try.m4a';
+    const original = new ArrayBuffer(8);
+    const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map([[url, original]]) });
+    try {
+      const decode = vi.spyOn(fake, 'decodeAudioData');
+      await engine.loadCommentaryClip(url);
+      await engine.loadCommentaryClip(url);
+      expect(decode).toHaveBeenCalledTimes(2);
+      expect(decode.mock.calls[0][0]).not.toBe(original);
+      expect(decode.mock.calls[0][0]).not.toBe(decode.mock.calls[1][0]);
+      expect(await engine.loadCommentaryClip('/audio/caller-c/missing.m4a')).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      await engine.loadCommentaryClip('/audio/commentary/try.m4a');
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally { session.mockRestore(); }
+  });
+
+  it('reserves speech at its native rate and leaves effects on the live context', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const offline = new FakeAudioContext();
+    offline.sampleRate = 32000;
+    const decoder = vi.fn(function () { return offline; });
+    vi.stubGlobal('OfflineAudioContext', decoder);
+    const voice = vi.spyOn(offline, 'decodeAudioData');
+    const other = vi.spyOn(fake, 'decodeAudioData');
+    try {
+      expect(engine.commentarySampleRate).toBe(32000);
+      await engine.loadCommentaryClip('/audio/caller-c/fields.m4a');
+      await engine.loadCommentaryClip('/audio/music/test.m4a');
+      expect(decoder).toHaveBeenCalledExactlyOnceWith(1, 1, 32000);
+      expect(voice).toHaveBeenCalledOnce();
+      expect(other).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('keeps the live reservation rate when a separate decoder is unavailable', () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    vi.stubGlobal('OfflineAudioContext', class { constructor() { throw new Error('Unavailable'); } });
+    try { expect(engine.commentarySampleRate).toBe(fake.sampleRate); }
+    finally { vi.unstubAllEnvs(); }
+  });
+
+  it('lets an older invitation fetch only the approved dev supplements from the game', async () => {
+    vi.stubEnv('VITE_APP_ENV', 'dev');
+    vi.stubEnv('VITE_DEV_COMMENTARY', '1');
+    const session = vi.spyOn(trial, 'currentTrial').mockReturnValue({ mode: 'caller-c', clips: new Map() });
+    try {
+      for (const id of ['shape', 'running', 'ironbark', 'park', 'scoot', 'boot-bus', 'cover-snag', 'step-map', 'coach-pen', 'try', 'unknown']) await engine.loadCommentaryClip('/audio/caller-c/' + id + '.m4a');
+      vi.stubEnv('VITE_RELEASE', '1');
+      await engine.loadCommentaryClip('/audio/caller-c/shape.m4a');
+      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['shape', 'running', 'ironbark', 'park', 'scoot', 'boot-bus', 'cover-snag', 'step-map', 'coach-pen'].map(key => '/audio/caller-c/' + key + '.m4a'));
+    } finally { session.mockRestore(); vi.unstubAllEnvs(); }
   });
 
   it('bounds private pilot decodes across effects, music and voice and skips stale speech', async () => {

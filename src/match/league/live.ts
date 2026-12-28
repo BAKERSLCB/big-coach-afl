@@ -75,6 +75,18 @@ export class LiveSim extends LivePositioning implements MatchSim {
     if (opts.touchJudges) this.touchJudges = startingTouchJudges();
   }
 
+  /** Presentation only. Read the actual wind-up or a committed last-tackle carry. */
+  get openPlayChoice(): 'kick' | 'run' | undefined {
+    if (this.phase.kind !== 'play' || this.pendingGoal || this.holder()?.side !== this.attacking) return;
+    const kick = this.pendingKick;
+    if (kick) {
+      return !kick.kickoff && !kick.dropOut && kick.at > this.tick && this.players[kick.kicker] === this.holder()
+        ? 'kick' : undefined;
+    }
+    // A field-goal decision can already own this carry before its drop kick is armed.
+    return !this.fgCall && this.lastPlay && this.tackles === SET_TACKLES - 1 && this.kickCall === 'run' ? 'run' : undefined;
+  }
+
   // ── Tick ──────────────────────────────────────────────────────────────────
   step(): void {
     if (this.phaseSeen === null) this.phaseSeen = this.phase;
@@ -266,6 +278,12 @@ export class LiveSim extends LivePositioning implements MatchSim {
     // this play inherits the restart direction after the pending kick clears.
     const restartKicker = ph.kind === 'play' && this.kickoffUp && b.kind === 'flight'
       && b.via === 'kick' && b.t0 === this.phaseSince ? this.players[this.lastKicker] : undefined;
+    // Use the current cover and the actual onside markers. A handover or a tap has no pace.
+    const pace = ph.kind === 'ruck' && !ph.handover ? ph.pace : null;
+    const waiting = ph.kind === 'ruck' && !ph.handover && ph.stage === 'ptb' && ph.contactStartedTick !== undefined;
+    const scoop = waiting && this.dummyHalf(this.attacking);
+    const open = ph.kind === 'play' && b.kind === 'held' && !this.pendingGoal && !this.pendingKick
+      && this.players[b.by]!.side === this.attacking;
     const players: PlayerSnap[] = this.players.map((p) => {
       const pending = this.pendingKick && this.players[this.pendingKick.kicker] === p ? this.pendingKick : null;
       const goal = this.pendingGoal && this.players[this.pendingGoal.kicker] === p ? this.pendingGoal : null;
@@ -277,6 +295,12 @@ export class LiveSim extends LivePositioning implements MatchSim {
           : goal || this.goalUp || ph.kind === 'conversion' ? 'drop' : 'punt',
         ...(pending?.kickoff || restartKicker === p ? { restartDir: this.dirOf(p.side) } : {}),
       } : undefined;
+      // Read the retreat record directly. retreatLine() also records a crossing,
+      // so calling it from a picture would change the headless match.
+      const freeRun = open && this.onField(p) && p.subFor === null && !this.locked(p)
+        && (p.side === this.attacking ? this.tick >= p.busyUntil
+          : this.tick >= p.cooldownUntil && (!this.retreat || this.retreat.side !== p.side
+            || this.retreat.eligible.get(p) === p.key || this.retreat.markers.get(p) === p.key));
       const step = p.visualStep;
       const miss = p.visualMiss;
       // The last few frames return to the moving player. Never cover a new assignment.
@@ -292,6 +316,9 @@ export class LiveSim extends LivePositioning implements MatchSim {
         x: p.body.pos.x,
         y: p.body.pos.y,
         pose: p.pose,
+        ...(freeRun ? { freeRun: true } : {}),
+        ...(waiting && (scoop === p || this.retreat?.markers.get(p) === p.key)
+          ? { ruckRole: scoop === p ? 'scoop' as const : 'marker' as const } : {}),
         headX: p.body.heading.x,
         headY: p.body.heading.y,
         lookX: p.look.x,
@@ -401,6 +428,8 @@ export class LiveSim extends LivePositioning implements MatchSim {
           ? [{ ...cue.players[0] }, { ...cue.players[1] }] : [{ ...cue.players[0] }] };
       }
     }
+    if (open) snap.openRun = { dir: this.dir, through: this.lineBrokenBy === this.attacking };
+    if (pace) snap.ruckPace = pace;
     const w = ph.kind === 'tackle' ? ph.wrestle : null;
     if (ph.kind === 'ruck' && ph.decision && this.tick < ph.decision.until && this.ruckReceiver(ph)) {
       const d = ph.decision;
@@ -443,7 +472,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
     }
     if (w && ph.kind === 'tackle') {
       const c = this.players[ph.carrier]!;
-      snap.wrestle = { side: c.side, slot: c.slot, fight: w.fight0 > 0 ? w.fight / w.fight0 : 0, men: w.men.length };
+      snap.wrestle = { metres: w.metres, side: c.side, slot: c.slot, fight: w.fight0 > 0 ? w.fight / w.fight0 : 0, men: w.men.length };
     }
     return snap;
   }

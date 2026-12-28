@@ -1,11 +1,11 @@
 // The launch demo's two club weeks (#1321) in a real browser: poster, grounds, Squad,
 // Matchday, the semi and, when it is won, the grand final. The seeds fix each attempt,
 // not its results, so either branch is a pass and the log says which one was played.
-// The semi has to offer a BIFF, though: revision 52 (#1814) took it out of seed daa66d2b's.
+// The two watched semis check BIFF. A third uses Skip and exercises the loss route on the current engine.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { IPHONE_UA, OUT_ROOT, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
+import { IPHONE_UA, OUT_ROOT, checkPublicClubForm, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
 
 const RUN = 'nrl-sim-grand-final-week';
 const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
@@ -14,7 +14,10 @@ const LIVE = 'nrl-sim-finals:nrl-live-match-1';
 export async function playFinalsTrial(browser, url) {
   let failures = 0;
   for (const { width, height, seed, answer, fight } of [
-    { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip' }, { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' }]) {
+    { width: 844, height: 390, seed: '11111111', answer: 1, fight: 'skip' },
+    { width: 568, height: 320, seed: '22222222', answer: 0, fight: 'whistle' },
+    { width: 667, height: 375, seed: '44444444', answer: 0, fight: null },
+  ]) {
     const dir = join(OUT_ROOT, 'webkit', 'finals-trial', `${width}x${height}`);
     mkdirSync(dir, { recursive: true });
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA, serviceWorkers: 'block' });
@@ -88,57 +91,69 @@ export async function playFinalsTrial(browser, url) {
       assert.equal(await guide.locator('button').count(), 0);
 
       assert.equal(await advanceOnce(page), 'match');
-      const lane = page.locator('.nrl-mo-restart [data-restart-lane="middle"]');
-      if (await lane.isVisible()) await lane.tap();
-      const coach = page.locator('[data-coach]');
-      await page.waitForFunction(() => !/no calls/i.test(document.querySelector('[data-coach]').textContent));
-      await coach.tap();
-      await snap('04-call');
-      await page.keyboard.press('Escape');
-      assert.deepEqual(await resume(), await club());
-      await page.waitForSelector('body.nrl-match-active');
-      await snap('05-resumed');
-      // BIFF at the first real opening. A page closed on it meets the same fight; once the
-      // verdict is in, a reload does not offer another.
-      const biff = page.locator('.biff');
-      const verdict = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).scuffles, LIVE);
-      await setMatchSpeed(page, 8);
-      await biff.waitFor({ timeout: 90000 });
-      assert.equal(await page.locator('[data-hb-skip]').isVisible(), true);
-      await snap('05-biff');
-      await resume();
-      await biff.waitFor({ timeout: 90000 });
-      assert.equal((await verdict()).decision, undefined);
-      if (fight === 'skip') await page.locator('[data-hb-skip]').tap();
-      else {
-        await page.locator('[data-hb-start]').tap();
-        await page.waitForTimeout(500);
-        const controls = page.locator('button[data-biff-guide]');
-        if (await controls.isVisible()) await controls.tap();
+      if (fight) {
+        const lane = page.locator('.nrl-mo-restart [data-restart-lane="middle"]');
+        if (await lane.isVisible()) await lane.tap();
+        const coach = page.locator('[data-coach]');
+        await page.waitForFunction(() => !/no calls/i.test(document.querySelector('[data-coach]').textContent));
+        await coach.tap();
+        await snap('04-call');
+        await page.keyboard.press('Escape');
+        assert.deepEqual(await resume(), await club());
+        await page.waitForSelector('body.nrl-match-active');
+        await snap('05-resumed');
+        // BIFF at the first real opening. A page closed on it meets the same fight; once the
+        // verdict is in, a reload does not offer another.
+        const biff = page.locator('.biff');
+        const verdict = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).scuffles, LIVE);
+        // The match waits for the coach at a drop-out or a kick-off, so answer any that comes before the fight.
+        // The fight can also come after half-time, so start the second half when its card is up.
+        const secondHalf = page.locator('.nrl-mo-plan-go');
+        const reachBiff = async () => {
+          for (const end = Date.now() + 180000; Date.now() < end && !await biff.isVisible(); await page.waitForTimeout(250)) {
+            if (await lane.isVisible()) await lane.tap({ timeout: 2000 }).catch(() => {});
+            if (await secondHalf.isVisible()) await secondHalf.tap({ timeout: 2000 }).catch(() => {});
+          }
+          await biff.waitFor({ timeout: 1000 });
+        };
+        await setMatchSpeed(page, 8);
+        await reachBiff();
+        assert.equal(await page.locator('[data-hb-skip]').isVisible(), true);
+        await snap('05-biff');
+        await resume();
+        await reachBiff();
+        assert.equal((await verdict()).decision, undefined);
+        if (fight === 'skip') await page.locator('[data-hb-skip]').tap();
+        else {
+          await page.locator('[data-hb-start]').tap();
+          await page.waitForTimeout(500);
+          const controls = page.locator('button[data-biff-guide]');
+          if (await controls.isVisible()) await controls.tap();
+        }
+        await page.locator('[data-hb-continue]').waitFor({ timeout: 45000 });
+        await snap('05-biff-verdict');
+        const ruling = await verdict();
+        assert.ok(ruling.decision);
+        await resume();
+        await page.waitForSelector('body.nrl-match-active');
+        await page.waitForTimeout(2500);
+        assert.equal(await biff.count(), 0, 'a settled fight was offered again');
+        assert.deepEqual(await verdict(), ruling);
       }
-      await page.locator('[data-hb-continue]').waitFor({ timeout: 45000 });
-      await snap('05-biff-verdict');
-      const ruling = await verdict();
-      assert.ok(ruling.decision);
-      await resume();
-      await page.waitForSelector('body.nrl-match-active');
-      await page.waitForTimeout(2500);
-      assert.equal(await biff.count(), 0, 'a settled fight was offered again');
-      assert.deepEqual(await verdict(), ruling);
       await skipFromPill(page);
       await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 90000 });
       await snap('06-semi-report');
-      await leaveFullTimeForClub(page);
+      // Read the settled result before dismissing the report. A loss now leaves
+      // the Reapers directly, so the dock won't come back on that path.
       await page.waitForFunction(() => window.__nrlState().week === 25);
-      const over = page.locator('[data-nrl-trial-over]');
-      const ended = kind => page.waitForSelector(`[data-nrl-trial-over="${kind}"]`);
       const won = await page.evaluate(() => {
         const s = window.__nrlState();
         return s.competitions.instances.some(i => i.season === s.season && i.fixtures.some(f => f.slot === 25 && [f.homeId, f.awayId].includes(s.clubId)));
       });
       if (won) {
+        await leaveFullTimeForClub(page);
         await guide.waitFor();
-        assert.equal(await over.count(), 0);
+        assert.equal(await nrl('trial-over').count(), 0);
         await snap('07-final-week');
         assert.deepEqual(await resume(), await club());
         await guide.waitFor();
@@ -147,40 +162,64 @@ export async function playFinalsTrial(browser, url) {
         await page.locator('.nrl-mo-ft [data-back-to-club]').waitFor({ timeout: 90000 });
         await snap('08-final-report');
         await leaveFullTimeForClub(page);
-      }
-      await ended(won ? 'final' : 'semi');
-      await snap('09-over');
-      // Looking around cannot play on: the dock only opens the same card.
-      const settled = await club();
-      await page.locator('[data-confirm="no"]').tap();
-      await page.locator('[data-hud="advance"]').tap();
-      await over.first().waitFor();
-      await page.locator('[data-confirm="yes"]').tap();
-      if (won) {
+        const over = page.locator('[data-nrl-trial-over="final"]');
+        await over.waitFor();
+        await snap('09-over');
+        // Looking around cannot play on: the dock only opens the same card.
+        const settled = await club();
+        await page.locator('[data-confirm="no"]').tap();
+        await page.locator('[data-hud="advance"]').tap();
+        await over.waitFor();
+        await page.locator('[data-confirm="yes"]').tap();
         await page.locator('[data-nrl-gf-result]').waitFor();
         await snap('10-ending');
         const { result } = await read(RUN);
         assert.equal(await nrl('gf-result').getAttribute('data-nrl-gf-result'), result.won ? 'champion' : 'sacked');
         assert.deepEqual(await club(), settled);
         await nrl('gf-board').tap();
-        await snap('11-kev');
-        await nrl('gf-answer').tap();
-        await snap('12-mick');
-        await nrl('gf-licence').tap();
-        await page.locator('[data-nrl-form-1]').waitFor();
       } else {
-        await page.locator('[data-nrl-finals-over="semi"]').waitFor();
+        await page.locator('.nrl-mo-ft [data-back-to-club]').tap();
+        const loss = page.locator('[data-nrl-finals-over="semi"]');
+        await loss.waitFor();
+        const settled = await club();
+        await page.reload();
+        await loss.waitFor();
+        assert.deepEqual(await club(), settled);
+        assert.deepEqual(await loss.locator('button').allTextContents(), ['Start My Own Club ▸']);
         await snap('10-knocked-out');
-        await nrl('finals-again').tap();
-        await guide.waitFor();
-        assert.equal((await club())[0], 24);
-        assert.notEqual((await read(RUN)).id.slice(0, 8), seed);
+        await nrl('finals-verdict').tap();
+        await nrl('gf-answer').waitFor();
+        const run = await read(RUN);
+        assert.equal(run.result.semi, true);
+        assert.equal(run.id.slice(0, 8), seed);
       }
-      // Two free weeks: no offer on the way, no career slot written.
+      await snap('11-kev');
+      await nrl('gf-answer').tap();
+      await snap('12-mick');
+      await nrl('gf-licence').tap();
+      await page.locator('[data-nrl-form-1]').waitFor();
+      await checkPublicClubForm(page);
+      // No offer or new career slot before the Local form.
       assert.equal(await page.locator('.nrl-paywall').count(), 0);
       assert.equal(await page.evaluate(() => [1, 2, 3].some(n => localStorage.getItem('nrl-sim-save-slot-' + n) !== null)), false);
+      // The current finals story must also hand over to a playable club, not just the legacy checkpoints.
+      await page.fill('[data-nrl-clubname]', 'Toowoomba Bandits');
+      await nrl('start').tap();
+      const welcome = page.locator('[data-hint="local-welcome"]');
+      await welcome.waitFor();
+      assert.match(await welcome.textContent(), /Mick Dorney.*Training Paddock.*sign a player.*Play Week/);
+      assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall], .nrl-tutorial').count(), 0);
+      const local = await read('nrl-sim-save-slot-1');
+      assert.equal(local.week, 1);
+      assert.equal(local.facilities.length, 0);
+      assert.equal(local.prologue.firstSigning, undefined);
+      await snap('13-own-club');
+      await page.locator('[data-hud="advance"]').tap();
+      await page.locator('.nrl-mo-controls').waitFor({ timeout: 90000 });
+      assert.equal(await welcome.count(), 0);
+      await snap('14-round-one');
       assert.deepEqual(errors, []);
-      log(`ok finals trial ${width}×${height}, seed ${seed}: semi ${won ? 'won, final played' : 'lost, replayed'}`);
+      log(`ok finals trial ${width}×${height}, seed ${seed}: semi ${won ? 'won, final played' : 'lost, Local licence offered'}`);
     } catch (error) {
       failures++;
       const state = await pageState();

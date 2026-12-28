@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, openNav, reachProblems, setupStep, holdDate } from '../common.mjs';
+import { BASE, IPHONE_UA, OUT_ROOT, toGrounds, confirmStartingLeague, openNav, reachProblems, waitForClubForm, holdDate } from '../common.mjs';
 
 const squad = '.nrl-screen-region[data-screen-key="squad"]';
 const view = (id) => `.nrl-screen-region [data-squad-view="${id}"]`;
@@ -15,13 +15,11 @@ const controls = [
 async function startClub(page, cardWeek = false) {
   await holdDate(page, cardWeek ? 573 * 4294967296 + 7 : 552321272);
   await page.goto(BASE);
-  await setupStep(page);
+  await waitForClubForm(page);
   if (cardWeek) await page.locator('[data-nrl-card-week]').check();
   await page.locator('[data-nrl-start]').tap();
   await confirmStartingLeague(page);
   await page.locator('[data-expansion-work]').tap();
-  await page.locator('.nrl-tutorial-skip').tap();
-  await page.waitForSelector('.nrl-tutorial', { state: 'detached' });
 }
 
 async function waitForSquad(page) {
@@ -89,6 +87,10 @@ async function checkWeekRecovery(context, reduced) {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   await startClub(page, true);
+  // Card Week offers its first pick as soon as the welcome closes.
+  const pick = page.locator('[data-card-pick]');
+  await pick.locator('.nrl-screen-x').tap();
+  await pick.waitFor({ state: 'detached' });
   const id = await page.evaluate(() => {
     const state = window.__nrlState();
     const id = state.lineup.starters[0];

@@ -429,7 +429,7 @@ export class LivePlayback {
     this.controls = opts.controls ?? [];
     this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
     this.highlights = new HighlightCalls(opts.seed);
-    if (opts.caller) this.callerGeneral = new CallerCGeneral(opts.seed, NINES.halfMinutes);
+    if (opts.caller) this.callerGeneral = new CallerCGeneral(opts.seed, NINES.halfMinutes, opts.voice?.banter);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
     // Exactly the sim runMatch would play: same sheets, seed, weather, injury rate, difficulty and calls.
     const simOpts: LiveOptions = { touchJudges: true, ...(opts.scuffles ? { scuffles:opts.scuffles } : {}), weather: opts.weather, calls: opts.calls, plans: this.plans, controls: this.controls, ...(opts.injuryRate !== undefined ? { injuryRate: opts.injuryRate } : {}), ...(opts.difficultyEdge ? { difficultyEdge: opts.difficultyEdge } : {}), ...(opts.ratingSpread !== undefined ? { ratingSpread: opts.ratingSpread } : {}), ...(opts.aiCoach?.length ? { aiCoach: opts.aiCoach } : {}), ...(opts.aiRival ? { aiRival: opts.aiRival } : {}), ...(opts.breakRuleSides?.length ? { breakRuleSides: opts.breakRuleSides } : {}), ...(opts.goldenPoint ? { goldenPoint: true } : {}) };
@@ -464,7 +464,7 @@ export class LivePlayback {
       if (!this.skipping) this.keyMoments.phase(this.sim.phaseKind);
       if (this.callerGeneral) {
         const cur = this.runner.cur;
-        const action = this.callerGeneral.action(cur, this.sim.tackleCount);
+        const action = this.callerGeneral.action(cur, this.sim.tackleCount, this.sim.openPlayChoice);
         if (action && !this.skipping) opts.voice?.offer(action, '', undefined, cur.phase?.since);
       }
       this.finishHighlights();
@@ -1179,7 +1179,7 @@ export class LivePlayback {
       picture.ms = (picture.ms ?? 0) + deltaMs;
       if (picture.ms >= picture.total) this.endRunOn();
     }
-    this.opts.voice?.flush(r.cur.phase?.since, this.opts.overlay?.callerAside);
+    this.opts.voice?.flush(r.cur.phase?.since, this.opts.overlay?.callerAside, this.sim.openPlayChoice);
     // The walk-off and the huddle play on behind the half-time card and after the full-time whistle (#675),
     // but not under the player's own pause: the sim is stood still then, and the picture with it (#682).
     const behindCard = !r.playing && this.cardHolds > 0 && this.cardHolds === this.holds;
@@ -1387,7 +1387,7 @@ export class LivePlayback {
         if (e.kind === 'line-break' && e.detail !== HALF_BREAK && !cue?.payoff && oneToBeat(e, cur)) {
           cue = { ...cue, one: true };
         }
-        const key = this.callerGeneral.eventKey(e, lineKey(e, false, cur.score));
+        const key = this.callerGeneral.eventKey(e, lineKey(e, false, cur.score), cur);
         const chosen = this.callerGeneral.choose(key, cur, cue, this.opts.callerScrum);
         if (!this.skipping) {
           const award = awardCaption(key, e.side, this.opts.coachSide);

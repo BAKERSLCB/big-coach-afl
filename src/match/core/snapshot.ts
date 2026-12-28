@@ -72,6 +72,8 @@ export interface MissSnap {
   tick: number;
   x: number; y: number;
   approachX: number; approachY: number;
+  /** Direction from the carrier to the tackler at a successful palm-off. */
+  fendX?: number; fendY?: number;
   runX: number; runY: number;
   carrier: ContactPlayer;
   speed: number;
@@ -91,6 +93,10 @@ export interface FallSnap {
 }
 
 export interface PlayerSnap {
+  /** Available in this open passage. A busy runner or a retreating defender cannot signal. */
+  freeRun?: true;
+  /** Actual ruck assignments on a play-the-ball after a tackle. Ends when the ball rolls. */
+  ruckRole?: 'scoop' | 'marker';
   side: Side;
   slot: number;
   /** Field metres (see field.ts). */
@@ -293,6 +299,10 @@ export interface InterchangeExit {
 export const INTERCHANGE_EXIT_TICKS = 230;
 
 export interface Snapshot {
+  /** Current attacking direction and whether this passage has already broken the line. */
+  openRun?: { dir: 1 | -1; through: boolean };
+  /** The pace the referee's restart already uses. Never inferred from the hit. */
+  ruckPace?: 'quick' | 'slow';
   dummyPass?: DummyPassSnap;
   /** Presentation history for a defender gathering the pass into his return. */
   interception?: InterceptionSnap;
@@ -354,6 +364,8 @@ export interface ClockSnap {
 }
 
 export interface WrestleSnap {
+  /** Travel so far, for the steps under a moving hold. */
+  metres?: number;
   side: Side;
   slot: number;
   fight: number;

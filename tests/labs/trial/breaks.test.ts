@@ -47,7 +47,7 @@ describe('the breaks use the club game’s players', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
   it('running out for both halves, walking off at half-time and after the final whistle', () => {
-    const found = ticks(1, s => s.tick === 0 || s.phase?.kind === 'half-time' || s.phase?.kind === 'full-time' || (s.phase?.kind === 'restart' && s.phase.since === s.tick && s.clock?.seconds === 0));
+    const found = ticks(2, s => s.tick === 0 || s.phase?.kind === 'half-time' || s.phase?.kind === 'full-time' || (s.phase?.kind === 'restart' && s.phase.since === s.tick && s.clock?.seconds === 0));
     const draw = drawer();
     const kickOffs = found.filter(([, s]) => s.phase?.kind === 'restart' && s.clock?.seconds === 0);
     expect(new Set(kickOffs.map(([, s]) => s.clock!.half))).toEqual(new Set([1, 2]));
@@ -65,7 +65,7 @@ describe('the breaks use the club game’s players', () => {
   });
 
   it('a man held up over the line, once the ball is on its restart mark', () => {
-    const found = ticks(6, s => s.contact?.outcome === 'held-up' && s.ball.holder?.slot !== s.contact.carrier.slot);
+    const found = ticks(3, s => s.contact?.outcome === 'held-up' && s.ball.holder?.slot !== s.contact.carrier.slot);
     expect(found.length).toBeGreaterThan(0);
     const draw = drawer();
     for (const [prev, s] of found) expect(draw(prev, s)).toBe('trial');
