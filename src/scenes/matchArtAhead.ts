@@ -21,6 +21,7 @@ import { resolveKits } from '../art/match/kitClash';
 import { PixelBuffer, toTexture, type TextureHost } from '../art/pixel';
 import type { IdleSlice } from '../art/grounds';
 import { groundForMatch } from '../art/match/ground';
+import { adoptPitchWear, pitchWear, pitchWearReady, TURF_LAYERS, type TurfPixels } from '../art/match/pitchWear';
 import { CLASSIC_GROUND, type GroundLook } from '../art/match/stadium';
 import { fixtureArtKey, fixtureArtPieces, paintFixtureArt, reviveFixtureArt, type FixtureArt, type FixtureKits } from '../art/match/fixtureArt';
 import { fieldOffsetX } from './matchField';
@@ -144,8 +145,26 @@ function askWorker<T>(request: object, revive: (raw: T) => T, instead: () => T):
   });
 }
 
-function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook): Promise<FixtureArt> {
-  return askWorker<FixtureArt>({ offsetX, kits, ground, signs: activePack().vocab.stadiumSigns }, reviveFixtureArt, () => paintFixtureArt(offsetX, kits, ground));
+async function paintElsewhere(offsetX: number, kits: FixtureKits, ground: GroundLook): Promise<FixtureArt> {
+  // The queue runs one painting at a time. Ask once per page, independently
+  // of the fixture key, and keep the pixels even if the kits change in flight.
+  const art = await askWorker<FixtureArt & { turf?: TurfPixels }>(
+    { offsetX, kits, ground, signs: activePack().vocab.stadiumSigns, turf: !pitchWearReady() },
+    raw => {
+      if (raw.turf) adoptPitchWear(raw.turf);
+      return reviveFixtureArt(raw);
+    },
+    () => paintFixtureArt(offsetX, kits, ground),
+  );
+  // No worker, a failed worker, or an older reply. Give each condition
+  // its own task here, away from both the stadium paint and scene build.
+  if (!pitchWearReady()) {
+    for (const layer of TURF_LAYERS) {
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      pitchWear(layer);
+    }
+  }
+  return art;
 }
 
 /**
