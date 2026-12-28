@@ -297,6 +297,8 @@ export interface SimEvent {
 export interface InterchangeExit {
   side: Side;
   who: string;
+  /** Only when they actually met at the interchange spot. */
+  replacement?: Pick<ContactPlayer, 'slot' | 'who'>;
   from: { x: number; y: number };
   tick: number;
   tired: 0 | 1 | 2;
@@ -305,6 +307,8 @@ export interface InterchangeExit {
 export const INTERCHANGE_EXIT_TICKS = 230;
 
 export interface Snapshot {
+  /** While the scrum forms, the player whose error was called back and his current captain. */
+  scrumError?: { player: ContactPlayer; captain: ContactPlayer };
   /** Current attacking direction and whether this passage has already broken the line. */
   openRun?: { dir: 1 | -1; through: boolean };
   /** The pace the referee's restart already uses. Never inferred from the hit. */

@@ -375,7 +375,11 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect(calls).toEqual([{ tick: 1, side: 'home', call: 'specials-held' }, expect.objectContaining({ side: 'home', call: 'hit-up' })]);
   expect(calls[1]!.tick).toBeLessThan(resumeAt);
   watched.destroy();
-  const result = runMatch(home, away, { seed, weather: 'clear', goldenPoint: true, calls: [...calls] });
+  const { whatWon, ...result } = runMatch(home, away, {
+    seed, weather: 'clear', goldenPoint: true, calls: [...calls], includeWhatWon: true,
+  });
+  expect(whatWon?.coaching).toEqual([expect.objectContaining({ side: 'home', paid: true, how: 'gain' })]);
+  expect(whatWon!.coaching![0]!.tick).toBeLessThan(resumeAt);
   expect(result.calls?.made[0]).toBe(1);
   const posted = vi.fn();
   const finished = vi.fn();
@@ -398,7 +402,7 @@ it.each(['local', 'worker'] as const)('keeps %s Skip available after resume', as
   expect(pb.finished).toBe(true);
   expect([...recorded, ...posted.mock.calls.map(([event]) => event)]).toEqual(result.events);
   expect(finished).toHaveBeenCalledTimes(1);
-  expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true });
+  expect(finished).toHaveBeenCalledWith({ fixture, result, skipped: true, whatWon });
   expect(word('.nrl-mo-score')).toBe(`${result.homeScore} – ${result.awayScore}`);
   expect(skipElsewhere).toHaveBeenCalledTimes(route === 'worker' ? 1 : 0);
   // Skip hands the coach's specials back to the rule (specials.md), so the worker plays them as the rule would.

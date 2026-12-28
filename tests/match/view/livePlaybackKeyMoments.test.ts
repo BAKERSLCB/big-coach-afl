@@ -120,7 +120,7 @@ function frames(pb: LivePlayback, until: () => boolean, max = 400_000): number {
 
 const sim = (pb: LivePlayback) => (pb as unknown as { sim: { phaseKind: string; matchSeconds: number } }).sim;
 
-it.each([[5, 2888, 2889, 2972, 'tackle'], [13, 1882, 1882, 1959, 'try']] as const)(
+it.each([[11, 4266, 4267, 4329, 'tackle'], [9, 1247, 1247, 1278, 'try']] as const)(
   'keeps the clean break after a bust on seed %i (#2007)', (seed, at, visible, end, phase) => {
     const pb = playback(false, 1, seed);
     const { runner } = pb as unknown as { runner: Runner };
