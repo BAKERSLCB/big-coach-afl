@@ -8,6 +8,7 @@ import { Tiles } from '../../../src/labs/art/trial/tiles';
 import { TrialView } from '../../../src/labs/art/trial/view';
 import type { PlayerSnap, Snapshot } from '../../../src/match/core/snapshot';
 import { pictureContext, playerPicture, REACT_HOLD_TICKS } from '../../../src/match/view/playerPicture';
+import { SCORER_CHEERS } from '../../../src/match/view/tryCheer';
 import { scene, sheet } from './scene';
 
 const young = { id: 'wing', name: 'Matt King', position: 'winger' as const, age: 19 };
@@ -129,6 +130,43 @@ describe('the same man on three occasions (#2030)', () => {
       const busy = { ...base, action };
       expect(personalReaction(busy, man, s, 'arms')).toBe(busy);
     }
+  });
+
+  it('keeps a distant teammate upright and in character for every shared cheer, even when exhausted', () => {
+    const { man, s, holder } = passage('try');
+    man.x = holder.x - 20; // Outside the group that runs in to meet him.
+    const seen = new Set<string>();
+    for (const since of [100, 101, 102, 103]) {
+      man.celebrationTick = holder.tryTick = holder.celebrationTick = since;
+      s.phase = { kind: 'try', since };
+      s.tick = since + 24;
+      for (const exhausted of [false, true]) {
+        man.blown = exhausted;
+        const shared = playerPicture(man, man, s.tick, s.ball.holder, 1, pictureContext(s));
+        seen.add(shared.action);
+        const cheer = personalReaction(shared, man, s, 'arms');
+        expect(cheer.response).toBe(exhausted ? 'nod' : 'arms');
+        expect(['celebrate', 'fistPump']).toContain(cheer.action);
+        expect(cheer.frame).toBe(2);
+        if (exhausted) expect(cheer.lift).toBe(0);
+      }
+      const score = playerPicture(holder, holder, s.tick, s.ball.holder, 1, pictureContext(s));
+      expect(personalReaction(score, holder, s, 'chest')).toBe(score);
+    }
+    expect(seen).toEqual(new Set(SCORER_CHEERS));
+  });
+
+  it('keeps an exhausted saver resting when still and nodding on the run', () => {
+    const { man, s, picture } = passage('save');
+    man.blown = true;
+    const resting = picture();
+    expect(resting.action).toBe('blowing');
+    expect(personalReaction(resting, man, s, 'arms')).toBe(resting);
+    man.pose = 'run';
+    man.speed = 5;
+    expect(personalReaction(picture(), man, s, 'arms')).toMatchObject({
+      action: 'run', signal: 'saveFist', response: 'nod',
+    });
   });
 
   it('gives up an error at the deadline, at the whistle and when the ball comes near', () => {
