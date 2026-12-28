@@ -30,4 +30,4 @@ Give players recognisable habits by choosing between compatible versions using s
 
 The ball stays on the carrying stride. Only the active pair, matched by player and tick, share the reach. The motion preference keeps the simpler step and palm. [Step](../../../tests/labs/trial/jinkMotion.test.ts), [palm](../../../tests/labs/trial/miss.test.ts) and [contact](../../../tests/labs/trial/collisions.test.ts) checks cover the supporting foot, the free wrist and the release.
 
-Try `?artTrial=88#lab?seed=1` around 1361–1364 for the cut, 2003 for a bump and 2011–2014 for the fend on the next defender. On seed 7 the hold starts at 506 and the runner fights free at 535.
+On rules revision 64, start at `?artTrial=88#lab?seed=1&tick=437` for Nash Fonoti's fend. Hunter Faleolo bumps through Cruz Goalby at 2190. Xavier Stampton plants for a step at 4068. Watch a couple of strides either side and then seek straight back. Check the supporting foot and the defender's shoulder at the same instant.
