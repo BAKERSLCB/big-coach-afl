@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 What's in the game, with the PR that added each.
 
@@ -77,12 +77,18 @@ What's in the game, with the PR that added each.
 - **You can see the overlap before the pass.** A support runner can lift a hand and look back as a defender points across. On a break, the inside man tips forward into the chase. Sometimes the carrier keeps it. [What to watch](../plans/watched-nines/04-support.md).
 
 - **Watch the drive through the tackle.** See the runner's knees work against the first defender. Watch the hooker get low and the markers set before the heel. On a quick or slow ruck the runner's recovery and the pickup change pace. [What to look for](../plans/watched-nines/03-ruck.md) · [#2004](https://github.com/ch-leon/nrl-sim/issues/2004)
+- **Play Round 1 with the squad you’ve got.** Mick suggests a Training Paddock and a signing. Spend in either order, do just one or keep the cash. Play Week is ready straight away. There’s no guided tour or weekly fee. [Opening rules](../specs/demo-prologue.md#local-opening) · [#2021](https://github.com/ch-leon/nrl-sim/issues/2021)
 
 - **Round 1 starts in Week 1.** Every new Management club plays for ladder points straight away. A standard season takes 21 weeks. The first league match includes a half-base grant, and buildings pay double in Weeks 4, 9, 14 and 19. [Calendar and balance](../specs/career-competitions.md#round-1-in-week-1) · [#1997](https://github.com/ch-leon/nrl-sim/issues/1997)
 
-- **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Sign a player, build a facility and play Round 1 for free. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
+- **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Play Round 1 for free with your own club. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
+
+- **“What a stop! Save that bloke a pie.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C sometimes tips his hat to a cover tackle, a sidestep or a coach whose set play came off. [Hear when he chips in](../specs/caller-c-commentary.md#match-banter).
+- **“No extras. I might move the ute.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C occasionally has a word about the goal kicking. [Nine new recordings](../specs/caller-c-commentary.md#conversion-banter) call the result first. He keeps it straight when the finish is tight.
+
+- **Listen between tries.** In [dev matches](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C can spot a dummy-half run, call a chip and chase, or tell you when the other side wins the scrum against the feed. Each fixture draws from 40 new [general calls](../specs/caller-c-commentary.md#general-play). No known player name needed.
 
 - **Redcliffe are chasing three straight.** Listen at kick-off in the [dev finals](https://nrl-sim-dev.pages.dev/) at 1× or 2×. Caller C can name players like Ironbark on a break or a try. Give the Reapers a decent half-time lead and he might start measuring the trophy shelf ([#2001](https://github.com/ch-leon/nrl-sim/issues/2001)).
 
@@ -132,6 +138,9 @@ What's in the game, with the PR that added each.
 - **Play Week gets going sooner.** The pause while the other results come in is shorter, most of all on slower phones. Results don't change.
 - **The same players run out as play.** Both sides ran out for kick-off and the second half, and sometimes walked off at the break or full time, drawn as the old players without their right hair, headgear and numbers. They now look like themselves the whole way through, and the kicker brings the ball out with him.
 - **Matches ask a little less of your phone.** Players running left and right share their drawings, so fewer are painted during a match. They look the same.
+- **Runners look up before they choose.** With a wall of defenders in front and a team-mate free outside, a runner now looks for him instead of charging in. He also holds on to the ball when his team-mate has a defender close to him.
+- **Fewer hopeless last tackles.** A half who means to run or shift the last tackle now checks there's something on. If there isn't, he kicks. Teams still run it close to the line, and when they're behind in the last minute.
+- **Chips near the line can be defended.** A defender under a chip now has a real chance to beat the chaser to it, so it's a gamble again.
 - **Runners back themselves close to the line.** Inside 10 m, a runner with a clear run at the try line now tucks it and goes for the try instead of passing. If a defender can get to him, he still looks for a team-mate.
 - **Runners go through the hole.** Upfield, a runner with only one defender near in front of him, and that man off to the side, now keeps the ball and goes. With a man in his path or a second one closing, he still looks for a team-mate.
 - **Runners back themselves past a man beside them.** A runner whose nearest defender is only level with him now keeps running. He still looks for a team-mate when somebody is close in front.
@@ -202,7 +211,7 @@ What's in the game, with the PR that added each.
 - **Your club on the title screen.** The title shows a corner of the ground under lights, with the captain and six players from the club you played last, in its colours. With no saves it shows the opening club. New Club has the same ground, darker and without players, and its crowd and stands follow the colours you pick. The picture is still for now; which version to animate is open. [#1723](https://github.com/ch-leon/nrl-sim/issues/1723)
 - **Haircuts you can pick from behind.** Every haircut has its own shape and neckline when a player faces away, and black or dark brown hair shows its strands. Braids hang in ropes over the collar, so the captain's back on the New Club screen no longer looks like a second face. Faces and side views have not changed. [#1719](https://github.com/ch-leon/nrl-sim/issues/1719)
 - **Import during a match.** Replace a career from the pause menu and the incoming club keeps its own match progress. ([PR #1684](https://github.com/ch-leon/nrl-sim/pull/1684))
-- **Mick Dorney has a proper portrait.** The football manager is drawn with the same painters and in the same frame as the players: navy cap, grey hair, gold polo. He appears in the introduction, tutorial, inbox, decisions, week summary and prologue, and looks pleased, worried or straight to suit the line. On the shortest phones the week summary no longer cuts off his line. [#1726](https://github.com/ch-leon/nrl-sim/issues/1726)
+- **Mick Dorney has a proper portrait.** The football manager is drawn with the same painters and in the same frame as the players: navy cap, grey hair, gold polo. He appears in the introduction, hints, inbox, decisions, week summary and prologue, and looks pleased, worried or straight to suit the line. On the shortest phones the week summary no longer cuts off his line. [#1726](https://github.com/ch-leon/nrl-sim/issues/1726)
 - **A closer look at your club.** The club grounds open close enough, on a phone, tablet or laptop, to see who is training and which building is which. Drag or pinch to see the rest. A brand-new club has players passing and running drills, the coach, physio and groundskeeper at work, and training gear on the turf. In an away week you open on the squad boarding the bus, and anyone left out trains at home. Players at the grounds now have the same faces, hair and headgear as in a match. ([#1727](https://github.com/ch-leon/nrl-sim/issues/1727))
 - **Tidier club grounds.** The boundary fence and the trees now pass behind the grandstand at every level. On fully upgraded buildings the light poles stand either side, clear of the doors and signs. ([#1721](https://github.com/ch-leon/nrl-sim/issues/1721))
 - **Side navigation on every landscape phone and tablet.** The week, club tabs and Play Week sit down the left in the browser and in the native apps, including on narrow phones and at Large and Larger text. The rail stays slim on narrow screens, the week menu opens beside it, and the sheets use the height the bottom bar used to take. Desktop keeps the bottom dock.
@@ -420,7 +429,7 @@ What's in the game, with the PR that added each.
 
 - **Grand Final Week on a small screen.** See what’s free before starting. Friday’s play leads the playbook on Saturday, the trophy sits clear of the score and the new club gets a quiet moment before the first decision. [#1328](https://github.com/ch-leon/nrl-sim/issues/1328) · [Demo](../specs/demo-prologue.md)
 
-- **Your first day in Local.** Pick a real facility and sign a player in either order. The game saves each choice before it offers the one-off unlock. When the draw brings the Reapers back, Mick remembers how you left. Available behind the commercial switch with the test store. [#1327](https://github.com/ch-leon/nrl-sim/issues/1327) · [Demo](../specs/demo-prologue.md)
+- **Your first day in Local.** Build and recruit at your own pace. When the draw brings the Reapers back, Mick remembers how you left. Available behind the commercial switch with the test store. [#1327](https://github.com/ch-leon/nrl-sim/issues/1327) · [Demo](../specs/demo-prologue.md)
 
 - **Contest a high kick.** The chaser leads with a shoulder while the receiver lifts a knee. Both reach with open hands and bend their legs as they land.
 
@@ -1117,9 +1126,9 @@ What's in the game, with the PR that added each.
 
 - New careers open facilities through season one, with a veteran setup skip and a confirmed Settings skip; old saves keep everything open ([PR](https://github.com/ch-leon/nrl-sim/pull/497)).
 
-- Fictional football manager Mick Dorney gives the tutorial, first-visit hints, weekly summary, coach News and seven event cards one voice and pixel portrait ([PR](https://github.com/ch-leon/nrl-sim/pull/494)).
+- Fictional football manager Mick Dorney gives first-visit hints, weekly summary, coach News and seven event cards one voice and pixel portrait ([PR](https://github.com/ch-leon/nrl-sim/pull/494)).
 
-- Optional coach name at new-game setup; the first tutorial bubble and board objectives address you by name, with “Coach” for unnamed careers ([PR](https://github.com/ch-leon/nrl-sim/pull/491)).
+- Optional coach name at new-game setup; the board objectives address you by name, with “Coach” for unnamed careers ([PR](https://github.com/ch-leon/nrl-sim/pull/491)).
 
 Newest first; merge dates in UTC.
 
