@@ -80,6 +80,8 @@ What's in the game, with the PR that added each.
 
 - **A step, a fend and two ways to score.** The cutting runner loads the outside leg, a fend can catch the chaser on the back hip and a late escape starts with a struggle. At the [flag or under the posts](../plans/watched-nines/05-finishes.md) watch the legs as the ball goes down.
 
+- **Your club’s on the rail.** Watch your ground name move from two posts to the stand roof as you build. On the road the hosts have their colours and name up. At a neutral final both clubs get half the rail. [#2031](https://github.com/ch-leon/nrl-sim/issues/2031)
+
 - **You can see the overlap before the pass.** A support runner can lift a hand and look back as a defender points across. On a break, the inside man tips forward into the chase. Sometimes the carrier keeps it. [What to watch](../plans/watched-nines/04-support.md).
 
 - **Watch the drive through the tackle.** See the runner's knees work against the first defender. Watch the hooker get low and the markers set before the heel. On a quick or slow ruck the runner's recovery and the pickup change pace. [What to look for](../plans/watched-nines/03-ruck.md) · [#2004](https://github.com/ch-leon/nrl-sim/issues/2004)
