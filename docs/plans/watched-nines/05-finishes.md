@@ -24,4 +24,4 @@ Follow with the prop crashing over, a dummy-half sneak, a sliding kick regather,
 
 Both new finishes start on the existing stride, reach turf on tick eight after the award and join the usual rise on tick seventeen. Reduce Motion keeps the compact grounding. [Tests](../../../tests/labs/trial/finish.test.ts) check both ends, both sidelines, mirrored screens, ball and grip positions, edge pixels, the bonus boundary and the return to the celebration.
 
-Try `?artTrial=88#lab?seed=5` around ticks 820–837 and 4824–4841. For a tackle that stops the grounding, switch to seed 1 at 5623.
+On rules revision 64, use `?artTrial=88#lab?seed=2&tick=2102` for Nate Hetaraka at the near flag and tick 5389 for Wade Trylingham at the far one. Watch each for another seventeen ticks. For the finish at the posts, switch to seed 1 at tick 5787. Seed 2 at tick 275 shows a runner held up instead.
