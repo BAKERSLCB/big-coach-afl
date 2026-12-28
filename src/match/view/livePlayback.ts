@@ -1140,17 +1140,16 @@ export class LivePlayback {
       bus.emitSettled('match:event', ev, current);
     }
     if (!current()) return;
+    // Older replies kept the parked clock for a golden-point winner.
+    const shown = finalClock ?? (result.events.some(e => e.kind === 'full-time' && e.detail === 'golden-point')
+      ? undefined : { half: 2, seconds: NINES.halfMinutes * 60 });
     try {
       if (result.calls) {
         const [mh, ma] = result.calls.made;
         const [ph, pa] = result.calls.paid;
         this.opts.overlay?.setCalls?.({ home: mh, away: ma }, { home: ph, away: pa });
       }
-      if (finalClock) this.showClockFrom(finalClock);
-      // Older replies kept the parked clock for a golden-point winner.
-      else if (!result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point')) {
-        this.opts.overlay?.setClock(2 * NINES.halfMinutes * 60, 2);
-      }
+      this.showClockFrom(shown);
     } catch (error) {
       console.error('could not update the full-time overlay after Skip', error);
     }
@@ -1160,6 +1159,14 @@ export class LivePlayback {
     this.kicks.clear();
     this.finishEmitted = true;
     this.whistle = whistlePicture(this.runner.cur, { home: result.homeScore, away: result.awayScore });
+    // The players stay where Skip found them. Give the officials and turf
+    // the same time as the overlay without touching the parked runner.
+    if (shown) {
+      const { half, seconds } = shown;
+      const minute = Math.floor((half - 1) * NINES.halfMinutes + seconds / 60);
+      const siren = seconds >= (half > 2 ? NINES.goldenPointMinutes : NINES.halfMinutes) * 60;
+      this.whistle.clock = { half, seconds, minute, siren, finished: true };
+    }
     if (this.opts.fixture) bus.emit('match:finished', { fixture: this.opts.fixture, result, skipped: true, ...(whatWon ? { whatWon } : {}) });
   }
 
