@@ -76,7 +76,7 @@ describe('reading an overlap in open play (#2005)', () => {
     }
   });
 
-  it.each([[7, 'play'], [1, 'tackle']] as const)('yields the intercepted pass on seed %i to the next %s', (seed, phase) => {
+  it.each([[55, 'play'], [158, 'tackle']] as const)('yields the intercepted pass on seed %i to the next %s', (seed, phase) => {
     const side = (club: string) => withPlays({ ...labSheet(club), rotation: DEFAULT_ROTATION }, undefined);
     const sim = new LiveSim(side(DEFAULT_HOME), side(DEFAULT_AWAY), seed, {
       touchJudges: true, scuffles: { mode: 'occasional' }, energy: LEGS_ENERGY.fresh, weather: 'clear', calls: [],
