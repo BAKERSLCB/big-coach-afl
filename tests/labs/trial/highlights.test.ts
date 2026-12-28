@@ -54,9 +54,9 @@ describe('exceptional match pictures', () => {
     expect(rocketBoots(s, wade, 2127)).toBe(true);
     expect(rocketBoots(s, wade, 1102)).toBe(false);
     clock.half = 2;
-    for (const lead of [-7, -6, 0, 6, 7]) {
+    for (const lead of [-8, -7, -6, 0, 6, 7, 8]) {
       s.score = { home: 18 + lead, away: 18 };
-      expect(rocketBoots(s, wade, 2127)).toBe(Math.abs(lead) > 6);
+      expect(rocketBoots(s, wade, 2127)).toBe(Math.abs(lead) > 7);
     }
     expect(rocketBoots({ ...s, phase: { kind: 'play', since: 1, golden: true } }, wade, 2127)).toBe(false);
     clock.half = 3;
