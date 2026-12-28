@@ -1,20 +1,6 @@
-// A second picture for the same rare high ball. No extra draw from the sim.
 import type Phaser from 'phaser';
-import { hashString } from '../../../art/match/kit';
 import { CENTRE, FOOT } from '../../../art/prototype/player';
-import type { ContactPlayer, Snapshot } from '../../../match/core/snapshot';
-import { NINES } from '../../../match/league/rules';
 import type { CarryPose } from '../chibi/carry';
-
-/** Keep the usual wings in a one-score second half and in extra time.
- * The same shirt can change hands. Pick from the named jumper and the kick. */
-export function rocketBoots(s: Snapshot, player: ContactPlayer, arrives: number): boolean {
-  if (s.phase?.golden || s.clock?.finished || (s.clock && s.clock.half > 2)) return false;
-  // A bonus try plus the conversion can still level a seven-point game.
-  if (s.clock?.half === 2 && s.score &&
-      Math.abs(s.score.home - s.score.away) <= NINES.bonusTryPoints + NINES.conversionPoints) return false;
-  return hashString(player.side + '/' + player.who + '/' + arrives) % 3 === 0;
-}
 
 /** Follow the painted soles, including the leg tucked up on the way down.
  * The jets splay away from the jumper. Their last puffs stay on the turf. */

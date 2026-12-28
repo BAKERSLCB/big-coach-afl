@@ -5,9 +5,10 @@ import { appearanceFor } from '../../../src/art/prototype/player';
 import { uniform } from '../../../src/labs/art/trial/frame';
 import { highlight } from '../../../src/labs/art/trial/highlights';
 import { catchHighlight } from '../../../src/labs/art/trial/catchHighlight';
-import { drawRockets, rocketBoots } from '../../../src/labs/art/trial/rocketBoots';
+import { drawRockets } from '../../../src/labs/art/trial/rocketBoots';
 import { matchPose } from '../../../src/labs/art/trial/pose';
 import type { Snapshot } from '../../../src/match/core/snapshot';
+import { rocketBoots } from '../../../src/match/view/bombContest';
 import { hitHighlight } from '../../../src/labs/art/trial/hitHighlight';
 import { tryHighlight } from '../../../src/labs/art/trial/tryHighlight';
 import { fallenTackler, type MissFrame } from '../../../src/labs/art/trial/miss';
@@ -59,6 +60,7 @@ describe('exceptional match pictures', () => {
       expect(rocketBoots(s, wade, 2127)).toBe(Math.abs(lead) > 7);
     }
     expect(rocketBoots({ ...s, phase: { kind: 'play', since: 1, golden: true } }, wade, 2127)).toBe(false);
+    expect(rocketBoots({ ...s, clock: { ...clock, finished: true } }, wade, 2127)).toBe(false);
     clock.half = 3;
     expect(rocketBoots(s, wade, 2127)).toBe(false);
   });
