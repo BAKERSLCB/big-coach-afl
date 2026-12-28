@@ -1,6 +1,6 @@
 # Watching your Nines side
 
-**28 December 2026 · Watching the first ten changes.** [Tracker #2003](https://github.com/ch-leon/nrl-sim/issues/2003) · [Roadmap](../../hub/roadmap.md) · [Existing player art](../2026-12-chibi-art-and-animation.md)
+**28 December 2026 · First passes for all sixteen briefs.** [Tracker #2003](https://github.com/ch-leon/nrl-sim/issues/2003) · [Roadmap](../../hub/roadmap.md) · [Existing player art](../2026-12-chibi-art-and-animation.md)
 
 The winger has one hand up. Your half shows the ball and goes himself. The fullback gets across and saves it. Watch again. Were you screaming for the pass before the half even turned? That's the test. You should be able to read a choice, see what it cost and recognise your own players in the passage.
 
@@ -23,9 +23,20 @@ These are sixteen design briefs. Each describes a first useful change, a directi
 
 The camera and spectators share the same clean break, so 7 and 9 travel together. Review each change against its own issue. Leave rule changes, new saves and wider season features for separate decisions.
 
+## The next six
+
+| Brief | What to watch | Work |
+|---|---|---|
+| [7. Kicking](07-kicking.md) | Follow the seam from the boot. Does the knock come as the ball touches the turf? | [Kicks #2029](https://github.com/ch-leon/nrl-sim/issues/2029) |
+| [9. Personality](09-personality.md) | Watch the same bloke after a try, a spill and a save. What changes when he’s spent? | [Reactions #2030](https://github.com/ch-leon/nrl-sim/issues/2030) |
+| [11. Venues](11-venues.md) | Find the ground name on the rail or stand. Who’s at home? | [Grounds #2031](https://github.com/ch-leon/nrl-sim/issues/2031) |
+| [12. Weather](12-weather.md) | Compare what the boots and shorts leave behind after the same landing. | [Rain #2032](https://github.com/ch-leon/nrl-sim/issues/2032) |
+| [15. Stoppages](15-stoppages.md) | Who meets the player who spilled it? Who waves as he comes off? | [Between plays #2033](https://github.com/ch-leon/nrl-sim/issues/2033) |
+| [16. Rare bits of cheek](16-cheek.md) | Watch the receiver’s boots when he goes up for a bomb. | [High catches #2034](https://github.com/ch-leon/nrl-sim/issues/2034) |
+
 ## Find the play
 
-These Match Lab examples use the default sides, clear weather, 88 px players and rules revision 64. Start a few ticks early at ×1. To see the contact again, pause and step forward. One tick is a twentieth of a second.
+These Match Lab examples use the default sides, clear weather, 88 px players and rules revision 64. Start at `?artTrial=88#lab?seed=1&tick=110` or change the seed and tick. Start a few ticks early at ×1. To see the contact again, pause and step forward. One tick is a twentieth of a second.
 
 | Lab seed | Tick | Where to look |
 |---|---|---|
@@ -36,6 +47,10 @@ These Match Lab examples use the default sides, clear weather, 88 px players and
 | 2 | 275, 289 | Watch the held-up decision, then look for the first defender once the pile clears. |
 | 2 | 2102, 5389 | Nate Hetaraka dives near the camera. Wade Trylingham finishes at the opposite flag. |
 | 1 | 5787 | Compare a grounding at the posts with both corner finishes. |
+| 1 | 43–120, 580–645 | Compare the restart with the spinning cross-field kick. |
+| 1, 2 | 155, 422 | Add `&wx=rain` to the Lab route for Wade Fullbrook’s tackle on seed 1 and Wiremu Goalby’s slide on seed 2. |
+| 2 | 3741 | Look for the skipper and his teammate as they get ready to pack down. |
+| 4, 1 | 1102, 2127 | Wade Fullbrook gets wings on seed 4 and rocket boots on seed 1. |
 
 In a **watched career**, keep the speed at ×1 or ×2. On a clean break, check the last defender, then the front row and bench. Wait for a stoppage to replay a confirmed stop. Try a hit-up and a shift, then look for the verdicts in Match Report. A call must have a recorded result to appear. Training credit also needs the right pupil and a confirmed action.
 
