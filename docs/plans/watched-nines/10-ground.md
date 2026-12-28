@@ -31,4 +31,4 @@ Cast a few regulars at home fixtures. The bloke with the pie, a kid in the fullb
 
 On the bench, up to three attacking reserves and one anxious opponent lean forward. One attacking reserve can push off the seat on a longer run. [The boots stay planted](../../../tests/labs/trial/seated.test.ts). The picture uses the current occupants after interchanges, leaves a space for a jogger and keeps the bin separate. Each side keeps its existing canvas. Fast playback and Reduce Motion omit both reactions. A save or a score still gets the existing response.
 
-Players who came off injured stay seated, even on replay. Try `?artTrial=88#lab?seed=80&tick=8950` with the default sides. The first two home reserves sit out Ryder Thornwell’s break while the third rises and the fourth leans forward.
+Watch the bench during a clean break in a career match. Players who came off injured stay seated, even on replay. In the [automated check](../../../tests/match/view/chase.test.ts) at seed 80, tick 8950, the first two home reserves sit out Ryder Thornwell’s break while the third rises and the fourth leans forward.
