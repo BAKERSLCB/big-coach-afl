@@ -141,7 +141,7 @@ class Drawing {
   }
 
   launch(s: Snapshot, prev = s, alpha = 1) {
-    if (!this.tiles || this.failure || s.ball.flight?.via !== 'kick') return;
+    if (!this.tiles || this.failure || (s.ball.flight?.via !== 'kick' && !s.ball.flight?.rebound)) return;
     return bootRelease(prev, s, alpha, this.screenDir, (x, y) => this.scene.fieldToWorld(x, y));
   }
 
