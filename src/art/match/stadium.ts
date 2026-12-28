@@ -175,10 +175,9 @@ const TRY_B = FIELD_LONG - IN_GOAL_DEPTH;
 const ZONE_R = bonusZoneGrid(1);
 export const POST_GY = [ZONE_R.y0, ZONE_R.y1] as const;
 export const POST_GX = [TRY_A, TRY_B] as const;
-export const POST_H = 84;
+export { POST_H, CROSSBAR_Z } from '../../scenes/matchField';
 /** How far (grid tiles, along +gx) a post's shadow falls: the light's direction and slope, which every other shadow on the field follows. */
 export const POST_SHADOW_TILES = 2.6;
-export const CROSSBAR_Z = 30;
 
 // The painted extent: generous margins so the camera never shows the void.
 const EXT = { gx0: -8, gx1: 36, gy0: -8.5, gy1: 24, zTop: 190 };
