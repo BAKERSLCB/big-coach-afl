@@ -105,7 +105,7 @@ export interface MatchReport {
   headline: { text: string; kind: 'win' | 'loss' | 'draw' } | null;
   home: ReportSide;
   away: ReportSide;
-  /** "Won in golden point", "Drawn — through on seeding", or empty. */
+  /** How the game was decided, from the same side as the result headline. */
   note: string;
   /** The commentary's summary (N15.2), first lines first: the card shows as many as fit. */
   summary: string[];
@@ -234,21 +234,25 @@ export function buildMatchReport(
     // Coach calls (#73): made, and how many paid off, when either coach made one.
     ...(result.calls ? [pair('Calls paid off', `${result.calls.paid[0]}/${result.calls.made[0]}`, `${result.calls.paid[1]}/${result.calls.made[1]}`)] : []),
   ];
-  const golden = result.events.some((e) => e.kind === 'full-time' && e.detail === 'golden-point');
   const classicFinal = !fixture.competitionId && isFinalsRound(fixture.round);
-  const seedVerdict = fixture.round === FINALS_ROUNDS.GF ? 'won' : 'through';
-  const legacyNote = golden ? 'Won in golden point' : result.homeScore === result.awayScore
-    ? classicFinal ? `Drawn — ${home.name} ${seedVerdict} on seeding` : 'Drawn' : '';
-  const note = saved ? saved.status === 'cancelled' ? 'Cancelled'
-    : saved.status !== 'completed' ? 'Result pending'
-    : saved.decider && !['score', 'draw'].includes(saved.decider)
-      ? `${names[saved.winnerId ?? ''] ?? saved.winnerId} won by ${saved.decider.replace(/-/g, ' ')}`
-      : golden ? 'Won in golden point' : home.score === away.score ? 'Drawn' : '' : legacyNote;
   let headline = resultHeadline(home, away);
   const winner = official?.winnerId ?? (classicFinal ? knockoutWinner({ ...fixture, result }) : undefined);
   if (saved && saved.status !== 'completed') headline = null;
   else if (winner && headline?.kind === 'draw') {
     headline = { text: winner === PLAYER_ID ? 'WIN' : 'LOSS', kind: winner === PLAYER_ID ? 'win' : 'loss' };
+  }
+  let note = '';
+  if (saved?.status === 'cancelled') note = 'Cancelled';
+  else if (saved && saved.status !== 'completed') note = 'Result pending';
+  else if (saved?.decider && !['score', 'draw'].includes(saved.decider)) {
+    note = `${names[saved.winnerId ?? ''] ?? saved.winnerId} won by ${saved.decider.replace(/-/g, ' ')}`;
+  } else if (home.score === away.score) {
+    const seedVerdict = fixture.round === FINALS_ROUNDS.GF ? 'won' : 'through';
+    note = !saved && classicFinal ? `Drawn — ${home.name} ${seedVerdict} on seeding` : 'Drawn';
+  } else if (result.events.some(e => e.kind === 'full-time' && e.detail === 'golden-point')) {
+    // The whistle tells us how it ended. The headline knows which side we coached.
+    note = headline?.kind === 'loss' ? 'Lost in golden point'
+      : headline?.kind === 'win' ? 'Won in golden point' : 'Decided in golden point';
   }
   const bracket = saved ? leagueFinalsRound(saved.instance, saved.fixture) : classicFinal
     ? { name: roundLabel(fixture.round), next: fixture.round < FINALS_ROUNDS.GF ? roundLabel(fixture.round + 1) : undefined } : undefined;
