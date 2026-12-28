@@ -412,6 +412,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
       ...(conversion ? { conversion } : {}),
       ...(this.touchJudges ? { touchJudges: this.touchJudges } : {}),
       ...(exits ? { interchangeExits: exits } : {}),
+      ...(this.injuredOnBench ? { injuredOnBench: this.injuredOnBench } : {}),
       ...(advantage ? { advantage: { side: advantage.side, dir: this.dirOf(advantage.side) } } : {}),
       label: `${this.names[this.attacking]} ball · ${state} · ${this.points.home}–${this.points.away} · ${clockText(this.half, this.clockTicks * TICK_S)}${this.siren && (kind === 'play' || kind === 'tackle' || kind === 'ruck') ? ' · siren' : ''} · ${legs}${short}`,
       events: this.events,

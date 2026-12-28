@@ -29,8 +29,12 @@ export function personalReaction(p: PitchPicture, player: PlayerSnap, s: Snapsho
   // The scorer keeps his own eight celebrations. Mates still running in keep running.
   if (phase.kind === 'try' && player.tryTick === undefined && player.celebrationTick === phase.since &&
       phase.since <= s.tick && s.ball.holder?.side === player.side &&
-      (p.action === 'celebrate' || p.action === 'fistPump')) {
-    return { ...p, response, ...(response !== 'arms' && { lift: 0 }) };
+      (p.action === 'celebrate' || p.action === 'fistPump' || p.action === 'point' || p.action === 'kneeSlide')) {
+    // Beyond the four mates running in, the shared picture also picks from the scorer's
+    // cheers. Stand the slider up and restore the ordinary loop, not its held final frame.
+    const action = p.action === 'point' || p.action === 'kneeSlide' ? 'celebrate' : p.action;
+    const frame = p.action === 'kneeSlide' ? Math.floor((s.tick - phase.since) / 3 + player.slot) % 6 : p.frame;
+    return { ...p, action, frame, response, ...(response !== 'arms' && { lift: 0 }) };
   }
   // The shared picture already gives way to a pass, catch or nearby opponent.
   if ((phase.kind === 'scrum' || phase.kind === 'play') && player.react === 'error' &&

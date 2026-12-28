@@ -188,14 +188,15 @@ export type BenchPose = 'sit' | 'lean' | 'rise';
 
 /** Occupants have already lost anyone on the pitch, in the bin or jogging
  * back. Stagger two or three mates on attack and one anxious opponent. */
-export function benchPoses(who: readonly string[], side: Side, chase?: Chase | null): BenchPose[] | undefined {
+export function benchPoses(who: readonly string[], side: Side, chase?: Chase | null, injured?: Snapshot['injuredOnBench']): BenchPose[] | undefined {
   if (!chase || !who.length || chase.age < 2) return;
   const attack = side === chase.carrier.side;
   const poses: BenchPose[] = who.map(() => 'sit');
   let seen = 0;
   for (let i = 0; i < who.length && seen < (attack ? 3 : 1); i++) {
     const index = (i + chase.started) % who.length;
-    if (!who[index]) continue;
+    const key = who[index];
+    if (!key || injured?.[side]?.includes(key)) continue;
     const age = chase.age - (attack ? 2 + 3 * seen : 5);
     if (age >= 0) poses[index] = attack && seen === 0 && age >= 7 ? 'rise' : 'lean';
     seen++;
