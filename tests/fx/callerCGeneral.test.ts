@@ -197,7 +197,7 @@ it.each(['knock-on', 'forward-pass'])('remembers a %s through advantage without 
 });
 
 it('only offers a real open-play wind-up or last-tackle carry once per play', () => {
-  const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 3);
+  const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 2);
   const caller = new CallerCGeneral(3, 2.5);
   const heard = new Set<string>();
   const decisions = new Set<number>();
@@ -235,8 +235,9 @@ it('does not retry a decision after an interruption or a silent seek', () => {
 });
 
 it('keeps a selected field goal quiet before its kick animation begins', () => {
-  // This field goal was found before runners through a hole kept the ball (engine revision 63).
-  onTestFinished(applyTuning({ 'live.holeM': 0 }));
+  // This field goal was found before runners through a hole kept the ball (engine revision 63)
+  // and before the better choices with the ball (64).
+  onTestFinished(applyTuning({ 'live.holeM': 0, 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 217);
   while (!sim.finished && sim.tick < 6185) sim.step();
   while (!sim.finished && sim.tick < 6202) {
@@ -247,6 +248,8 @@ it('keeps a selected field goal quiet before its kick animation begins', () => {
 });
 
 it('withdraws the wind-up at contact even though the play phase continues', () => {
+  // This wind-up was found before the better choices with the ball (engine revision 64).
+  onTestFinished(applyTuning({ 'live.freeManPass': 0, 'live.markedM': 0, 'lastTackle.readOn': 0, 'kickContest.chip.on': 0 }));
   const sim = new LiveSim(sideSheet('H', { rating: 60 }), sideSheet('A', { rating: 60 }), 3);
   while (!sim.finished && sim.tick < 2455) sim.step();
   expect(sim.openPlayChoice).toBe('kick');
@@ -275,4 +278,116 @@ it('keeps the trophy joke out of close games, interruptions and losing positions
     expect(general.choose('kickoff', picture, { finals })).toBeUndefined();
     expect(general.choose('kickoff', frame(2, 3, -10), { finals })).toBeUndefined();
   }
+});
+
+it('leaves kick-off returns and the last defenders clear for a line break', () => {
+  const trial = new CallerCGeneral(9, 2.5);
+  const event = { side: 'home', slot: 2, tick: 10, text: '' } as const;
+  const caught = { ...event, kind: 'set-start', detail: 'caught' };
+  trial.eventKey({ ...event, kind: 'kickoff' }, 'kickoff');
+  expect(trial.eventKey(caught, 'set-start:caught')).not.toBe('set-start:caught');
+  trial.eventKey({ ...event, kind: 'kick' }, 'kick:long');
+  expect(trial.eventKey(caught, 'set-start:caught')).toBe('set-start:caught');
+
+  const defenders = [51, 52, 53, 70, 75, 80].map((x, slot) => ({ side: 'away', x, slot }));
+  const picture = { ...frame(), players: [{ ...event, x: 50 }, ...defenders] } as Snapshot;
+  for (const kind of ['step', 'fend']) {
+    picture.players[0]!.x = 50;
+    expect(trial.eventKey({ ...event, kind }, kind, picture)).not.toBe(kind);
+    picture.players[0]!.x = 40;
+    expect(trial.eventKey({ ...event, kind }, kind, picture)).toBe(kind);
+  }
+});
+
+it('shares the half allowance with the scrum, coaching payoff and shelf joke', () => {
+  const good = 'conversion:good';
+  const trial = new CallerCGeneral(7, 9, { event: good });
+  expect(trial.choose('conversion:missed', early)).toBeUndefined();
+  expect(trial.choose(good, early)).toEqual({ conversionJoke: true });
+  expect(trial.choose(scrum, early, undefined, 'cheeky')).toBeUndefined();
+  expect(trial.choose('try', early, paid)).toBeUndefined();
+  expect(trial.choose(good, second)).toBeUndefined();
+  expect(trial.choose('try', second, paid)).toBe(paid);
+  const finals = { side: 'home', opening: 'semi' } as const;
+  const other = new CallerCGeneral(8, 9, { event: good });
+  expect(other.choose(scrum, early, undefined, 'cheeky')).toHaveProperty('scrumJoke');
+  expect(other.choose(good, early)).toBeUndefined();
+  expect(other.choose('kickoff', second, { finals })).toEqual({ opener: 'shelf' });
+  expect(other.choose(good, second)).toBeUndefined();
+});
+
+it('uses the confirmed conversion once, including silent reconstruction, and reads the room', () => {
+  const missed = 'conversion:missed';
+  const trial = new CallerCGeneral(5, 9, { event: missed });
+  expect(new CallerCGeneral(5, 9).choose(missed, early)).toBeUndefined();
+  expect(trial.choose(missed, early, undefined, 'straight')).toBeUndefined();
+  for (const kind of ['injury', 'penalty', 'sin-bin', 'scuffle', 'coach-call']) {
+    expect(trial.choose(missed, frame(1, 2, 0, [{ kind, tick: 200, text: '' }]))).toBeUndefined();
+  }
+  for (const picture of [frame(2, 14, -6), frame(3, 19, 10),
+    { ...early, clock: { ...early.clock, siren: true } },
+    { ...early, clock: { ...early.clock, finished: true } }]) {
+    expect(trial.choose(missed, picture)).toBeUndefined();
+  }
+  expect(trial.choose(missed, early)).toEqual({ conversionJoke: true });
+  expect(trial.choose(missed, frame(2, 14, -7))).toBeUndefined();
+});
+
+it('only rewards a run-down when that contact ends in a stop', () => {
+  const trial = new CallerCGeneral(7, 9, { event: 'conversion:good' });
+  const chase = { kind: 'run-down', tick: 75, text: '' };
+  const contact = { startedTick: 75, carrier: { side: 'away' as const, slot: 1, who: 'runner' }, defenders: [] };
+  const result = (kind: 'tackle' | 'big-hit' | 'break-tackle', startedTick = 75) => trial.eventKey({
+    kind, tick: 83, text: '', contact: { ...contact, startedTick, outcome: kind },
+  }, kind);
+  expect(result('tackle')).toBe('tackle');
+  expect(trial.choose(trial.eventKey(chase, 'run-down'), early)).toBeUndefined();
+  expect(result('break-tackle')).toBe('break-tackle');
+  expect(result('tackle')).toBe('tackle');
+  trial.eventKey(chase, 'run-down');
+  expect(result('tackle', 81)).toBe('tackle');
+  expect(result('tackle')).toBe('tackle:cover');
+  expect(result('tackle')).toBe('tackle');
+  trial.eventKey(chase, 'run-down');
+  expect(result('big-hit')).toBe('tackle:cover');
+});
+
+it.each(['step', 'tackle:try-saver', 'tackle:ankle-tap', 'tackle:cover'])(
+  'shares the half with other jokes, protects key moments and never repeats %s', key => {
+    const event = 'conversion:good';
+    const ordinary = {};
+    const trial = new CallerCGeneral(7, 9, { event });
+    expect(new CallerCGeneral(7, 9).choose(key, early)).toBeUndefined();
+    expect(trial.choose(key, early, ordinary, 'straight')).toBe(ordinary);
+    expect(trial.choose(key, frame(2, 14, 6), ordinary)).toBe(ordinary);
+    for (const kind of ['injury', 'penalty', 'sin-bin', 'scuffle', 'coach-call', 'handover', 'try', 'line-break']) {
+      expect(trial.choose(key, frame(1, 1, 0, [{ kind, tick: 200, text: '' }]), ordinary)).toBe(ordinary);
+    }
+    expect(trial.choose(key, early)).toEqual({ reaction: key === 'step' ? 'step' : 'cover' });
+    expect(trial.choose(scrum, early, undefined, 'cheeky')).toBeUndefined();
+    expect(trial.choose(event, early)).toBeUndefined();
+    expect(trial.choose('line-break', early, paid)).toBeUndefined();
+    expect(trial.choose(key, second, ordinary)).toBe(ordinary);
+    expect(trial.choose('line-break', second, paid)).toBe(paid);
+  });
+
+it('retains the original coach eligibility with a straight scrum trial or a live play at the siren', () => {
+  for (const options of [undefined, { event: 'conversion:good' }]) {
+    const trial = new CallerCGeneral(7, 9, options);
+    expect(trial.choose('line-break', early, paid, 'straight')).toBe(paid);
+    const siren = { ...second, clock: { ...second.clock, siren: true } };
+    const late = new CallerCGeneral(7, 9, options);
+    expect(late.choose('step', siren)).toBeUndefined();
+    expect(late.choose('try', siren, paid)).toBe(paid);
+  }
+});
+
+it('preserves the tackle-zero cause when a cover stop ends an advantage', () => {
+  const trial = new CallerCGeneral(7, 9, { event: 'conversion:good' });
+  const event = { tick: 20, text: '', side: 'home' as const };
+  trial.eventKey({ ...event, kind: 'advantage', detail: 'knock-on' }, 'advantage');
+  trial.eventKey({ ...event, kind: 'run-down' }, 'run-down');
+  const contact = { startedTick: 20, carrier: { side: event.side, slot: 1, who: 'runner' }, defenders: [], outcome: 'tackle' as const };
+  expect(trial.eventKey({ ...event, tick: 29, kind: 'tackle', contact }, 'tackle')).toBe('tackle:cover');
+  expect(trial.eventKey({ ...event, tick: 29, kind: 'advantage-over', detail: 'tackle-zero' }, 'advantage-over')).toBe('zero:knock-on');
 });
