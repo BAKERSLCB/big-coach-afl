@@ -41,6 +41,8 @@ At kick-off the mower stripes still show. Under lights in the rain, little pools
 
 The [three patches](../../../src/art/match/pitchWear.ts) stay fixed to the ground below the splashes and player shadows. They leave the lines, centre spot, bonus zones and post shadows clear. The picture the officials just drew sets the wear. A replay that starts before half-time shows the opening grass until the second half kicks off. A fresh fixture starts on the opening grass too. Only the brief landing mark follows a particular tackle. There is no scuff history to save.
 
+The weather is still undecided when the ground is painted. The [art worker](../../../src/art/match/artWorker.ts) sends the dry soil, wet soil and reflections with the first fixture. The page keeps those pixels for its [chosen field length](../../../tests/scenes/matchArtAheadField.test.ts). Each fixture uploads only what it needs and releases those textures afterwards. If the worker fails, the page prepares each set in a separate task before building the match scene.
+
 After [Skip](../../../tests/match/view/skipFinalClock.test.ts), the players stand where play was paused. The full-time picture uses the same clock as the scoreboard. A golden-point finish shows the deepest wear when the worker returns that period.
 
 When the breeze gets up, the flags on the hill open out the same way as the corner flags. The pole stays in the same hand when the Lab changes the wind. Reduce Motion holds the cloth open and leaves the ground still. The kick, catch and score all come from the same play as before.

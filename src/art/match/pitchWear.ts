@@ -5,7 +5,9 @@ import { PixelBuffer, mix, noise2 } from '../pixel';
 import { isoProject, isoUnproject, noiseTile, sampleTile } from './iso3d';
 import { POST_GX, POST_GY, POST_SHADOW_TILES } from './stadium';
 
-export type TurfLayer = 'dry' | 'wet' | 'sheen';
+export const TURF_LAYERS = ['dry', 'wet', 'sheen'] as const;
+export type TurfLayer = typeof TURF_LAYERS[number];
+export type TurfPixels = Record<TurfLayer, TurfPatch[]>;
 
 export interface TurfPatch {
   x: number;
@@ -65,11 +67,14 @@ function divots(patch: TurfPatch, cx: number, rx: number, ry: number, wet: boole
   }
 }
 
+// Share the two noise tables across conditions, without painting at import.
+let clumpTile: ReturnType<typeof noiseTile> | undefined;
+let grainTile: ReturnType<typeof noiseTile> | undefined;
 function paint(layer: TurfLayer): TurfPatch[] {
   const sheen = layer === 'sheen';
   const wet = layer === 'wet';
-  const clumps = noiseTile(128, 16, 37);
-  const grain = noiseTile(128, 4, 93);
+  const clumps = clumpTile ??= noiseTile(128, 16, 37);
+  const grain = grainTile ??= noiseTile(128, 4, 93);
   const earth: [number, number] = wet ? [0x493729, 0x806042] : [0x946539, 0xc6a155];
   const spots = [POST_GX[0] + 0.88, halfway, POST_GX[1] - 0.88];
   return spots.map((cx, i) => {
@@ -117,9 +122,26 @@ function paint(layer: TurfLayer): TurfPatch[] {
   });
 }
 
-// Field geometry is fixed for the page. At most three sets of three small
-// patches are shared by all fixtures. The scene owns its texture uploads.
+/** The art worker transfers fresh buffers. Never detach a retained painting. */
+export function paintPitchWear(): TurfPixels {
+  return { dry: paint('dry'), wet: paint('wet'), sheen: paint('sheen') };
+}
+
+// Field geometry is fixed for the page. All fixtures share the nine patches,
+// including a fixture that supersedes the first while it is being painted.
 const cache = new Map<TurfLayer, TurfPatch[]>();
+export function pitchWearReady(): boolean {
+  return cache.size === TURF_LAYERS.length;
+}
+
+/** Wrap the worker's transferred arrays without another pixel copy. */
+export function adoptPitchWear(raw: TurfPixels): void {
+  for (const layer of TURF_LAYERS) {
+    cache.set(layer, raw[layer].map(({ x, y, buf }) => ({ x, y, buf: new PixelBuffer(buf.w, buf.h, buf.data) })));
+  }
+}
+
+/** The Lab can draw directly, without preparing fixture art ahead. */
 export function pitchWear(layer: TurfLayer): readonly TurfPatch[] {
   let patches = cache.get(layer);
   if (!patches) {
