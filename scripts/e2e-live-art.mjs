@@ -134,7 +134,7 @@ try {
   // tackler already has a separate sprite and only the carrier stays hidden.
   const actual=await (await career.waitForFunction(()=>{
     const s=window.__nrlGame?.scene.getScene('Match'), state=s?.playback?.view?.contactState;
-    if(!state || state.kind==='break' || !state.joined.length || !s.playback.runner.cur.ball.holder) return false;
+    if(!state || state.phase==='ptb' || state.kind==='break' || !state.joined.length || !s.playback.runner.cur.ball.holder) return false;
     s.playback.runner.pause();
     const actors=Object.entries(s.players).flatMap(([side,team])=>team.map((a,slot)=>({id:side+'-'+slot,sprite:a.sprite})));
     return {players:actors.filter(a=>a.sprite.visible).map(a=>a.sprite.texture.key),pair:s.contact.sprite.texture.key,

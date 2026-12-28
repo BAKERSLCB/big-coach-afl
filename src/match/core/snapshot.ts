@@ -91,6 +91,8 @@ export interface FallSnap {
 }
 
 export interface PlayerSnap {
+  /** Available in this open passage. A busy runner or a retreating defender cannot signal. */
+  freeRun?: true;
   /** Actual ruck assignments on a play-the-ball after a tackle. Ends when the ball rolls. */
   ruckRole?: 'scoop' | 'marker';
   side: Side;
@@ -295,6 +297,8 @@ export interface InterchangeExit {
 export const INTERCHANGE_EXIT_TICKS = 230;
 
 export interface Snapshot {
+  /** Current attacking direction and whether this passage has already broken the line. */
+  openRun?: { dir: 1 | -1; through: boolean };
   /** The pace the referee's restart already uses. Never inferred from the hit. */
   ruckPace?: 'quick' | 'slow';
   dummyPass?: DummyPassSnap;

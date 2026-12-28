@@ -12,8 +12,10 @@ import { carryStride } from '../chibi/stride';
 import { groundLeg, profileTuck } from './plant';
 import { ruckPose } from './ruck';
 import { standPose, type Stand } from './standing';
+import type { Signal } from './signals';
 
 export interface PitchPicture extends PlayerPicture {
+  signal?: Signal;
   ruck?: 'quick' | 'slow' | 'scoop' | 'marker';
   jump?: 'receive' | 'chase';
   sole?: P;
@@ -427,8 +429,50 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   }
   fatigue(q, p, running);
   expression(q, p);
-  standPose(q, p);
+  if (p.signal) runningSignal(q, p, p.signal);
+  else standPose(q, p);
   return q;
+}
+
+/** Leave the gait and the load on the boots alone. One high hand asks for
+ * the ball while the other arm pumps. A committed catch has its own pose. */
+function runningSignal(q: CarryPose, p: PitchPicture, signal: Signal) {
+  const arm = q.free;
+  if (signal === 'chase') {
+    // Commit over the leading knee. Keep the existing counter-swing.
+    turnShoulders(q, p.facing, 10, 5, 14);
+    q.mouth = 'parted';
+    for (const limb of [q.free, q.carry]) {
+      limb.elbow = sum(limb.elbow, 5, 2);
+      limb.wrist = sum(limb.wrist, 5, -4);
+    }
+    return;
+  }
+  if (signal === 'ask' || signal === 'askBack') {
+    turnShoulders(q, p.facing, -3, -2, -12);
+    // Clear the head, including the hair of a player in profile.
+    const out = p.facing === 'side' ? 36 : 30;
+    arm.elbow = sum(arm.shoulder, out - 7, -14);
+    arm.wrist = sum(arm.shoulder, out, -37);
+    q.freeAngle = 12;
+    q.farHand = 'signal';
+    q.mouth = 'parted';
+    if (signal === 'askBack') q.look = 'behind';
+  } else {
+    // Point along the screen direction of the overlap. When it falls
+    // behind the running shoulder, reach across with the near arm.
+    const back = signal === 'pointBack';
+    q.look = back ? 'behind' : 'ahead';
+    if (back) {
+      reach(q.carry, sum(q.carry.shoulder, -39, -5), 0, 3);
+      q.nearHand = 'point';
+      q.nearAngle = -82;
+    } else {
+      reach(arm, sum(arm.shoulder, 36, -5), 0, 3);
+      q.freeAngle = 82;
+      q.farHand = 'point';
+    }
+  }
 }
 
 /** Lower the shoulders and relax the arm drive while keeping the ground and grip anchors. */

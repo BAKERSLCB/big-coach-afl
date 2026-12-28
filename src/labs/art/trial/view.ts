@@ -5,6 +5,8 @@ import { MISS_FOOT } from './missEffects';
 import Phaser from 'phaser';
 import { rollSource, turfRoll } from './heel';
 import { ruckPicture } from './ruck';
+import { signals } from '../../../match/view/support';
+import { signalPicture } from './signals';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
 import { defaultHighCatchLift } from '../../../match/view/bombContest';
 import { highlight } from './highlights';
@@ -237,6 +239,7 @@ class Drawing {
   private finish(layout?: ContactLayout, facing: 'front' | 'back' = 'front', state?: ContactAnimation) {
     const tiles = this.tiles!;
     let hasMiss = false;
+    const reading = !this.reduced && tiles.size === 88 && signals(this.snapshot);
     // LiveView has grouped the bodies for contact. Give the falling tacklers
     // their own sprites and shadows all the way through their recovery.
     const separate = !!layout && !this.reduced && tiles.size === 88 && state?.kind === 'break' &&
@@ -268,7 +271,8 @@ class Drawing {
       if ((player.ruckRole || this.snapshot.ruckPace) && !this.reduced && tiles.size === 88) {
         r.picture = ruckPicture(r.picture, player, this.snapshot);
       }
-      r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
+      if (reading) r.picture = signalPicture(r.picture, player, reading, this.screenDir, this.snapshot.ball);
+      if (!r.picture.signal) r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
       r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir, this.reduced, this.visualTime);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
       r.who = who;
