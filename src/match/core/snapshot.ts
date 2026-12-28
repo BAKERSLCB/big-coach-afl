@@ -310,6 +310,8 @@ export interface Snapshot {
   interception?: InterceptionSnap;
   /** Recently replaced players taking their seats off the field. */
   interchangeExits?: InterchangeExit[];
+  /** Keys of injured players who have come off and cannot return this match. */
+  injuredOnBench?: Readonly<Partial<Record<Side, readonly string[]>>>;
   /** Actual structure prepared during contact (or a standalone PTB); renderers still use real positions. */
   attackShape?: AttackShapeSnap;
   setPlay?: SetPlaySnap;

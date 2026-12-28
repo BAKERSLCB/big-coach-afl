@@ -76,7 +76,7 @@ What's in the game, with the PR that added each.
 
 - **A replay for the bloke who stopped it.** A completed run-down, intercept, one-on-one strip or charge-down can get a replay at the next break even at nil-all. Watch the defender who held the ball up raise a fist as he gets back into position. [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
 
-- **Watch the cover coming across.** On a clean break at ×1 or ×2 the camera makes room for the runner, the last defender and the space ahead. The front rows look up and a few reserves lean forward. The actual decision gets the cheer. [Chase and crowd](../plans/watched-nines/08-direction.md) · [#2007](https://github.com/ch-leon/nrl-sim/issues/2007).
+- **Watch the cover coming across.** On a clean break at ×1 or ×2 the camera makes room for the runner, the last defender and the space ahead. The front rows look up and a few reserves lean forward. Players who came off injured stay seated. The actual decision gets the cheer. [Chase and crowd](../plans/watched-nines/08-direction.md) · [#2007](https://github.com/ch-leon/nrl-sim/issues/2007).
 
 - **A step, a fend and two ways to score.** The cutting runner loads the outside leg, a fend can catch the chaser on the back hip and a late escape starts with a struggle. At the [flag or under the posts](../plans/watched-nines/05-finishes.md) watch the legs as the ball goes down.
 

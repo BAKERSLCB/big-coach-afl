@@ -1,7 +1,7 @@
 import { TICK_S } from '../../core/engine';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_Y, benchSeat } from '../../core/field';
 import { maxSpeedFor } from '../../core/body';
-import { INTERCHANGE_EXIT_TICKS, type Side, type SimEvent } from '../../core/snapshot';
+import { INTERCHANGE_EXIT_TICKS, type Side, type SimEvent, type Snapshot } from '../../core/snapshot';
 import { clamp, dist, type Vec } from '../../core/vec';
 import { ROLES } from '../roles';
 import { FATIGUE, drainRate } from '../fatigue';
@@ -122,6 +122,8 @@ export abstract class LiveClock extends LiveSetPlays {
   }
 
   // ── Interchanges (2b) ─────────────────────────────────────────────────────
+  protected injuredOnBench: Snapshot['injuredOnBench'] = undefined;
+
   /** Who the coach takes off now, by his rotation policy. `taken`: a Fresh legs swap at this stoppage (#367), already made, so neither man is picked again. */
   private swapsFor(side: Side, taken?: { slots: ReadonlySet<number>; bench: ReadonlySet<number> }): { slot: number; bench: number }[] {
     // A hurt man comes off first, whatever the rotation, for the freshest man left (2f).
@@ -196,6 +198,11 @@ export abstract class LiveClock extends LiveSetPlays {
     const b = this.bench[p.side][bi];
     if (!b) return;
     this.bench[p.side][bi] = { name: p.name, key: p.key, ...(p.id ? { id: p.id } : {}), injuryRisk: p.injuryRisk, injured: p.hurt, stats: p.stats, traits: p.traits, stamina: p.stamina, energy: p.energy, position: ROLES[p.slot]!.name };
+    if (p.hurt) {
+      // He cannot come back on. Replace the list only on his exit so earlier replay frames keep their own bench.
+      const keys = Object.freeze([...(this.injuredOnBench?.[p.side] ?? []), p.key]);
+      this.injuredOnBench = Object.freeze({ ...this.injuredOnBench, [p.side]: keys });
+    }
     this.retreat?.eligible.delete(p);
     this.retreat?.markers.delete(p);
     if (BENCH.impact.on > 0 && this.phase.kind !== 'half-time') {
