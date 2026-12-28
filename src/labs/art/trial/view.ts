@@ -8,6 +8,7 @@ import { rollSource, turfRoll } from './heel';
 import { ruckPicture } from './ruck';
 import { signals } from '../../../match/view/support';
 import { savePicture, signalPicture } from './signals';
+import { personalReaction } from './reactions';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
 import { defaultHighCatchLift } from '../../../match/view/bombContest';
 import { highlight } from './highlights';
@@ -282,6 +283,10 @@ class Drawing {
         r.picture = savePicture(r.picture, player, this.snapshot);
       }
       if (reading) r.picture = signalPicture(r.picture, player, reading, this.screenDir, this.snapshot.ball);
+      if (who.reaction && !this.reduced && tiles.size === 88 &&
+          (player.celebrationTick !== undefined || player.react === 'error' || player.heldUpRelease !== undefined)) {
+        r.picture = personalReaction(r.picture, player, this.snapshot, who.reaction);
+      }
       if (!r.picture.signal) r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
       r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir, this.reduced, this.visualTime);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);

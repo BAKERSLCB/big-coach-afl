@@ -214,6 +214,7 @@ export abstract class LiveClock extends LiveSetPlays {
     const wasHurt = p.hurt;
     p.name = b.name;
     p.key = b.key;
+    p.react = null; // The outgoing player's mistake belongs to him, not the shirt.
     p.visualStep = null;
     p.visualMiss = null;
     if (b.id) {
