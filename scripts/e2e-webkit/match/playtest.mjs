@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { advanceToMatch, confirmStartingLeague, closeWeekSummary, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, waitForClubForm } from '../common.mjs';
+import { advanceToMatch, confirmStartingLeague, closeWeekSummary, holdDate, OUT_ROOT, BASE, IPHONE_UA, log, toGrounds, openNav, skipFromPill, setMatchSpeed, waitForClubForm } from '../common.mjs';
 
 /**
  * The phone play-test's guards (Wave 4 prompt 09, #399), at 667×375 (the narrowest
@@ -91,6 +91,10 @@ export async function runPlaytest(browser, W = 667, H = 375) {
     }
   }
 
+  // #2036: the low 32 bits of the date seed the club. With the strong pack
+  // below and Tight at half-time, 36 draws at the siren and 7 finishes in regulation.
+  const expectGoldenPoint = W === 667;
+  await holdDate(page, 417 * 2 ** 32 + (expectGoldenPoint ? 36 : 7));
   await step('new-game', async () => {
     await page.goto(BASE);
     await waitForClubForm(page);
@@ -218,7 +222,22 @@ export async function runPlaytest(browser, W = 667, H = 375) {
         await page.locator('.nrl-mo-plan .nrl-mo-plan-go').tap();
       }
       if (m === 1) {
-        await page.waitForSelector('[data-back-to-club]:visible', { timeout: 300000 });
+        // A tie stops on another plan sheet. Play on within the original
+        // five minutes, without skipping or changing the half-time decision.
+        const deadline = Date.now() + 300000;
+        const back = page.locator('[data-back-to-club]:visible').first();
+        const golden = page.locator('.nrl-mo-plan .nrl-mo-plan-go:visible').filter({ hasText: /^Golden point\b/i });
+        await back.or(golden).first().waitFor({ timeout: 300000 });
+        const tied = await golden.isVisible();
+        if (tied) {
+          const score = await page.locator('.nrl-mo-plan-score').innerText();
+          if (!/^(\d+)–\1$/.test(score)) throw new Error(`Golden Point at ${score}`);
+          rec.notes.push(`Golden Point at ${score}`);
+          await page.screenshot({ path: join(OUT, 'golden-point.png') });
+          await golden.tap();
+          await back.waitFor({ timeout: Math.max(1, deadline - Date.now()) });
+        }
+        if (tied !== expectGoldenPoint) throw new Error(`expected ${expectGoldenPoint ? 'Golden Point' : 'regulation'} in match 1`);
         rec.notes.push('played through full time at ×8');
       } else {
         await skipFromPill(page);
