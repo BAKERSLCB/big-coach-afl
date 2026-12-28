@@ -77,6 +77,38 @@ function checkFrame({ tick, actors, ball, contact, group, tackle, loose }) {
   return held ? `${held.who} ${held.drawn.action}` : `${ball.flight.via} to ${ball.flight.receiver.who}`;
 }
 
+/** The collapsed controls should leave room around the carrier on a short phone (#2047). */
+async function checkPhoneTools(page, out) {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto(new URL('?artTrial=88#lab?seed=1&tick=268', BASE).href);
+  await page.waitForFunction(() => window.__lab?.ctrl.tick === 268);
+  const tools = page.getByRole('button', { name: 'Lab tools' });
+  const scrub = page.getByTitle('Scrub');
+  const play = page.getByRole('button', { name: '▶', exact: true });
+  const check = async () => {
+    assert.equal(await tools.getAttribute('aria-expanded'), 'false');
+    const box = await page.locator('.nrl-lab').boundingBox();
+    assert.ok(box.x + box.width <= page.viewportSize().width / 2 - 24, 'leave the carrier clear of the tools');
+    for (const button of [tools, play]) {
+      const b = await button.boundingBox();
+      assert.ok(b.width >= 44 && b.height >= 44, 'full-size phone target');
+    }
+    assert.ok(await scrub.isVisible());
+  };
+  await check();
+  await page.screenshot({ path: join(out, 'small-phone.png') });
+  await tools.click();
+  assert.equal(await tools.getAttribute('aria-expanded'), 'true');
+  assert.ok(await page.locator('.nrl-lab-code').isVisible());
+  assert.match(await page.locator('.nrl-lab-stats').textContent(), /0:13/);
+  await tools.click();
+  await check();
+  await play.click();
+  await page.waitForFunction(() => window.__lab.ctrl.tick > 268);
+  await page.getByRole('button', { name: '❚❚', exact: true }).click();
+  assert.equal(await page.evaluate(() => window.__lab.ctrl.runner.playing), false);
+}
+
 export async function runLabReplay(browser) {
   const out = join(OUT_ROOT, 'webkit', 'lab-replay');
   await mkdir(out, { recursive: true });
@@ -215,6 +247,7 @@ export async function runLabReplay(browser) {
     assert.ok(calls.labels.every(l => !l.overlap), JSON.stringify(calls.labels));
     assert.equal(calls.stale, 0, 'rewind clears event words and skill lines');
     await checkPlayerArt(page, open, byTick, out);
+    await checkPhoneTools(page, out);
     assert.deepEqual(errors, []);
     await writeFile(join(out, 'frames.json'), JSON.stringify({ hash: bookmark(470), cues, frames, views }, null, 2));
     log('ok  lab replay — seed 1, ticks 470–574, one ball, exact actors, pause, rewind and cold wrap');
