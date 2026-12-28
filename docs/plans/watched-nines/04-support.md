@@ -25,4 +25,4 @@ Give a sweeping fullback a glance at the short runner. Let a half point across t
 
 The decision uses the current snapshot. A pass, a scripted play, a tackle, a whistle or a fresh assignment owns its own pose. Reduce Motion and the smaller comparison artwork omit these gestures. The watched view reads retreat eligibility without updating it. [Tests](../../../tests/labs/trial/signals.test.ts) compare a watched and unwatched passage, actual painted players, a seek, a covered lane and both screen directions.
 
-Try `?artTrial=88#lab?seed=1` at ticks 129, 141, 412 and 839. Watch the number 7 in support near the posts. The carrier keeps it and takes the tackle.
+On rules revision 64, try `?artTrial=88#lab?seed=1&tick=129`. Toby Cobbleton asks over his shoulder and Levi Fonoti points across. Watch Cash Leggett chase at tick 268. At 500, Hunter Faleolo shows a hand on the other side of his body. The marking distance follows the live pass rule. In seed 5, Wade Trylingham stays quiet at 4194 when Nash Fonoti is less than five metres away.

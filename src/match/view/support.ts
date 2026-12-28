@@ -3,6 +3,7 @@
 import type { PlayerSnap, Snapshot } from '../core/snapshot';
 import { inGoal } from '../core/field';
 import { inPassWindow } from '../league/tactics';
+import { LIVE } from '../league/live/knobs';
 export interface Signals {
   ask?: PlayerSnap;
   warn?: PlayerSnap;
@@ -17,9 +18,11 @@ function available(p: PlayerSnap) {
 /** An opponent within reach of the outside runner can shut down the option. */
 function covered(s: Snapshot, runner: PlayerSnap, carrier: PlayerSnap, dir: number) {
   return s.players.some(d => {
-    if (d.side === runner.side || d.absent || d.binned || d.pose === 'down') return false;
+    // receiverSpace excludes locked, retreating and cooling-down defenders.
+    // Read that eligibility from the snapshot, even when his hands are busy.
+    if (d.side === runner.side || d.absent || d.binned || !d.freeRun) return false;
     const gap = d.y - runner.y;
-    if ((d.x - runner.x) ** 2 + gap ** 2 < 4 ** 2) return true;
+    if (LIVE.markedM > 0 && (d.x - runner.x) ** 2 + gap ** 2 < LIVE.markedM ** 2) return true;
     // The runner's lane begins at his feet. A defender between him
     // and the passer can cover it even from behind the ball.
     return (d.x - runner.x) * dir >= 0 && (d.x - carrier.x) * dir <= 13 &&
