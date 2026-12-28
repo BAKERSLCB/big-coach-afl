@@ -102,6 +102,38 @@ function watchUntil(pb: LivePlayback, done: () => boolean) {
   }
 }
 
+it.each([1, 4] as const)('holds a kick and restores the flight without playing a second boot at ×%i', speed => {
+  const heard: string[] = [];
+  bus.on('match:kick-contact', e => heard.push(e.kind));
+  bus.on('match:kick-caught', () => heard.push('catch'));
+  const setup = { overlay: null, speed };
+  const pb = new LivePlayback(scene(), options(14, setup));
+  let saved: number;
+  let landing: number;
+  try {
+    watchUntil(pb, () => heard.length > 0);
+    saved = pb.tick;
+    landing = pb.controlPicture.ball.flight!.arrivesTick;
+    pb.hold();
+    pb.update(2000);
+    expect(pb.tick).toBe(saved);
+    pb.release();
+    pb.update(1);
+    expect(heard).toEqual(['boot']);
+  } finally {
+    pb.destroy();
+  }
+  const resumed = new LivePlayback(scene(), options(14, { ...setup, resumeAt: saved }));
+  try {
+    expect(heard).toEqual(['boot']);
+    expect(resumed.kickFraming({ width: 740, height: 360 }, 2)).not.toBeNull();
+    watchUntil(resumed, () => resumed.tick > landing);
+    expect(heard).toEqual(['boot', 'catch']);
+  } finally {
+    resumed.destroy();
+  }
+});
+
 function voice() {
   const offer = vi.fn();
   return { offer, handle: { offer, flush() {}, setSpeed() {}, destroy() {}, stop() {} } as unknown as VoiceCommentary };

@@ -65,6 +65,7 @@ export class LiveSim extends LivePositioning implements MatchSim {
   /** Retain the real call for the referee picture, including on a seek into the signal. */
   private sixAgainTick: number | undefined = undefined;
   private groundPickup: GroundPickupSnap | undefined = undefined;
+  private kickReboundTick = -1;
   /** Players' looks stay as set at the kick-off: no snapshot of this match is drawn. */
   private readonly unseen: boolean;
   private touchJudges: ReturnType<typeof startingTouchJudges> | undefined = undefined;
@@ -139,6 +140,11 @@ export class LiveSim extends LivePositioning implements MatchSim {
       this.launchGoal();
       const before = this.ball;
       this.landings();
+      // Remember the origin of the new bounce for the picture and sound, including a seek into a hop.
+      if (this.ball.kind === 'flight' && this.ball.via === 'bounce' && this.ball.t0 === this.tick
+        && ((before.kind === 'flight' && before.via === 'kick') || this.events.some(e => e.kind === 'charge-down'))) {
+        this.kickReboundTick = this.tick;
+      }
       const spot = before.kind === 'loose' ? before.pos
         : before.kind === 'flight' && before.via === 'kick' && before.bounces > 0 && landed(before, this.tick) ? before.to : undefined;
       if (spot) {
@@ -367,7 +373,10 @@ export class LiveSim extends LivePositioning implements MatchSim {
       const source = launch && this.players.find(p => p.side === launch.player.side && p.slot === launch.player.slot && p.key === launch.player.who);
       ball = { x: f.pos.x, y: f.pos.y, lift: f.lift, holder: null, flight: {
         via: b.via, from: { ...b.from }, to: { ...b.to }, startedTick: b.t0, arrivesTick: b.t0 + b.ticks, fromLift: b.fromLift,
+        ...(b.via === 'kick' && !b.bounces ? { kick: { peak: b.peak,
+          endOverEnd: !!this.goalUp || ph.kind === 'conversion' || !!restartKicker } } : {}),
         ...(b.via === 'kick' && b.bounces > 0 ? { grubber: { peak: b.peak, bounces: b.bounces } } : {}),
+        ...(b.via === 'bounce' && this.kickReboundTick === b.t0 ? { rebound: { peak: b.peak, bounces: b.bounces } } : {}),
         ...(spill ? { spill: { player: { ...spill.player }, x: spill.x, y: spill.y,
           headX: spill.headX, headY: spill.headY, contested: spill.contested } } : {}),
         ...(receiver ? { receiver: { side: receiver.side, slot: receiver.slot, who: receiver.key } } : {}),
@@ -411,6 +420,15 @@ export class LiveSim extends LivePositioning implements MatchSim {
       score: { ...this.points },
       phase: { kind: ph.kind, since: this.phaseSince, ...(this.golden ? { golden: true } : {}) },
     };
+    const error = this.visualScrumError;
+    if (error && ph.kind === 'scrum' && ph.stage === 'form' && ph.t0 === error.tick) {
+      const man = this.at(error.player.side, error.player.slot);
+      const captain = this.onFieldCaptain(man.side);
+      const free = (p: Player) => this.onField(p) && p.subFor === null && !p.hurt && !this.locked(p) && this.tick >= p.busyUntil;
+      if (captain && captain !== man && man.key === error.player.who && free(man) && free(captain)) {
+        snap.scrumError = { player: { ...error.player }, captain: { side: captain.side, slot: captain.slot, who: captain.key } };
+      }
+    }
     const take = this.visualInterception;
     if (take && this.tick - take.tick < INTERCEPT_TICKS && ph.kind === 'play' && b.kind === 'held') {
       const h = this.players[b.by]!;
