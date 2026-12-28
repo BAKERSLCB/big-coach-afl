@@ -25,7 +25,7 @@ import { CLASSIC_GROUND, type GroundLook } from '../art/match/stadium';
 import { fixtureArtKey, fixtureArtPieces, paintFixtureArt, reviveFixtureArt, type FixtureArt, type FixtureKits } from '../art/match/fixtureArt';
 import { fieldOffsetX } from './matchField';
 import { liveRingPixels } from '../match/view/ringTexture';
-import { atmosphereGrade, cachedLightmap, lightingForFixture } from '../art/match/atmosphere';
+import { atmosphereGrade, cachedLightmap, lightingForFixture, venueLightKey } from '../art/match/atmosphere';
 
 /** How long the art worker gets before the art is painted here instead (ms). */
 const ART_WORKER_TIMEOUT_MS = 20_000;
@@ -292,12 +292,13 @@ export function initMatchArtAhead(host: ArtAheadHost): () => void {
     const sides = nextFixtureSides(state, fixture);
     if (!sides) return;
     const kits = resolveSideKits(sides[0], sides[1]);
-    void fixtureArtFor(fieldOffsetX(), { home: kits.home, away: kits.away }, groundForMatch(state, fixture));
+    const ground = groundForMatch(state, fixture);
+    void fixtureArtFor(fieldOffsetX(), { home: kits.home, away: kits.away }, ground);
     // The players' rings and, after dark, the light maps (dry or wet: the weather is
     // rolled at kick-off) too, one per idle slice; both are kept for the match.
     const lighting = lightingForFixture(fixture, state.season);
     // Once a fixture: any state change looks again, and the cached art needs no second look.
-    const warmKey = `${kits.ringStyles.home}${kits.rings.home}|${kits.ringStyles.away}${kits.rings.away}|${lighting}`;
+    const warmKey = `${kits.ringStyles.home}${kits.rings.home}|${kits.ringStyles.away}${kits.rings.away}|${lighting}|${venueLightKey(ground)}`;
     if (warmKey === warmedFor) return;
     warmedFor = warmKey;
     const later: (() => void)[] = [
@@ -305,7 +306,7 @@ export function initMatchArtAhead(host: ArtAheadHost): () => void {
       () => liveRingPixels(kits.ringStyles.away, kits.rings.away),
       ...(lighting === 'day' ? [] : (['clear', 'rain'] as const).map((w) => () => {
         const g = atmosphereGrade(w, lighting);
-        if (g.pool !== 0xffffff || g.edge !== 0xffffff) cachedLightmap(fieldOffsetX(), g, 8);
+        if (g.pool !== 0xffffff || g.edge !== 0xffffff) cachedLightmap(fieldOffsetX(), g, 8, ground);
       })),
     ];
     const next = (): void => {
