@@ -168,8 +168,12 @@ export interface BallFlightSnap {
   startedTick: number;
   arrivesTick: number;
   fromLift: number;
+  /** Shape of the struck ball, retained past the kicker's follow-through. No goal verdict. */
+  kick?: { peak: number; endOverEnd: boolean };
   /** Hops of an actual low kick, for drawing the same curve between ticks. */
   grubber?: { peak: number; bounces: number };
+  /** Hops after an unclaimed kick, a spill or a charge-down. Passes and strips stay separate. */
+  rebound?: { peak: number; bounces: number };
   /** Hands the kick actually came off. Kept with that bounce, including after the player moves. */
   spill?: { player: ContactPlayer; x: number; y: number; headX: number; headY: number; contested: boolean };
   receiver?: ContactPlayer;

@@ -82,6 +82,8 @@ What's in the game, with the PR that added each.
 
 - **Watch the cover coming across.** On a clean break at ×1 or ×2 the camera makes room for the runner, the last defender and the space ahead. The front rows look up and a few reserves lean forward. Players who came off injured stay seated. The actual decision gets the cheer. [Chase and crowd](../plans/watched-nines/08-direction.md) · [#2007](https://github.com/ch-leon/nrl-sim/issues/2007).
 
+- **Follow a kick from boot to hands.** A punt spirals, a drop kick turns end over end and a grubber leaves a mark each time it hits the grass. Listen for the catch or the ball slipping free. [Kicking](../plans/watched-nines/07-kicking.md) · [#2029](https://github.com/ch-leon/nrl-sim/issues/2029)
+
 - **A step, a fend and two ways to score.** The cutting runner loads the outside leg, a fend can catch the chaser on the back hip and a late escape starts with a struggle. At the [flag or under the posts](../plans/watched-nines/05-finishes.md) watch the legs as the ball goes down.
 
 - **Your club’s on the rail.** Watch your ground name move from two posts to the stand roof as you build. On the road the hosts have their colours and name up. At a neutral final both clubs get half the rail. [#2031](https://github.com/ch-leon/nrl-sim/issues/2031)
