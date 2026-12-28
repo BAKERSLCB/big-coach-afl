@@ -186,6 +186,10 @@ export class KickWatch {
 
   /** Silent seeks rebuild an active kick, without reviving one from an earlier set. */
   observe(prev: Snapshot, cur: Snapshot, view: LiveView, seeking: boolean): void {
+    if (cur.phase?.kind === 'half-time' || cur.phase?.kind === 'full-time') {
+      this.clear();
+      return;
+    }
     if (prev.tick === 0) this.clear();
     for (const e of cur.events) this.event(e, cur);
     // Shots at goal and penalties for touch have no ordinary kick event.
@@ -473,6 +477,11 @@ const MARK_COLOR = 0xffffff;
 const RING_W = 22;
 const RING_H = 11;
 
+interface KickFade {
+  sinceDown: number | null;
+  sinceLastHop: number | null;
+}
+
 /**
  * Draws the trail (in the air, over the players), and on the ground under them where
  * the kick comes down, a grubber's skids and the contest's rings; keeps the time since
@@ -481,10 +490,10 @@ const RING_H = 11;
 export class KickLayer {
   private readonly air: Phaser.GameObjects.Graphics;
   private readonly ground: Phaser.GameObjects.Graphics;
-  /** Real ms since the kick came down, or null while it is up (or there is none). */
-  private sinceDown: number | null = null;
-  private sinceLastHop: number | null = null;
-  private drawn: Kick | null = null;
+  // A replay borrows the same two graphics. Its own kicks must never reset
+  // the live fade, even when the clip contains the very same play.
+  private readonly fades = new WeakMap<Kick, KickFade>();
+  private drawn: KickFade | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -498,16 +507,17 @@ export class KickLayer {
 
   /** Real ms since the kick on screen came down (null while it is up or none is). */
   get msSinceDown(): number | null {
-    return this.drawn ? this.sinceDown : null;
+    return this.drawn?.sinceDown ?? null;
   }
 
   /** Whether a kick is on screen (up, or its trail still fading). */
   get active(): boolean {
-    return this.drawn !== null && trailAlpha(this.sinceLastHop) > 0;
+    return this.drawn !== null && trailAlpha(this.drawn.sinceLastHop) > 0;
   }
 
   framing(k: Kick | null, toWorld: (fx: number, fy: number) => WorldPt, view: { width: number; height: number }, base: number, margin: FrameMargin = FRAME_MARGIN): Frame | null {
-    if (!k || (this.drawn === k && !framingHeld(this.sinceDown))) return null;
+    // Framing runs before the layer paints the first live frame after a replay.
+    if (!k || !framingHeld(this.fades.get(k)?.sinceDown ?? null)) return null;
     return kickFrame(kickPoints(k, toWorld), view, base, screenDensity(), margin);
   }
 
@@ -538,24 +548,28 @@ export class KickLayer {
     clearKickTrail = false,
     drawnTick = Infinity,
   ): void {
-    if (k !== this.drawn) {
-      this.drawn = k;
-      this.sinceDown = null;
-      this.sinceLastHop = null;
-    }
     const g = this.air;
     const under = this.ground;
     g.clear();
     under.clear();
-    if (!k) return;
+    if (!k) { this.drawn = null; return; }
+    let fade = this.fades.get(k);
+    if (!fade) {
+      fade = { sinceDown: null, sinceLastHop: null };
+      this.fades.set(k, fade);
+    } else if (this.drawn !== fade) {
+      // The last replay frame consumed this delta before returning to live.
+      deltaMs = 0;
+    }
+    this.drawn = fade;
     const down = k.downTick !== null && drawnTick >= k.downTick;
-    if (down) this.sinceDown = (this.sinceDown ?? 0) + deltaMs;
+    if (down) fade.sinceDown = (fade.sinceDown ?? 0) + deltaMs;
     // The aerial trail fades from first contact. Keep the low marks long enough
     // to see a 40/20 cross the line even in slow motion.
-    if (down && drawnTick >= (k.reboundUntil ?? 0)) this.sinceLastHop = (this.sinceLastHop ?? 0) + deltaMs;
-    const groundA = trailAlpha(this.sinceLastHop);
-    const a = trailAlpha(this.sinceDown);
-    const trailA = trailAlpha(this.sinceDown, clearKickTrail);
+    if (down && drawnTick >= (k.reboundUntil ?? 0)) fade.sinceLastHop = (fade.sinceLastHop ?? 0) + deltaMs;
+    const groundA = trailAlpha(fade.sinceLastHop);
+    const a = trailAlpha(fade.sinceDown);
+    const trailA = trailAlpha(fade.sinceDown, clearKickTrail);
     if (groundA <= 0) return;
     const px = 1 / zoom;
     const at = (p: BallPoint): WorldPt => {
@@ -609,7 +623,7 @@ export class KickLayer {
       }
       const w = down && k.winner ? feet(k.winner.side, k.winner.slot, k.winner.who) : null;
       if (w) {
-        const grow = Math.min(1, (this.sinceDown ?? 0) / WIN_POP_MS);
+        const grow = Math.min(1, (fade.sinceDown ?? 0) / WIN_POP_MS);
         drawRing(under, w.x, w.y, RING_W * (1 + 0.6 * grow), RING_H * (1 + 0.6 * grow), RING_STYLES[k.winner!.side], { color: 0xffffff, width: 2.5, alpha: a });
       }
     }
