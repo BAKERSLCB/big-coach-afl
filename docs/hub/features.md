@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Who put rockets in his boots?** A rare leap for a high ball can leave two little puffs on the grass. The old wings still get more outings. [Find both jumps](../plans/watched-nines/16-cheek.md).
+
 - **See where your call went.** Match Report can show one call that paid off and one that fell short, with the clock and the runner when the play identifies him. A first-use lesson names the man who caught the offload or the defender the pupil beat when the match sheets confirm it. [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
 
 - **Golden Point from your side.** If they nick it at the death, the full-time card and Match Report now say “Lost in golden point”. If you win it, both say “Won in golden point”. [#2055](https://github.com/ch-leon/nrl-sim/issues/2055)
