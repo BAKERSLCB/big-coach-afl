@@ -1,7 +1,7 @@
 // The kick can be over on the very snapshot that puts the ball back in
 // someone's hands for a restart. Read the ruling there and the spot from
 // the incoming flight. Neither alone can tell us how the kick ended.
-import { POST_H } from '../../art/match/stadium';
+import { POST_H } from '../../scenes/matchField';
 import { FIELD_LENGTH, FIELD_WIDTH, IN_GOAL, MID_Y } from '../core/field';
 import type { BallFlightSnap, Snapshot } from '../core/snapshot';
 import type { Vec } from '../core/vec';

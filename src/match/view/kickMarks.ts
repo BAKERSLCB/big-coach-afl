@@ -1,7 +1,7 @@
 // Small broadcast marks anchored to the paint. Use the existing kick
 // graphics, with a dark edge against both mown grass and white lines.
 import type Phaser from 'phaser';
-import { CROSSBAR_Z } from '../../art/match/stadium';
+import { CROSSBAR_Z } from '../../scenes/matchField';
 import { MID_X, MID_Y, lineM } from '../core/field';
 import type { Vec } from '../core/vec';
 import { uprights, type KickEnd } from './kickEnd';
