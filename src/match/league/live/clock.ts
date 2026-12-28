@@ -269,6 +269,15 @@ export abstract class LiveClock extends LiveSetPlays {
     return ph.kind === 'tackle' && ph.wrestle ? ph.wrestle.men.length : 0;
   }
 
+  /** At the whistle, the starter or replacement who actually carried it.
+   * A big hit can be announced several ticks before this ruck begins. */
+  get tackledCarrier(): { side: Side; id: string } | undefined {
+    const ph = this.phase;
+    if (ph.kind !== 'ruck' || ph.t0 !== this.tick || ph.stage !== 'down') return;
+    const man = this.players[ph.carrier];
+    return man?.id ? { side: man.side, id: man.id } : undefined;
+  }
+
   /** This tick's events without building a snapshot (headless runs). */
   get tickEvents(): readonly SimEvent[] {
     return this.events;

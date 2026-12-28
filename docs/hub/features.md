@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **See where your call went.** Match Report can show one call that paid off and one that fell short, with the clock and the runner when the play identifies him. A first-use lesson names the man who caught the offload or the defender the pupil beat when the match sheets confirm it. [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
+
 - **A replay for the bloke who stopped it.** A completed run-down, intercept, one-on-one strip or charge-down can get a replay at the next break even at nil-all. Watch the defender who held the ball up raise a fist as he gets back into position. [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
 
 - **Watch the cover coming across.** On a clean break at ×1 or ×2 the camera makes room for the runner, the last defender and the space ahead. The front rows look up and a few reserves lean forward. Players who came off injured stay seated. The actual decision gets the cheer. [Chase and crowd](../plans/watched-nines/08-direction.md) · [#2007](https://github.com/ch-leon/nrl-sim/issues/2007).

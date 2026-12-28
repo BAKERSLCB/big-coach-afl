@@ -431,7 +431,7 @@ export class LivePlayback {
     const { home, away } = opts;
     this.plans = opts.plans ?? [];
     this.controls = opts.controls ?? [];
-    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away });
+    this.recorder = new MatchRecorder({ home: home.clubId, away: away.clubId }, home.mission ?? away.mission, { home, away }, opts.aiCoach);
     this.highlights = new HighlightCalls(opts.seed);
     if (opts.caller) this.callerGeneral = new CallerCGeneral(opts.seed, NINES.halfMinutes, opts.voice?.banter);
     this.commentator = new Commentator(opts.seed, { home: home.name, away: away.name }, { home, away }, { knockout: !!opts.knockout });
@@ -462,7 +462,7 @@ export class LivePlayback {
       const broke = s.events.length ? s.events.find(e => e.kind === 'line-break') : undefined;
       if (broke || this.pursuit) this.pursuit = followChase(s, this.pursuit, broke && shownBreak(broke, s));
       opts.art?.onStep(this.runner);
-      this.recorder.clock(this.sim.matchSeconds);
+      this.recorder.clock(this.sim.matchSeconds, this.sim);
       // Compatible recovery loses at most one interval (liveMatchRecord.ts).
       // An engine update may restart the whole fixture; matchday explains it.
       this.maybePersist();
