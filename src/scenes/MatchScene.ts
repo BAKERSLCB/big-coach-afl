@@ -808,6 +808,11 @@ export class MatchScene extends Phaser.Scene {
     return this.playback?.kickFraming(view, base) ?? null;
   }
 
+  /** The same cached shot for the camera and the men acknowledging the hill (#2070). */
+  whistleFraming(view: { width: number; height: number }): Frame | null {
+    return this.playback instanceof LivePlayback ? this.playback.whistleFraming(view, this.viewZoom(ZOOM_DEFAULT)) : null;
+  }
+
   update(time: number, delta: number): void {
     if (this.buildPhase !== 'ready') return; // "Kick-off…": the art is still being painted (N10.5)
     // Advance playback (fires due events, steps sprites) before panning so the
@@ -823,7 +828,7 @@ export class MatchScene extends Phaser.Scene {
     const replayFrame = replay && { ...replay, zoom: Math.max(1, Math.round(replay.zoom * screenDensity())) };
     const viewport = { width: cam0.width, height: cam0.height };
     const judges = this.officials?.conversionFocus;
-    const kick = (this.playback instanceof LivePlayback && this.playback.whistleFraming(viewport, this.viewZoom(ZOOM_DEFAULT))) || (judges ? kickFrame(judges, viewport, this.zoomTarget, screenDensity(), this.kickMargins)
+    const kick = this.whistleFraming(viewport) || (judges ? kickFrame(judges, viewport, this.zoomTarget, screenDensity(), this.kickMargins)
       : this.kickFraming(viewport, this.zoomTarget));
     // A pinch or a wheel has the camera: a kick does not pan it off the ball (note 10).
     // A try's celebration (#1568): in on the scorer where he is drawn. It steps in and out like a close-up (#627), with no slow drift back.

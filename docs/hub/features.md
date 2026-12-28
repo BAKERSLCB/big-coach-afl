@@ -84,7 +84,7 @@ What's in the game, with the PR that added each.
 
 - **Know him by the way he takes it.** The winger who throws both arms up for a mate’s try can grab his head after a spill and raise both fists after a save. The skipper taps his chest or puts his hands on his hips. A spent player gives a nod. [#2030](https://github.com/ch-leon/nrl-sim/issues/2030)
 
-- **A word from the skipper.** As the scrum forms after a spill, a nearby captain can offer a hand and get a nod back. At the interchange gate, watch the bloke coming off wave to his replacement. [#2033](https://github.com/ch-leon/nrl-sim/issues/2033)
+- **A word from the skipper.** Watch the captain offer a hand after a spill, a sub wave to his replacement and two defenders call across the posts before a conversion. At full time the winners thank the hill while a beaten player takes a knee and gets back up. [#2033](https://github.com/ch-leon/nrl-sim/issues/2033) · [#2070](https://github.com/ch-leon/nrl-sim/issues/2070)
 
 - **A replay for the bloke who stopped it.** A completed run-down, intercept, one-on-one strip or charge-down can get a replay at the next break even at nil-all. Watch the defender who held the ball up raise a fist as he gets back into position. [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
 

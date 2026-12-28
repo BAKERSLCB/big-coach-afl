@@ -10,6 +10,8 @@ import { signals } from '../../../match/view/support';
 import { savePicture, signalPicture } from './signals';
 import { personalReaction } from './reactions';
 import { encouragement, encouragePicture, farewell } from './stoppages';
+import { interval } from './intervals';
+import type { RunOn } from '../../../match/view/runOn';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
 import { defaultHighCatchLift, rocketBoots } from '../../../match/view/bombContest';
 import { highlight } from './highlights';
@@ -20,6 +22,7 @@ import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, landingTick, offloadBall
 import { heldUpPicture, type ContactAnimation } from '../../../match/view/contactAnimation';
 import type { ContactLayout } from '../../../match/view/contactLayout';
 import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../art/prototype/player';
+import { toFieldPt } from '../../../match/core/field';
 import type { PlayerSnap, Side, Snapshot } from '../../../match/core/snapshot';
 import { LiveView, type ActorView, type BallView } from '../../../match/view/liveView';
 import type { PlayerPicture } from '../../../match/view/playerPicture';
@@ -80,6 +83,8 @@ function show(r: Request, size: Size) {
  */
 class Drawing {
   private readonly cast: ReturnType<typeof matchCast>;
+  private readonly captains: Record<Side, string | undefined>;
+  private cue: ReturnType<typeof interval>;
   private readonly corner = new CornerView();
   private readonly turf: ImpactTurf;
   private readonly requests = new Map<string, Request>();
@@ -114,6 +119,8 @@ class Drawing {
 
   constructor(private readonly scene: MatchScene, sheets: Record<Side, TeamSheet>, club?: ClubCast) {
     this.cast = matchCast(sheets, club);
+    const captain = (sheet: TeamSheet) => sheet.roster?.find(p => p.id && p.id === sheet.captain)?.id;
+    this.captains = { home: captain(sheets.home), away: captain(sheets.away) };
     this.turf = new ImpactTurf(scene, scene.wetPitch);
     this.originalPair = scene.contact?.sprite.texture.key;
     this.screenDir = Math.sign(scene.fieldToWorld(60, 50).x - scene.fieldToWorld(40, 50).x) || 1;
@@ -156,7 +163,23 @@ class Drawing {
     return this.candidate ? this.strike : undefined;
   }
 
-  begin(prev: Snapshot, s: Snapshot, alpha: number, heldTicks = 0) {
+  /** Use the intended shot even on the first draw, before the camera has cut. */
+  private whistleView() {
+    const camera = this.scene.cameras?.main;
+    if (!camera) return;
+    const { width, height } = camera;
+    const shot = this.scene.whistleFraming({ width, height });
+    if (!shot) return;
+    const halfW = width / (2 * shot.zoom), halfH = height / (2 * shot.zoom);
+    return (p: PlayerSnap) => {
+      const f = toFieldPt(p);
+      const { x, y } = this.scene.fieldToWorld(f.fx, f.fy);
+      return Math.abs(x - shot.cx) <= halfW - Math.max(CENTRE, WIDTH - CENTRE) &&
+        y - shot.cy >= FOOT - halfH && y - shot.cy <= halfH - (HEIGHT - FOOT);
+    };
+  }
+
+  begin(prev: Snapshot, s: Snapshot, alpha: number, heldTicks = 0, run?: RunOn | null) {
     this.openingKick = undefined;
     const picture = heldUpPicture(s, this.scene.contact ? heldTicks : Infinity);
     this.held = picture === s ? 0 : Math.floor(heldTicks);
@@ -166,6 +189,12 @@ class Drawing {
     this.turf.clear();
     this.previous = prev;
     this.visualTime = prev.tick + 1 === s.tick ? prev.tick + alpha : s.tick;
+    // The whistle keeps the sim frozen. Follow the walk-off's clock, not
+    // the separate held-up contact clock above.
+    const phaseAge = Math.max(0, this.visualTime - (s.phase?.since ?? s.tick));
+    this.cue = this.tiles?.size === 88 && !this.reduced
+      ? interval(s, phaseAge + heldTicks, this.screenDir, this.captains, run,
+        s.phase?.kind === 'full-time' ? this.whistleView() : undefined) : undefined;
     this.draws++;
     this.candidate = false;
     this.snapshot = s;
@@ -335,6 +364,18 @@ class Drawing {
     if (!this.reason) {
       try {
         if (hasMiss) this.pairEscapes();
+        if (this.cue) {
+          // Check both real pictures before committing either half of a call.
+          const ready: [Request, PitchPicture][] = [];
+          for (const r of this.order) {
+            if (r.hidden || r.miss) continue;
+            const p = this.cue(r.person!, r.picture!);
+            if (p.gesture) ready.push([r, p]);
+          }
+          if (this.snapshot.phase?.kind !== 'conversion' || ready.length === 2) {
+            for (const [r, p] of ready) r.picture = p;
+          }
+        }
         let misses = 0;
         for (const r of this.order) {
           if (!r.hidden) r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
@@ -609,13 +650,13 @@ export class TrialView extends LiveView {
   override draw(...args: Parameters<LiveView['draw']>) {
     const release = rollSource(args[1]);
     if (release) this.rememberHand(release);
-    this.drawing.begin(args[0], args[1], args[2], args[4]);
+    this.drawing.begin(args[0], args[1], args[2], args[4], args[5]);
     super.draw(...args);
     const tip = this.drawing.strikeTip;
     if (tip) this.kickTip = { ...tip, tick: args[1].tick };
     // Only now are both the independent flight and the shared grip positioned.
     if (!this.drawing.protect()) {
-      this.drawing.begin(args[0], args[1], args[2], args[4]);
+      this.drawing.begin(args[0], args[1], args[2], args[4], args[5]);
       super.draw(...args);
     }
   }
