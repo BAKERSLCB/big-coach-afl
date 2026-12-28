@@ -16,6 +16,7 @@ type ContactFinish =
   | { kind: 'offload'; follow: number };
 
 export interface TrialContactPose extends ContactPose {
+  wetShorts?: true;
   brace?: number;
   /** Positive on a near knee lift, negative on a far one. */
   push?: number;
@@ -77,7 +78,7 @@ function joinedBrace(state: ContactAnimation): readonly number[] | undefined {
  * so the same point also drives foreground clearance and a mirrored layout.
  */
 export function hold(layout: ContactLayout, state: ContactAnimation, member: (p: ContactPlayer) => Member,
-  dir: number, reduced = false): ContactLayout & { pose: TrialContactPose } {
+  dir: number, reduced = false, wetShorts = false): ContactLayout & { pose: TrialContactPose } {
   const { pose, left } = layout;
   const finish = contactFinish(state);
   const collision = reduced ? undefined : collisionFinish(state);
@@ -140,6 +141,6 @@ export function hold(layout: ContactLayout, state: ContactAnimation, member: (p:
   const w = state.drive;
   const push = !reduced && w?.metres && state.variant === 'square'
     ? Math.sin(w.metres * Math.PI / .36) * clamp(w.fight * 2, 0, 1) * pressure : 0;
-  return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(brace > 0 && { brace }),
+  return { ...layout, pose: { ...pose, ball: [centre[0] - 4, centre[1] - 3], ...(wetShorts && { wetShorts: true }), ...(brace > 0 && { brace }),
     ...(push && { push }), ...(joins && { joinedBrace: joins }), ...(finish && { finish }), ...(collision && { collision }) } };
 }

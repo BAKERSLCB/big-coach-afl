@@ -53,7 +53,7 @@ const devSupplementPaths = new Set([...devCalls, ...openers, ...surnames, ...pla
 export type SfxName =
   | 'click' | 'coin' | 'build' | 'tackle' | 'try' | 'groan'
   // The match (#635): the referee, the boot, the posts, a break, a big hit and the full-time stings.
-  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'catch' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
+  | 'whistle' | 'whistleLong' | 'siren' | 'boot' | 'catch' | 'turf' | 'spill' | 'goal' | 'miss' | 'whoosh' | 'tackleBig'
   | 'stingWin' | 'stingDraw' | 'stingLoss'
   // A coach's call paid off (#639).
   | 'callPaid'
@@ -81,6 +81,8 @@ export interface SfxSample {
   files: readonly string[];
   /** Level under the master volume. The files are all cut to the same peak, so this is the whole mix. */
   gain: number;
+  /** Reuse the weight of the football recording for softer or glancing contact. */
+  rate?: number;
   /** The stands have one voice: a new reaction fades the last one out, so a skipped match is one roar, not six. */
   stands?: true;
 }
@@ -98,6 +100,8 @@ export const SFX_SAMPLES: Readonly<Record<SfxName, SfxSample>> = {
   boot: { files: takes('boot', 3), gain: 0.6 },
   // A kick taken on the full: the ball into hands and chest, softer than the boot that sent it.
   catch: { files: takes('catch', 3), gain: 0.45 },
+  turf: { files: takes('catch', 3), gain: 0.22, rate: 0.78 },
+  spill: { files: takes('catch', 3), gain: 0.32, rate: 1.24 },
   whoosh: { files: takes('whoosh', 2), gain: 0.4 },
   // The referee and the timekeeper.
   whistle: { files: ['whistle'], gain: 0.26 },
@@ -149,7 +153,7 @@ export interface SoundEvent {
 /**
  * Every sound a match event makes (#635), in order. `cheers` is whether a try for this event's side is
  * one the crowd cheers (see sfxForTry). The whistle kinds are the referee's: kick-off, half-time (and golden
- * point), full time, a man to the sin bin. A kick of any kind is a boot; the stands answer a kick at goal,
+ * point), full time, a man to the sin bin. The view plays the strike. The stands answer the goal ruling,
  * cheering ours going over and theirs missing, and groaning at the other two. An ordinary tackle is softer
  * than a big hit, which has its own heavier recordings.
  */
@@ -163,12 +167,10 @@ export function soundsForMatchEvent(ev: SoundEvent, cheers: boolean): SfxCue[] {
       return [{ name: 'tackleBig', vary: true }];
     case 'kickoff':
       return [{ name: 'whistle' }];
-    case 'kick':
-      return [{ name: 'boot', vary: true }];
     case 'conversion':
     case 'penalty-goal':
     case 'field-goal':
-      return [{ name: 'boot' }, { ...crowdForGoalKick(ev.detail === 'good', cheers), delay: 0.6 }];
+      return [crowdForGoalKick(ev.detail === 'good', cheers)];
     case 'half-time':
     case 'full-time':
       return [{ name: 'whistleLong' }, { name: 'siren', delay: 0.5 }];
@@ -753,7 +755,7 @@ export class AudioEngine {
     this.nextTake.set(name, take + 1);
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-    if (opts.vary) src.playbackRate.value = pitchVariation(this.sfxCount++);
+    if (opts.vary || sample.rate) src.playbackRate.value = (sample.rate ?? 1) * (opts.vary ? pitchVariation(this.sfxCount++) : 1);
     const gain = this.ctx.createGain();
     gain.gain.value = sample.gain * (opts.gain ?? 1);
     src.connect(gain);
@@ -908,6 +910,10 @@ export class AudioEngine {
     this.playSfx('whistle');
   }
 
+  onKickContact(contact: Events['match:kick-contact']): void {
+    this.playSfx(contact.kind, contact.kind === 'turf' ? { gain: contact.strength } : { vary: true });
+  }
+
   /** A kick taken on the full. The crowd has nothing to say about it: its level follows the ball there slowly. */
   onKickCaught(): void {
     this.playSfx('catch', { vary: true });
@@ -995,6 +1001,7 @@ export class AudioEngine {
     this.unsubs.push(bus.on('match:event', (ev) => this.onMatchEvent(ev)));
     this.unsubs.push(bus.on('match:penalty', () => this.onPenalty()));
     this.unsubs.push(bus.on('match:kick-caught', () => this.onKickCaught()));
+    this.unsubs.push(bus.on('match:kick-contact', contact => this.onKickContact(contact)));
     this.unsubs.push(bus.on('match:clean-break', () => this.onCleanBreak()));
     this.unsubs.push(bus.on('match:try-saved', ({ teamId }) => {
       const swell = this.cheersFor(teamId) ? CROWD_SWELL['clean-break'] : CROWD_SWELL['big-hit'];

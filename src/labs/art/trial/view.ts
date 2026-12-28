@@ -8,13 +8,15 @@ import { rollSource, turfRoll } from './heel';
 import { ruckPicture } from './ruck';
 import { signals } from '../../../match/view/support';
 import { savePicture, signalPicture } from './signals';
+import { personalReaction } from './reactions';
+import { encouragement, encouragePicture, farewell } from './stoppages';
 import { BALL_CENTRE_Y } from '../../../match/view/aerialBall';
 import { defaultHighCatchLift } from '../../../match/view/bombContest';
 import { highlight } from './highlights';
 import { ImpactTurf } from './impactTurf';
 import { CornerView, finishPicture, tryDiveTravel } from './finish';
 import { bootRelease, kickBeat } from './strike';
-import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, offloadBallCentre } from '../../../art/prototype/contact';
+import { CONTACT_FOOT, CONTACT_H, CONTACT_W, CONTACT_X, landingTick, offloadBallCentre } from '../../../art/prototype/contact';
 import { heldUpPicture, type ContactAnimation } from '../../../match/view/contactAnimation';
 import type { ContactLayout } from '../../../match/view/contactLayout';
 import { CENTRE, FOOT, HEIGHT, WIDTH } from '../../../art/prototype/player';
@@ -112,7 +114,7 @@ class Drawing {
 
   constructor(private readonly scene: MatchScene, sheets: Record<Side, TeamSheet>, club?: ClubCast) {
     this.cast = matchCast(sheets, club);
-    this.turf = new ImpactTurf(scene);
+    this.turf = new ImpactTurf(scene, scene.wetPitch);
     this.originalPair = scene.contact?.sprite.texture.key;
     this.screenDir = Math.sign(scene.fieldToWorld(60, 50).x - scene.fieldToWorld(40, 50).x) || 1;
     const wrap = (side: Side) => scene.players[side].map((actor, slot): ActorView => {
@@ -247,6 +249,7 @@ class Drawing {
     const tiles = this.tiles!;
     let hasMiss = false;
     const reading = !this.reduced && tiles.size === 88 && signals(this.snapshot);
+    const support = !this.reduced && tiles.size === 88 && this.snapshot.scrumError && encouragement(this.snapshot, this.screenDir);
     // LiveView has grouped the bodies for contact. Give the falling tacklers
     // their own sprites and shadows all the way through their recovery.
     const separate = !!layout && !this.reduced && tiles.size === 88 && state?.kind === 'break' &&
@@ -283,7 +286,15 @@ class Drawing {
         r.picture = savePicture(r.picture, player, this.snapshot);
       }
       if (reading) r.picture = signalPicture(r.picture, player, reading, this.screenDir, this.snapshot.ball);
-      if (!r.picture.signal) r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced);
+      if (who.reaction && !this.reduced && tiles.size === 88 &&
+          (player.celebrationTick !== undefined || player.react === 'error' || player.heldUpRelease !== undefined)) {
+        r.picture = personalReaction(r.picture, player, this.snapshot, who.reaction);
+      }
+      if (support) r.picture = encouragePicture(r.picture, player, support);
+      if (!r.picture.signal && !r.picture.response) {
+        r.picture = standing(r.picture, player, this.earlier(player), this.snapshot, this.screenDir, this.reduced,
+          this.scene.wetPitch && who.look.runningRole === 'hooker');
+      }
       r.picture = finishPicture(kickBeat(r.picture, player, this.snapshot.tick, this.screenDir), player, this.snapshot, this.screenDir, this.reduced, this.visualTime);
       r.hidden = !!layout?.feet.some(f => f.player.side === player.side && f.player.slot === player.slot);
       r.who = who;
@@ -321,10 +332,12 @@ class Drawing {
           if (!r.hidden) r.texture = r.miss ? tiles.miss(misses++, r.who!, r.miss)
             : tiles.prepare(r.slot, r.who!, r.picture!, substep(r.person!, r.picture!));
         }
+        const land = state && landingTick(state);
+        const grounded = land === undefined ? undefined : this.visualTime - land;
         if (layout && state) layout = hold(layout, state, p => {
           const entry = this.requests.get(p.side + '-' + p.slot)!;
           return { player: entry.person!, person: entry.who!, picture: entry.picture! };
-        }, this.screenDir, this.reduced);
+        }, this.screenDir, this.reduced, this.scene.wetPitch && grounded !== undefined && grounded >= 0);
         if (separate && layout) {
           layout = { ...layout, feet: layout.feet.slice(0, 1), pose: { ...layout.pose, defenders: [] } };
         }
@@ -332,7 +345,9 @@ class Drawing {
         for (const r of this.order) {
           if (r.hidden) continue;
           const age = r.picture!.scoreAge;
-          if (age !== undefined && !this.reduced) {
+          if (age !== undefined && this.reduced && this.scene.wetPitch) {
+            this.turf.slide(r.actor.sprite.x, r.actor.groundY, r.picture!.left ? -1 : 1, age, true);
+          } else if (age !== undefined && !this.reduced) {
             const dir = r.picture!.left ? -1 : 1;
             const travel = tryDiveTravel(age);
             const x = r.actor.sprite.x + dir * travel;
@@ -364,7 +379,7 @@ class Drawing {
           show(r, tiles.size);
         }
         if (pair && layout) {
-          if (state && !this.reduced) this.turf.contact(state, layout, this.visualTime);
+          if (state) this.turf.contact(state, layout, this.visualTime, grounded, this.reduced);
           const s = this.scene.contact!.sprite;
           if (s.texture.key !== pair) s.setTexture(pair).setScale(WIDTH / tiles.size);
           s.setOrigin((layout.left ? CONTACT_W - CONTACT_X : CONTACT_X) / CONTACT_W, CONTACT_FOOT / CONTACT_H)
@@ -460,11 +475,14 @@ class Drawing {
       const tiles = this.tiles!;
       if (frame.role === 'bench') return tiles.bench(frame, this.cast[frame.side]);
       if (frame.role === 'exit') {
-        const person = this.cast[frame.side].get(frame.who);
+        const { who, side, tired } = frame.exit;
+        const person = this.cast[side].get(who);
         if (!person) throw new Error('Missing outgoing player');
-        return tiles.prepare(`exit-${frame.side}-${frame.seat}`, person, {
-          who: frame.who, action: 'run', possession: false, facing: frame.facing, left: frame.left,
-          frame: frame.stride % 6, strideFrame: frame.stride, ...(frame.tired && { tired: frame.tired }),
+        const signal = !this.reduced && tiles.size === 88 && farewell(this.snapshot, frame.exit, frame.at, frame.left, this.screenDir);
+        return tiles.prepare(`exit-${side}-${frame.seat}`, person, {
+          who, action: 'run', possession: false, facing: frame.facing, left: frame.left,
+          ...(signal && { signal }),
+          frame: frame.stride % 6, strideFrame: frame.stride, ...(tired && { tired }),
         }, 0);
       }
       return tiles.official(frame);

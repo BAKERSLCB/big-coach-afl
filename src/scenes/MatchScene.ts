@@ -58,7 +58,7 @@ import {
   type PlaybackSpeed,
 } from '../match/view/livePlayback';
 import { SHOT_HALF_W, SHOT_UP, shotFrame, type TryShot } from '../match/view/tryShot';
-import { KICK_BACK_PER_S, KICK_OUT_PER_S, KICK_PAN_MAX_PX_PER_MS, KICK_RETURN_MS, FRAME_MARGIN, cameraFrame, kickFrame, type Frame } from '../match/view/kickLayer';
+import { KICK_BACK_PER_S, KICK_OUT_PER_S, KICK_PAN_MAX_PX_PER_MS, KICK_RETURN_MS, FRAME_MARGIN, cameraFrame, kickFrame, keepBallInFrame, type Frame, type FrameMargin } from '../match/view/kickLayer';
 import { NINES } from '../match/league/rules';
 import { ON_FIELD, SET_TACKLES } from '../config';
 import type { LiveMatchData } from '../core/events';
@@ -188,7 +188,7 @@ const FOLLOW_SPEED_MAX = 4;
 const REARM_MS = 3000;
 /** A flying ball's shadow is half its size this many px of height up. */
 const BALL_SHADOW_REACH = 90;
-/** The ball's wobble about its heading (radians) and its rate (radians per tick): a spiral kick's precession. */
+/** The loose ball's wobble about its heading and its rate. Kicks carry their own turn. */
 const BALL_WOBBLE = 0.35;
 const BALL_WOBBLE_RATE = 1.3;
 /** Smallest turn the ball is drawn at (radians). */
@@ -256,7 +256,7 @@ export class MatchBall implements PlaybackBall {
 
   constructor(scene: Phaser.Scene, key: string, shadowKey: string, lighting: Lighting = 'day') {
     this.shadow = scene.add.image(0, 0, shadowKey).setDepth(DEPTH_SHADOW + 1);
-    this.sprite = scene.add.image(0, 0, key).setOrigin(0.5, 0.5);
+    this.sprite = scene.add.image(0, 0, key, '0').setOrigin(0.5, 0.5);
     this.half = this.sprite.height / 2;
     this.throwX = LIGHT_DX * SHADOW_LENGTH[lighting];
     this.throwY = LIGHT_DY * SHADOW_LENGTH[lighting];
@@ -267,12 +267,17 @@ export class MatchBall implements PlaybackBall {
     this.gy = y;
     const sy = y - lift + 2;
     const tumble = motion?.tumble;
+    const turn = motion?.kick;
+    const frame = String(turn?.seam ?? 0);
+    if (this.sprite.frame.name !== frame) this.sprite.setFrame(frame);
     let support = this.half;
     if (tumble) {
       const angle = Math.round(tumble.angle / BALL_TURN_STEP) * BALL_TURN_STEP;
       // Keep the oval's lower edge at the flight's lift as it rolls onto each tip.
-      support = this.half + Math.round(Math.hypot(this.sprite.width / 2 * Math.sin(angle), this.half * Math.cos(angle)) - this.half);
+      if (motion.offsetY === undefined) support += Math.round(Math.hypot(this.sprite.width / 2 * Math.sin(angle), this.half * Math.cos(angle)) - this.half);
       this.sprite.setRotation(angle).setFlipX(false);
+    } else if (turn) {
+      this.sprite.setRotation(Math.round(turn.angle / BALL_TURN_STEP) * BALL_TURN_STEP).setFlipX(turn.left);
     } else this.turn(motion);
     this.sprite.setPosition(x + (motion?.offsetX ?? 0), sy - support + (motion?.offsetY ?? 0)).setDepth(depth);
     this.vx = motion?.dx ?? 0;
@@ -341,6 +346,9 @@ export class MatchScene extends Phaser.Scene {
   private fixture: Fixture | undefined;
   private weather: WeatherKind | undefined;
   private wind: WindDirection = 0;
+
+  /** Both the lab and a scheduled fixture use the weather set in init. */
+  get wetPitch(): boolean { return this.weather === 'rain'; }
 
   protected stadiumWind(): WindDirection { return this.wind; }
 
@@ -794,6 +802,12 @@ export class MatchScene extends Phaser.Scene {
     return fieldToWorldPoint(fx, fy, this.offsetX);
   }
 
+  protected readonly kickMargins: FrameMargin = FRAME_MARGIN;
+
+  protected kickFraming(view: { width: number; height: number }, base: number): Frame | null {
+    return this.playback?.kickFraming(view, base) ?? null;
+  }
+
   update(time: number, delta: number): void {
     if (this.buildPhase !== 'ready') return; // "Kick-off…": the art is still being painted (N10.5)
     // Advance playback (fires due events, steps sprites) before panning so the
@@ -809,8 +823,8 @@ export class MatchScene extends Phaser.Scene {
     const replayFrame = replay && { ...replay, zoom: Math.max(1, Math.round(replay.zoom * screenDensity())) };
     const viewport = { width: cam0.width, height: cam0.height };
     const judges = this.officials?.conversionFocus;
-    const kick = (this.playback instanceof LivePlayback && this.playback.whistleFraming(viewport, this.viewZoom(ZOOM_DEFAULT))) || (judges ? kickFrame(judges, viewport, this.zoomTarget)
-      : this.playback?.kickFraming(viewport, this.zoomTarget) ?? null);
+    const kick = (this.playback instanceof LivePlayback && this.playback.whistleFraming(viewport, this.viewZoom(ZOOM_DEFAULT))) || (judges ? kickFrame(judges, viewport, this.zoomTarget, screenDensity(), this.kickMargins)
+      : this.kickFraming(viewport, this.zoomTarget));
     // A pinch or a wheel has the camera: a kick does not pan it off the ball (note 10).
     // A try's celebration (#1568): in on the scorer where he is drawn. It steps in and out like a close-up (#627), with no slow drift back.
     const scored = this.celebration;
@@ -877,6 +891,13 @@ export class MatchScene extends Phaser.Scene {
     } else if (!this.camController?.isPanning()) {
       // A finger dragging the view holds it; the follow comes back when it lets go.
       cam.setScroll(panTowards(cam.scrollX, tx, delta, rate, maxPx), panTowards(cam.scrollY, ty, delta, rate, maxPx));
+    }
+    // A high oval can outrun the easing pan at ×4. Protect the visible ball on
+    // automatic kicks only, leaving replays, manual zoom and dragging alone.
+    if (kf && kf === kick && this.ball.sprite.visible && this.officials?.latest?.ball.flight?.kick && !this.camController?.isPanning()) {
+      const centre = { x: cam.scrollX + cam.width / 2, y: cam.scrollY + cam.height / 2 };
+      const safe = keepBallInFrame(centre, this.ball.sprite, viewport, cam.zoom, this.kickMargins);
+      cam.setScroll(safe.x - cam.width / 2, safe.y - cam.height / 2);
     }
     // A live match's pop-ups and bars sit over the sprites where the camera now has them.
     if (this.playback instanceof LivePlayback) this.playback.late(delta);

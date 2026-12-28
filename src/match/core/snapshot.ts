@@ -168,8 +168,12 @@ export interface BallFlightSnap {
   startedTick: number;
   arrivesTick: number;
   fromLift: number;
+  /** Shape of the struck ball, retained past the kicker's follow-through. No goal verdict. */
+  kick?: { peak: number; endOverEnd: boolean };
   /** Hops of an actual low kick, for drawing the same curve between ticks. */
   grubber?: { peak: number; bounces: number };
+  /** Hops after an unclaimed kick, a spill or a charge-down. Passes and strips stay separate. */
+  rebound?: { peak: number; bounces: number };
   /** Hands the kick actually came off. Kept with that bounce, including after the player moves. */
   spill?: { player: ContactPlayer; x: number; y: number; headX: number; headY: number; contested: boolean };
   receiver?: ContactPlayer;
@@ -293,6 +297,8 @@ export interface SimEvent {
 export interface InterchangeExit {
   side: Side;
   who: string;
+  /** Only when they actually met at the interchange spot. */
+  replacement?: Pick<ContactPlayer, 'slot' | 'who'>;
   from: { x: number; y: number };
   tick: number;
   tired: 0 | 1 | 2;
@@ -301,6 +307,8 @@ export interface InterchangeExit {
 export const INTERCHANGE_EXIT_TICKS = 230;
 
 export interface Snapshot {
+  /** While the scrum forms, the player whose error was called back and his current captain. */
+  scrumError?: { player: ContactPlayer; captain: ContactPlayer };
   /** Current attacking direction and whether this passage has already broken the line. */
   openRun?: { dir: 1 | -1; through: boolean };
   /** The pace the referee's restart already uses. Never inferred from the hit. */
@@ -310,6 +318,8 @@ export interface Snapshot {
   interception?: InterceptionSnap;
   /** Recently replaced players taking their seats off the field. */
   interchangeExits?: InterchangeExit[];
+  /** Keys of injured players who have come off and cannot return this match. */
+  injuredOnBench?: Readonly<Partial<Record<Side, readonly string[]>>>;
   /** Actual structure prepared during contact (or a standalone PTB); renderers still use real positions. */
   attackShape?: AttackShapeSnap;
   setPlay?: SetPlaySnap;

@@ -166,6 +166,11 @@ export function drawPair(layout: TrialContactPose, wearer: Wearer, facing: Facin
     g(c.pants[1], ink, -17, -6, 14, -6, 17, 6, 11, 11, -13, 10, -17, 4);
     f(c.pants[2], -13, -3, 12, -4, 14, 4, 8, 7, -10, 6);
     near(true);
+    if (a === carrier && layout.wetShorts) {
+      // Wet grass on the outside seam, under the shirt and the holding arm.
+      f(0x263930, -15, -2, -9, 1, -4, 0, 1, 5, 9, 5, 6, 9, -11, 8, -15, 4);
+      f(0x586045, -14, 1, -7, 3, -8, 5, -13, 5);
+    }
     // Under pressure the head turns away from the grip. Keep the chin on its own collar.
     const beside = p.shoulder[0] - carrier.pose.shoulder[0];
     const outside = beside < 0 || a.role === 'far' ? -1 : 1;

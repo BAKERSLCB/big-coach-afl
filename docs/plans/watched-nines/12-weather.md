@@ -16,6 +16,18 @@ Extend the current ground lighting, atmosphere and impact turf. Tie the material
 
 Wear must follow real play. If a replay cannot reconstruct an old scuff exactly, start with a deterministic pitch by period and leave local persistent scuffs for a later version. Clear fixture effects on the next game. Reduce Motion retains lighting and surface distinctions with no distracting spray.
 
+## First pass · 28 December 2026
+
+A grounded tackle uses the same fall as the pair of players. A fast release brings the hip down sooner. A runner held up over the line gets no landing mark. The camera can come back to the exact tick after a seek and the mark will be there. Nothing accumulates between tackles or fixtures.
+
+On a wet pitch, look for two low fans of spray, a dark skid and grass on the runner's shorts. An idle hooker can wipe his hands on his shorts during a break. A player with the ball or a job to do keeps his hands for that job. Dry boots flick up a few clods instead. Reduce Motion keeps the wet mark and shorts but drops the spray and wipe.
+
+Compare `#lab?seed=1&tick=155` with `#lab?seed=1&wx=rain&tick=155` on rules revision 64. Wade Fullbrook comes down between Xavier Stampton and Levi Fonoti in both. On the wet run, look for Taj Quartermaine before the first restart at tick 7 and a slide at 2007. See the [renderer checks](../../../tests/labs/trial/weather.test.ts) and [#2032](https://github.com/ch-leon/nrl-sim/issues/2032). Persistent mud after the restart is still open.
+
+## Fixture lighting
+
+Career finals have their own round numbers. Use the finals stage to turn the lights on for those games, including a Round 2 grand final. Older saves continue to use the rounds after the regular season. The pitch, shadows and art prepared before kick-off all use the same fixture lighting ([#2035](https://github.com/ch-leon/nrl-sim/issues/2035)).
+
 ## Separate rules work
 
 [#1613](https://github.com/ch-leon/nrl-sim/issues/1613) tracks the existing look. [#661](https://github.com/ch-leon/nrl-sim/issues/661) deals with wind and handling changes. A kick cannot drift away from its recorded landing point. Prove any proposed change to trajectory, footing, spills or stamina in the existing balance harness and take it through rules review first.
