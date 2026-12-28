@@ -38,6 +38,8 @@ The camera and spectators share the same clean break, so 7 and 9 travel together
 
 These Match Lab examples use the default sides, clear weather, 88 px players and rules revision 64. Start at `?artTrial=88#lab?seed=1&tick=110` or change the seed and tick. Start a few ticks early at ×1. To see the contact again, pause and step forward. One tick is a twentieth of a second.
 
+On a small landscape phone, leave the tools collapsed to watch the chase at 268 or the fend at 437. The five speeds sit below Play and Step. Tap **+** for the full tools and stats, then **–** to return to the same view. Opening the tools keeps play running if you have not paused it.
+
 | Lab seed | Tick | Where to look |
 |---|---|---|
 | 1 | 129, 268 | Watch Toby Cobbleton ask over his shoulder and Levi Fonoti point. On the break, find Cash Leggett in pursuit. |
