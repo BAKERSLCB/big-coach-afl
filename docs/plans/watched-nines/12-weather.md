@@ -16,6 +16,21 @@ Extend the current ground lighting, atmosphere and impact turf. Tie the material
 
 Wear must follow real play. If a replay cannot reconstruct an old scuff exactly, start with a deterministic pitch by period and leave local persistent scuffs for a later version. Clear fixture effects on the next game. Reduce Motion retains lighting and surface distinctions with no distracting spray.
 
+## First pass · 28 December 2026
+
+A grounded tackle uses the same fall as the pair of players. A fast release brings the hip down sooner. A runner held up over the line gets no landing mark. The camera can come back to the exact tick after a seek and the mark will be there. Nothing accumulates between tackles or fixtures.
+
+On a wet pitch, look for two low fans of spray, a dark skid and grass on the runner's shorts. An idle hooker can wipe his hands on his shorts during a break. A player with the ball or a job to do keeps his hands for that job. Dry boots flick up a few clods instead. Reduce Motion keeps the wet mark and shorts but drops the spray and wipe.
+
+Use the default Match Lab sides on rules revision 64. Start a few ticks early to see the landing. Each pair below has the same players, positions, ball, score and clock in both conditions.
+
+| Look for | Dry | Rain |
+|---|---|---|
+| Wade Fullbrook coming down between Xavier Stampton and Levi Fonoti | `?artTrial=88#lab?seed=1&tick=155` | `?artTrial=88#lab?seed=1&wx=rain&tick=155` |
+| Wiremu Goalby sliding in after his dive | `?artTrial=88#lab?seed=2&tick=422` | `?artTrial=88#lab?seed=2&wx=rain&tick=422` |
+
+On the wet run with seed 1, look for Taj Quartermaine before the first restart at tick 7. See the [renderer checks](../../../tests/labs/trial/weather.test.ts) and [#2032](https://github.com/ch-leon/nrl-sim/issues/2032). Persistent mud after the restart is still open.
+
 ## Fixture lighting
 
 Career finals have their own round numbers. Use the finals stage to turn the lights on for those games, including a Round 2 grand final. Older saves continue to use the rounds after the regular season. The pitch, shadows and art prepared before kick-off all use the same fixture lighting ([#2035](https://github.com/ch-leon/nrl-sim/issues/2035)).

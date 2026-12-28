@@ -347,6 +347,9 @@ export class MatchScene extends Phaser.Scene {
   private weather: WeatherKind | undefined;
   private wind: WindDirection = 0;
 
+  /** Both the lab and a scheduled fixture use the weather set in init. */
+  get wetPitch(): boolean { return this.weather === 'rain'; }
+
   protected stadiumWind(): WindDirection { return this.wind; }
 
   /** Read at FX emission time so the optional large-player presentation follows playback. */
