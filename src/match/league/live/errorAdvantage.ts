@@ -19,7 +19,7 @@ interface HandlingAdvantage {
 
 export abstract class LiveErrorAdvantage extends LiveClock {
   protected errorAdvantage: HandlingAdvantage | null = null;
-  protected visualScrumError?: { tick: number; player: ContactPlayer };
+  protected visualScrumError: { tick: number; player: ContactPlayer } | undefined = undefined;
 
   protected beginErrorAdvantage(offender: Player, mark: Vec, cause: ScrumCause): void {
     const side = other(offender.side);

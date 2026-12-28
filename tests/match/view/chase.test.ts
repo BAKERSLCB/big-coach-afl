@@ -3,6 +3,9 @@ import { shirtForSeat, shirtSide } from '../../../src/art/match/crowd';
 import { crowdSeats, CLASSIC_GROUND } from '../../../src/art/match/stadium';
 import { FIELD_LENGTH, FIELD_WIDTH, MID_X, toFieldPt } from '../../../src/match/core/field';
 import type { PlayerSnap, SimEvent, Snapshot } from '../../../src/match/core/snapshot';
+import { DEFAULT_AWAY, DEFAULT_HOME, labSheet } from '../../../src/match/lab/sheets';
+import { DEFAULT_ROTATION } from '../../../src/match/league/bench';
+import { LiveSim } from '../../../src/match/league/live';
 import { chaseFrame, followChase } from '../../../src/match/view/chase';
 import { frontRow, watchChase } from '../../../src/scenes/matchChaseCrowd';
 import { cameraFrame, FRAME_MARGIN } from '../../../src/match/view/kickLayer';
@@ -135,3 +138,45 @@ it('keeps empty, exiting and binned seats out of the two bench reactions', () =>
   expect(benchPoses([''], 'home', { ...chase, age: 12 })).toBeUndefined();
   expect(benchPoses(who, 'home', null)).toBeUndefined();
 });
+
+it('skips injured reserves in place on both benches, including the first choice to rise', () => {
+  const who = ['10', '11', '', '13'];
+  const chase = { ...start(play().s)!, age: 12 };
+  const injured = { home: ['10', '11'], away: ['10'] };
+  expect(benchPoses(who, 'home', chase, injured)).toEqual(['sit', 'sit', 'sit', 'rise']);
+  expect(benchPoses(who, 'away', chase, injured)).toEqual(['sit', 'lean', 'sit', 'sit']);
+  expect(benchPoses(who, 'home', chase, { home: ['10', '11', '13'] })).toBeUndefined();
+  expect(who).toEqual(['10', '11', '', '13']);
+});
+
+it('keeps both injured players seated through the seed 80 break and preserves the earlier bench on replay', () => {
+  const home = { ...labSheet(DEFAULT_HOME), rotation: DEFAULT_ROTATION };
+  const away = { ...labSheet(DEFAULT_AWAY), rotation: DEFAULT_ROTATION };
+  const sim = new LiveSim(home, away, 80, { touchJudges: true, scuffles: { mode: 'occasional' }, energy: 1, weather: 'clear', calls: [] });
+  const opening = sim.snapshot();
+  let first: Snapshot | undefined;
+  while (sim.tick < 8940 && !sim.finished) {
+    sim.step();
+    if (!first && sim.tickEvents.some(e => e.kind === 'interchange' && e.side === 'home')) {
+      const s = sim.snapshot();
+      if (s.injuredOnBench?.home?.length === 1) first = s;
+    }
+  }
+  const start = sim.snapshot();
+  let chase = followChase(start, null, shownBreak(start.events.find(e => e.kind === 'line-break')!, start));
+  for (let i = 0; i < 10; i++) {
+    sim.step();
+    chase = followChase(sim.snapshot(), chase);
+  }
+  const s = sim.snapshot();
+  expect(chase).toMatchObject({ started: 8940, carrier: { who: 'Ryder Thornwell', side: 'home' } });
+  expect(s.interchangeExits).toBeUndefined();
+  const who = benchSeated(home, 'home', s);
+  expect(who).toEqual(['Cash Leggett', 'Levi Fonoti', 'Brayden Gallagan', 'Jett Sidestepney']);
+  expect(benchPoses(who, 'home', chase, s.injuredOnBench)).toEqual(['sit', 'sit', 'rise', 'lean']);
+  expect(opening.injuredOnBench).toBeUndefined();
+  expect(first?.injuredOnBench?.home).toHaveLength(1);
+  expect(new Set(s.injuredOnBench?.home)).toEqual(new Set(who.slice(0, 2)));
+  const replay = structuredClone(s);
+  expect(benchPoses(benchSeated(home, 'home', replay), 'home', chase, replay.injuredOnBench)).toEqual(['sit', 'sit', 'rise', 'lean']);
+}, 30_000);
