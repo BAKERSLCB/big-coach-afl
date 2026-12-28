@@ -2,6 +2,7 @@ import { reducedMotionQuery } from '../../../match/view/impact';
 import { shoulderAdvantage } from './collisions';
 import { emptyTackle, fallenTackler, lowEscape, missFrame, type MissFrame } from './miss';
 import { MISS_FOOT } from './missEffects';
+import { fendTarget } from './missPose';
 import Phaser from 'phaser';
 import { rollSource, turfRoll } from './heel';
 import { ruckPicture } from './ruck';
@@ -225,14 +226,19 @@ class Drawing {
   private pairEscapes() {
     for (const r of this.order) {
       const miss = r.person!.miss;
-      if (!r.miss || !miss || !lowEscape(r.miss.reaction)) continue;
+      if (!r.miss || !miss) continue;
       const runner = this.requests.get(miss.carrier.side + '-' + miss.carrier.slot);
       const p = runner?.picture;
       if (!runner || !p?.possession || p.who !== miss.carrier.who || runner.hidden) continue;
       const current = miss.move === 'step'
         ? p.jink !== undefined && runner.person?.step?.startedTick === miss.tick
         : p.action === 'fend' && runner.person?.poseUntil === miss.tick + 6;
-      if (current) runner.picture = { ...p, lowEscape: true };
+      if (!current) continue;
+      const low = lowEscape(r.miss.reaction);
+      if (miss.move === 'fend' && p.frame < 5 && this.tiles?.size === 88) {
+        const aim = fendTarget(r.miss, runner.actor.sprite.x, runner.actor.groundY, p.left);
+        runner.picture = { ...p, fendAim: aim, lowEscape: low };
+      } else if (low) runner.picture = { ...p, lowEscape: true };
     }
   }
 
@@ -268,6 +274,7 @@ class Drawing {
       const watching = watchKick(handling, player, this.snapshot, this.screenDir, !this.reduced);
       r.picture = movement(watching, player, this.snapshot.tick,
         { x: r.actor.sprite.x, y: r.actor.groundY }, (fx, fy) => this.scene.fieldToWorld(fx, fy));
+      if (r.picture.jink !== undefined && !this.reduced && tiles.size === 88) r.picture.burst = true;
       if ((player.ruckRole || this.snapshot.ruckPace) && !this.reduced && tiles.size === 88) {
         r.picture = ruckPicture(r.picture, player, this.snapshot);
       }
@@ -327,7 +334,7 @@ class Drawing {
             const x = r.actor.sprite.x + dir * travel;
             const y = r.actor.groundY + dir * this.screenDir * travel * .5;
             r.actor.place(x, y, y + 1);
-            if (age < 19 && tiles.size === 88 && highlight('dive', r.person!.tryTick!, r.person!)) {
+            if (age < 19 && r.picture!.finish !== 'posts' && tiles.size === 88 && highlight('dive', r.person!.tryTick!, r.person!)) {
               const lift = (r.picture!.lift ?? 0) * 2;
               r.picture = { ...r.picture!, lift };
               this.turf.comet(x, y, dir, age, lift);

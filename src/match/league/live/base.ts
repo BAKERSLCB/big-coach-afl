@@ -748,6 +748,7 @@ export abstract class LiveBase {
     d.visualMiss = {
       move, tick: this.tick, x: d.body.pos.x, y: d.body.pos.y,
       approachX: approach.x, approachY: approach.y,
+      ...(move === 'fend' ? { fendX: d.body.pos.x - c.body.pos.x, fendY: d.body.pos.y - c.body.pos.y } : {}),
       runX: c.body.heading.x, runY: c.body.heading.y,
       carrier: { side: c.side, slot: c.slot, who: c.key },
       speed: Math.hypot(c.body.vel.x, c.body.vel.y),

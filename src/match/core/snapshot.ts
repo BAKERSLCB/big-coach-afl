@@ -72,6 +72,8 @@ export interface MissSnap {
   tick: number;
   x: number; y: number;
   approachX: number; approachY: number;
+  /** Direction from the carrier to the tackler at a successful palm-off. */
+  fendX?: number; fendY?: number;
   runX: number; runY: number;
   carrier: ContactPlayer;
   speed: number;
