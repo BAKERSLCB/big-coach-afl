@@ -105,6 +105,8 @@ What's in the game, with the PR that added each.
 
 - **Watch the cover coming across.** On a clean break at ×1 or ×2 the camera makes room for the runner, the last defender and the space ahead. The front rows look up and a few reserves lean forward. Players who came off injured stay seated. The actual decision gets the cheer. [Chase and crowd](../plans/watched-nines/08-direction.md) · [#2007](https://github.com/ch-leon/nrl-sim/issues/2007).
 
+- **Listen to the last set.** With seven points or less in it, watch the hill get to its feet and the marks beside the half tick up at 60, 30 and 10 seconds. In golden point the crowd hushes for the drop. A charge-down gets an “ooh” while both teams chase the rebound. [Close finishes](../plans/watched-nines/08-direction.md) · [#2110](https://github.com/ch-leon/nrl-sim/issues/2110)
+
 - **Follow a kick from boot to hands.** Watch a punt spiral, a grubber skip or a blocked drop kick bounce back. Follow the chasers into the corner and see where a 40/20 crossed touch. Listen for the catch or the ball slipping free. After a corner try, close the Lab tools to follow the kicker to his mark and watch the judges give the decision. [Kicking](../plans/watched-nines/07-kicking.md) · [#2029](https://github.com/ch-leon/nrl-sim/issues/2029) · [#2058](https://github.com/ch-leon/nrl-sim/issues/2058) · [#2093](https://github.com/ch-leon/nrl-sim/issues/2093)
 
 - **A step, a fend and two ways to score.** The cutting runner loads the outside leg, a fend can catch the chaser on the back hip and a late escape starts with a struggle. At the [flag or under the posts](../plans/watched-nines/05-finishes.md) watch the legs as the ball goes down.

@@ -546,9 +546,12 @@ describe('AudioEngine (fake context)', () => {
     const gains = vi.spyOn(fake, 'createGain');
     engine.startCrowd();
     const crowd = gains.mock.results[0]!.value;
-    const crowdBus = gains.mock.results[1]!.value;
-    expect(crowd.connect).toHaveBeenCalledWith(crowdBus);
+    const bed = gains.mock.results[1]!.value;
+    const crowdBus = gains.mock.results[2]!.value;
+    expect(crowd.connect).toHaveBeenCalledWith(bed);
+    expect(bed.connect).toHaveBeenCalledWith(crowdBus);
     engine.duckCrowdForCommentary(true);
+    expect(bed.gain.setTargetAtTime).not.toHaveBeenCalled();
     expect(crowdBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.25, 0, 0.04);
     engine.duckCrowdForCommentary(false);
     expect(crowdBus.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.16);
@@ -694,6 +697,33 @@ describe('AudioEngine (fake context)', () => {
     bus.emit('match:kick-caught', { tick: 40 });
     expect(fake.played).toHaveLength(1);
     expect(fake.played[0]).toMatch(/^catch-/);
+  });
+
+  it('quiets only the looping crowd for the drop and leaves the decision clear, even under commentary', async () => {
+    await wake();
+    engine.subscribeBus();
+    const nodes = vi.spyOn(fake, 'createGain');
+    bus.emit('match:started', { home: { clubId: getState().clubId }, away: { clubId: 'them' } } as never);
+    const loop = nodes.mock.results.find(r => r.value.gain === engine.crowdGain)!.value;
+    const bed = loop.connect.mock.calls[0][0].gain as FakeParam;
+    const ramp = bed.linearRampToValueAtTime;
+    const base = engine.crowdTarget;
+    bus.emit('match:crowd-bed', 1.42);
+    expect(ramp).toHaveBeenLastCalledWith(1.42, fake.currentTime + 0.65);
+    engine.duckCrowdForCommentary(true);
+    bus.emit('match:crowd-bed', 0.46);
+    bus.emit('match:crowd-bed', 0.46);
+    expect(ramp).toHaveBeenCalledTimes(2);
+    expect(ramp).toHaveBeenLastCalledWith(0.46, fake.currentTime + 0.08);
+    expect(engine.crowdTarget).toBe(base);
+    expect(fake.played).toEqual([]);
+    bus.emit('match:field-goal-blocked', { side: 'home', teamId: getState().clubId });
+    expect(fake.played).toEqual(['crowd-ooh']);
+    expect(ramp).toHaveBeenCalledTimes(2);
+    bus.emit('match:parked', { tick: 103 });
+    engine.startCrowd();
+    const next = nodes.mock.results.find(r => r.value.gain === engine.crowdGain)!.value;
+    expect(next.connect.mock.calls[0][0].gain.value).toBe(1);
   });
 
   it('roars louder for the coached side saving a try than the opposition', async () => {

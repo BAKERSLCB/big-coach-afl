@@ -51,6 +51,7 @@ import { Commentator, lessonCommentary, lineKey, type PlayHit } from './commenta
 import { DefensiveReplay, HighlightCalls, finishCall, type ReplayCall } from './highlights';
 import { HALF_BREAK, shownBreak } from './lineBreak';
 import { followChase, type Chase } from './chase';
+import { finishCrowd } from './finishCrowd';
 import { SHOT_MAX_SPEED, shotHeld, shotPace, tryShot, type TryShot } from './tryShot';
 import { FRAME_MARGIN, KickLayer, KickWatch, type Frame } from './kickLayer';
 import { KickSounds } from './kickSound';
@@ -1484,6 +1485,9 @@ export class LivePlayback {
     if (!this.skipping) for (const e of events) {
       if (e.kind === 'goal-line-stand' && e.side) bus.emit('match:goal-line-stand', { side: e.side, x: toFieldPt(cur.ball).fx });
       if (saveKind(e) && e.side) bus.emit('match:try-saved', { side: e.side, teamId: this.opts[e.side].clubId });
+      if (!restoring && e.kind === 'charge-down' && e.side && finishCrowd(cur)) {
+        bus.emit('match:field-goal-blocked', { side: e.side, teamId: this.opts[e.side].clubId });
+      }
     }
   }
 
