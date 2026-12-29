@@ -1,3 +1,4 @@
+import { careerPortrait, type CareerMoments, type CareerMoment } from '../careerMoments';
 import { renderPlanFit, PLAN_FIT_CSS } from '../planFit';
 import { halfTimeNumbers } from '../matchupRead';
 import type { RosterEntry } from '../../sim/events';
@@ -1335,6 +1336,7 @@ export interface MatchOverlayHandle {
 }
 
 export interface MatchOverlayOptions {
+  career?: CareerMoments;
   home: TeamSheet;
   away: TeamSheet;
   /** The recorded match (the classic replay); a live match has none until full time (#73). */
@@ -1516,6 +1518,8 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   const bar = el('div', { class: 'nrl-mo-bar' }, slots.coach, playback);
 
   // ── Key-moment banner under the score bug.
+  const nextMoment = opts.career?.reader();
+  let portrait: HTMLElement | undefined;
   const bannerHead = el('span', { class: 'nrl-mo-banner-head' });
   const bannerWho = el('span', { class: 'nrl-mo-banner-who' });
   const bannerSub = el('span', { class: 'nrl-mo-banner-sub' });
@@ -1616,8 +1620,15 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
   let queued: (() => void) | null = null;
   let flushScheduled = false;
 
+  const clearPortrait = (): void => {
+    if (!portrait) return;
+    portrait.remove();
+    portrait = undefined;
+    delete banner.dataset.careerMoment;
+  };
   const hideBanner = (): void => {
     banner.hidden = true;
+    clearPortrait();
     showReminder();
     banner.classList.remove('nrl-mo-banner-in');
     bannerWasTry = false;
@@ -1629,12 +1640,18 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     if (bannerTimer) clearTimeout(bannerTimer);
     bannerTimer = setTimeout(hideBanner, ms);
   };
-  const showMoment = (t: BannerText): void => {
-    bannerHead.textContent = t.head;
-    bannerWho.textContent = t.who;
+  const showMoment = (t: BannerText, moment?: CareerMoment): void => {
+    clearPortrait();
+    if (moment) {
+      portrait = careerPortrait(moment);
+      banner.prepend(portrait);
+      banner.dataset.careerMoment = moment.kind;
+    }
+    bannerHead.textContent = moment?.label ?? t.head;
+    bannerWho.textContent = moment?.player.name ?? t.who;
     bannerSub.textContent = t.sub;
     banner.dataset.tone = t.tone;
-    banner.classList.toggle('nrl-mo-banner-try', t.head === 'TRY' || t.head === 'PLAY CALLED');
+    banner.classList.toggle('nrl-mo-banner-try', !!moment || t.head === 'TRY' || t.head === 'PLAY CALLED');
     banner.classList.toggle('nrl-mo-banner-hit', t.head === 'PLAY CALLED');
     banner.classList.toggle('nrl-mo-banner-long', t.head.length > 6);
     // Restart the slide-in.
@@ -1647,14 +1664,14 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     void node.offsetWidth;
     node.classList.add('nrl-mo-scored');
   };
-  const showBanner = (b: ScoreBanner): void => {
+  const showBanner = (b: ScoreBanner, moment?: CareerMoment): void => {
     if (b.conversion && bannerWasTry && !banner.hidden) {
       // The conversion straight after the try: it joins the try's banner.
       bannerSub.querySelector('.nrl-mo-banner-extra')?.remove();
       bannerSub.append(el('span', { class: 'nrl-mo-banner-extra', text: ` · ${b.points > 0 ? `converted +${b.points}` : 'conversion missed'}` }));
     } else {
       const isTry = b.headline === 'TRY!' || b.headline === 'BONUS TRY!'; // a bonus try's conversion folds in too (#77)
-      showMoment(isTry && tryPlay ? withPlayCredit(bannerText(b), b.team, tryPlay) : bannerText(b));
+      showMoment(isTry && tryPlay ? withPlayCredit(bannerText(b), b.team, tryPlay) : bannerText(b), moment);
       if (isTry) tryPlay = null;
       bannerWasTry = isTry;
     }
@@ -1700,9 +1717,16 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     const redrawMomentum = tallyEvent(ev, clockMin);
     render();
     if (redrawMomentum) drawMomentum();
+    const moment = nextMoment?.(ev);
     const b = scoreBanner(ev, homeId, [home.name, away.name]);
     if (b) {
-      queue(() => showBanner(b));
+      queue(() => showBanner(b, moment));
+    } else if (moment?.kind === 'hundred') {
+      queue(() => {
+        showMoment({ head: moment.label, who: moment.player.name, sub: moment.club, tone: 'score' }, moment);
+        bannerWasTry = false;
+        holdBanner(BANNER_MS.try);
+      });
     } else if (ev.kind === 'sin-bin') {
       const team = ev.teamId === homeId ? home.name : away.name;
       queue(() => {
@@ -1806,7 +1830,10 @@ export function mountMatchOverlay(opts: MatchOverlayOptions): MatchOverlayHandle
     setClock,
     restore(batches, clock, restoredCalls): void {
       liveClock = true;
-      for (const batch of batches) for (const ev of batch.events) tallyEvent(ev, batch.minute);
+      for (const batch of batches) for (const ev of batch.events) {
+        nextMoment?.(ev);
+        tallyEvent(ev, batch.minute);
+      }
       calls = { made: { ...restoredCalls.made }, paid: { ...restoredCalls.paid } };
       const half = clock.half === 1 ? 1 : clock.half === 2 ? 2 : 'gp';
       if (half === 'gp') goldenAnnounced = true;
