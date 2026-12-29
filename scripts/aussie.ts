@@ -1,0 +1,52 @@
+// scripts/aussie.ts — the Aussie rules passages over many seeds, from the command line.
+//
+//   npm run aussie                         even sides, 400 runs
+//   npm run aussie -- --home local --away mallee --seeds 400
+//   npm run aussie -- --home local --away mallee --swap 0,11    paired: with and without
+//   npm run aussie -- --knobs kick.long:55,mark.attacker:34
+//   npm run aussie -- --from 1001 --seeds 100     another block of seeds, to run in parallel
+//   npm run aussie -- --list               every knob and its value
+import { applyAussie, listAussie } from '../src/match/aussie/knobs';
+import { compareSwap, measure } from '../src/match/aussie/measure';
+import { teamSheet } from '../src/match/aussie/sheets';
+import { parseKnobs } from '../src/match/lab/runControl';
+
+const args = process.argv.slice(2);
+const opt = (name: string, or: string): string => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? (args[i + 1] ?? or) : or;
+};
+if (args.includes('--list')) {
+  for (const k of listAussie()) console.log(`${k.path.padEnd(28)} ${k.value}`);
+  process.exit(0);
+}
+const knobs = parseKnobs(opt('knobs', ''));
+if (knobs) applyAussie(knobs);
+const home = teamSheet(opt('home', 'even'), 'home');
+const away = teamSheet(opt('away', 'even2'), 'away');
+const from = Number(opt('from', '1'));
+const seeds = Array.from({ length: Number(opt('seeds', '400')) }, (_, i) => from + i);
+const f = (n: number, d = 2): string => n.toFixed(d);
+
+const t = measure(home, away, seeds);
+const each = (n: number): string => f(n / t.passages);
+console.log(`${home.name} v ${away.name}: ${t.runs} runs, ${t.passages} passages, ${f(t.seconds / t.passages, 1)} s a passage`);
+console.log(`A passage: ${each(t.kicks)} kicks, ${each(t.handballs)} handballs, ${each(t.marks)} marks (${each(t.contested)} contested, ${each(t.grabs)} big grabs, ${each(t.intercepts)} intercepts)`);
+console.log(`           ${each(t.spoils)} spoils, ${each(t.tackles)} tackles, ${each(t.switches)} switches, ${each(t.rebounds)} rebounds`);
+console.log(`Ends in: goal ${f((100 * t.goals) / t.passages, 1)}%, behind ${f((100 * t.behinds) / t.passages, 1)}%, out ${f((100 * t.outs) / t.passages, 1)}%, time ${f((100 * t.times) / t.passages, 1)}%`);
+console.log(`Points a run ${f(t.points.home / t.runs, 1)} to ${f(t.points.away / t.runs, 1)}; home win share ${f((100 * t.wins.home) / t.runs, 1)}%`);
+
+const swap = opt('swap', '').split(',').map(Number);
+if (swap.length === 2) {
+  const s = compareSwap(home, away, seeds, [{ tick: 0, side: 'home', a: swap[0]!, b: swap[1]! }]);
+  console.log(`\nSwap ${home.men[swap[0]!]!.name} and ${home.men[swap[1]!]!.name}, same seeds, a run of ten passages:`);
+  const row = (label: string, r: (typeof s)['for']): void => console.log(`  ${label.padEnd(30)} ${f(r.before)} to ${f(r.after)}  (${r.change >= 0 ? '+' : ''}${f(r.change)} ± ${f(r.within)})`);
+  row('entries aimed at full forward', s.deepTargets);
+  row('marked, ours', s.deepMarks);
+  row('marked, theirs', s.deepMarksConceded);
+  row('marks inside our 50', s.marksInside);
+  row('marks inside theirs, conceded', s.marksConceded);
+  row('points for', s.for);
+  row('points against', s.against);
+  row('margin', s.margin);
+}

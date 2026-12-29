@@ -1,6 +1,8 @@
 # Aussie rules: live match design
 
-**26 December 2026 · Revised design. Implementation on hold.** Leon chose twelve a side on 25 December. Every
+**29 December 2026 · A1 is built and waits for Leon's phone check. A2 onward has not started.** On 29 December Leon asked for the repository and a start, which lifts the launch hold for Aussie rules only.
+
+**26 December 2026 · Revised design.** Leon chose twelve a side on 25 December. Every
 number is a starting point until its slice is signed off in the match lab; the ones about the real
 game are from general knowledge and have not been looked up. Slice A2 measures the first of them.
 
@@ -307,6 +309,25 @@ State plus phase modules, as basketball.
 The stadium art assumes a rectangle, so the ground is the largest single piece of new art.
 
 ## 12. Delivery
+
+**A1 as built, 29 December 2026.** Open `/#aussielab`. Every number is in the
+[tuning reference](aussie-rules-tuning.md), with the readings.
+
+| Part of "done when" | Where it stands |
+|---|---|
+| Who has the ball and where it is going, ten passages in a row | **Open. Leon's to answer on a phone** |
+| The swap's benefit and its risk | Measured. Swinging the star defender forward is worth about 1.6 points in ten passages and costs about 2.5 |
+| Frame times | Measured in headless Chromium at 844 × 390 with the CPU slowed four times: drawing a frame takes 0.7 ms typically, 7.5 ms at the 95th percentile and 20 ms at worst over 25 seconds of play. **Not measured on a phone** |
+
+What A1 leaves out, on purpose:
+
+- It plays ten passages. Each runs from a centre bounce to a score, a ball out or 75 seconds. There are no quarters,
+  kick-ins, throw-ins or change of ends (A2), and a coach's swap waits for the next centre bounce.
+- A tackle either gets a handball away or spills. Free kicks and holding the ball are A3.
+- Nobody tires and there is no bench (A4). A carry is capped at 10 m in place of the running bounce.
+- The rival never swaps back (A6). The magnet board came forward from A6 because the go or no-go needs it.
+- The guernseys still have sleeves, there are no umpires, crowd or sound, and players use the league poses.
+- The lab shares a moment by link, which carries the swaps. A Flag code opens too, but holds no swaps.
 
 | Slice | Builds | Done when |
 |---|---|---|

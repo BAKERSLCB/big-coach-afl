@@ -116,14 +116,14 @@ describe('a release build', () => {
   });
 
   it('boots the game, not #lab or #artlab, and installs no ?e2e hooks', () => {
-    for (const [hash, target] of [['#artlab', 'artlab'], ['#lab', 'lab'], ['#lab?seed=4', 'lab'], ['#club', null], ['', null]] as const) {
+    for (const [hash, target] of [['#artlab', 'artlab'], ['#aussielab', 'aussielab'], ['#aussielab?seed=4', 'aussielab'], ['#aussielabs', null], ['#lab', 'lab'], ['#lab?seed=4', 'lab'], ['#club', null], ['', null]] as const) {
       expect(devBootTarget(hash, isLabHash)).toBe(target);
     }
     expect(e2eHooksOn('?e2e')).toBe(true);
     expect(e2eHooksOn('?labs=1&e2e=1')).toBe(true);
     expect(e2eHooksOn('')).toBe(false);
     vi.stubEnv('VITE_RELEASE', 'true');
-    for (const hash of ['#artlab', '#lab', '#lab?seed=4', '#club', '']) expect(devBootTarget(hash, isLabHash)).toBeNull();
+    for (const hash of ['#artlab', '#aussielab', '#lab', '#lab?seed=4', '#club', '']) expect(devBootTarget(hash, isLabHash)).toBeNull();
     expect(e2eHooksOn('?e2e')).toBe(false);
     expect(e2eHooksOn('?labs=1&e2e=1')).toBe(false);
   });

@@ -7,7 +7,7 @@
 //    a secret key put in the wrong variable is never shipped to a request;
 //  - it is a production build (`npm run dev` only with `VITE_POSTHOG_DEV=1`), and
 //    never vitest (MODE 'test');
-//  - the page is the game: not the match lab (`/#lab`), not an active Labs
+//  - the page is the game: not a match lab (`/#lab`, `/#aussielab`), not an active Labs
 //    session (`?labs=1`, or `page.labs` from labsBlocksAnalytics: a developer
 //    override, experiment, short field or playtest career actually on — the
 //    Settings entry being listed is not enough), not an automated run (`?e2e`,
@@ -62,7 +62,7 @@ export function analyticsSetup(env: AnalyticsEnv, page: AnalyticsPage): Analytic
   if (!PUBLIC_TOKEN.test(token)) return { off: 'not-public-token' };
   if (env.MODE === 'test') return { off: 'test' };
   if (env.DEV === true && env.VITE_POSTHOG_DEV !== '1') return { off: 'dev' };
-  if (/^#lab(?:\?|$)/.test(page.hash)) return { off: 'lab' }; // isLabHash's rule (src/match/lab/controller.ts)
+  if (/^#(?:lab|aussielab)(?:\?|$)/.test(page.hash)) return { off: 'lab' }; // isLabHash's rule (src/match/lab/controller.ts)
   if (page.labs || new URLSearchParams(page.search).get('labs') === '1') return { off: 'labs' };
   if (new URLSearchParams(page.search).has('e2e')) return { off: 'e2e' };
   if (page.automated) return { off: 'automated' };

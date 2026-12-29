@@ -127,13 +127,15 @@ export function devSettingsBuildOn(): boolean {
 }
 
 /**
- * Which dev tool the address boots instead of the game: `#artlab`, the match lab
- * (`isLabHash`, passed in so this file does not pull in the lab), or none. Always
+ * Which dev tool the address boots instead of the game: `#artlab`, the Aussie rules lab
+ * (`#aussielab`), the league match lab (`isLabHash`, passed in so this file does not pull in
+ * the lab), or none. Always
  * none in a release build, where the normal game boots.
  */
-export function devBootTarget(hash: string, isLabHash: (hash: string) => boolean): 'artlab' | 'lab' | null {
+export function devBootTarget(hash: string, isLabHash: (hash: string) => boolean): 'artlab' | 'aussielab' | 'lab' | null {
   if (releaseBuild()) return null;
   if (hash === '#artlab') return 'artlab';
+  if (/^#aussielab(?:\?|$)/.test(hash)) return 'aussielab';
   return isLabHash(hash) ? 'lab' : null;
 }
 

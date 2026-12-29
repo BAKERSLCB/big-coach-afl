@@ -163,6 +163,12 @@ async function boot(): Promise<void> {
     bootArtLab();
     return;
   }
+  // The Aussie rules match (docs/specs/aussie-rules-live-match.md), in its own chunk like the league lab.
+  if (devTool === 'aussielab') {
+    const { bootAussieLab } = await import('./match/aussie/lab/boot');
+    bootAussieLab();
+    return;
+  }
   // Start both artwork chunks together before the title draws its first player.
   const [playerArt] = await Promise.all([
     loadPlayerArt(location.search, devTool === 'lab'),

@@ -46,6 +46,7 @@ describe('when analytics may run (config.ts)', () => {
   it('is off in the match lab, an active Labs session, ?labs=1, the test careers and automated browsers', () => {
     expect(analyticsSetup(PROD, { ...PAGE, hash: '#lab' })).toEqual({ off: 'lab' });
     expect(analyticsSetup(PROD, { ...PAGE, hash: '#lab?seed=4' })).toEqual({ off: 'lab' });
+    expect(analyticsSetup(PROD, { ...PAGE, hash: '#aussielab?seed=4' })).toEqual({ off: 'lab' });
     expect(analyticsSetup(PROD, { ...PAGE, hash: '#label' })).toEqual({ token: TOKEN, host: POSTHOG_EU_HOST });
     // page.labs is an active session (labsBlocksAnalytics), not the Settings entry being listed.
     expect(analyticsSetup(PROD, { ...PAGE, labs: false })).toEqual({ token: TOKEN, host: POSTHOG_EU_HOST });
