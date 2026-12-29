@@ -18,6 +18,7 @@ Use Node 22.12 or later in the 22.x series, matching the cloud setup and CI.
 npm install
 npm run dev      # then open http://localhost:5173/#aussielab (add `-- --host` for a phone on the same Wi-Fi)
 npm run aussie   # the Aussie rules match over many seeds; see scripts/aussie.ts for its options
+npm run lab:page # the lab as one file, dist-lab/index.html, to open on a phone or host anywhere
 npm run build    # typecheck + production build into dist/
 npx vitest run tests/match/aussie tests/forkIdentity.test.ts   # this game's own tests
 npm test         # everything, including the league club game still in here

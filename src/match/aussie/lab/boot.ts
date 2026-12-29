@@ -23,7 +23,11 @@ import { ensureAussieStyles } from './styles';
 
 const SPEEDS: readonly RunSpeed[] = [0.5, 1, 2];
 
-export function bootAussieLab(): void {
+/** `standalone`: the page is only the lab, somewhere its address cannot carry a match (npm run lab:page). */
+export function bootAussieLab(standalone = false): void {
+  const address = (hash: string): void => {
+    if (!standalone) history.replaceState(null, '', hash);
+  };
   ensureStyles();
   ensureAussieStyles();
   document.title = 'Aussie rules lab';
@@ -178,11 +182,11 @@ export function bootAussieLab(): void {
         ...(params.knobs ? [el('p', { text: `Knobs: ${knobsText(params.knobs)}` })] : []),
         el('div', { class: 'aus-acts' },
           button('Close', close),
-          button('Copy link', () => {
+          ...(standalone ? [] : [button('Copy link', () => {
             const url = `${location.href.split('#')[0]}${lab.hash()}`;
             void navigator.clipboard?.writeText(url).then(() => notify('Link to this moment copied.'), () => notify('Could not copy. The address bar has it.'));
-            history.replaceState(null, '', lab.hash());
-          }),
+            address(lab.hash());
+          })]),
           button('Start this match', () => {
             const n = Math.floor(Number(seed.value));
             start({ ...params, home: h.value, away: a.value, seed: n > 0 ? n : 1, tick: 0, swaps: [] }, true);
@@ -223,7 +227,7 @@ export function bootAussieLab(): void {
       },
     };
     lab.setSpeed(speed);
-    history.replaceState(null, '', lab.hash(false));
+    address(lab.hash(false));
     if (!game) {
       game = new Phaser.Game({ type: Phaser.AUTO, parent: 'game-root', backgroundColor: '#a88b5e', pixelArt: true, roundPixels: true, scale: densityScaleConfig(), scene: [] });
       trackDensity(game);
