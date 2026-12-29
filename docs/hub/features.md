@@ -99,6 +99,8 @@ What's in the game, with the PR that added each.
 
 - **A word from the skipper.** Watch the captain offer a hand after a spill, a sub wave to his replacement and two defenders call across the posts before a conversion. At full time the winners thank the hill while a beaten player takes a knee and gets back up. [#2033](https://github.com/ch-leon/nrl-sim/issues/2033) · [#2070](https://github.com/ch-leon/nrl-sim/issues/2070)
 
+- **That set took it out of him.** A tired runner takes longer to straighten up each step. Give him a breather and he puts a hand on his hip. When he’s spent, both hands go to his knees. [#2113](https://github.com/ch-leon/nrl-sim/issues/2113)
+
 - **A replay for the bloke who stopped it.** A completed run-down, intercept, one-on-one strip or charge-down can get a replay at the next break even at nil-all. Watch the defender who held the ball up raise a fist as he gets back into position. [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
 
 - **A wet night at the footy.** Floodlights catch the wet grass. Boots kick up spray, a sliding runner leaves a skid and the hooker can wipe his hands on his shorts before a restart. By the second half the middle and both goal mouths are cut up. Golden point digs them up a bit more. The flags on the hill fly the same way as the corner flags. Reduce Motion holds them still and keeps the wear in view ([#2032](https://github.com/ch-leon/nrl-sim/issues/2032), [#2069](https://github.com/ch-leon/nrl-sim/issues/2069)).
