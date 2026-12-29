@@ -142,6 +142,8 @@ export const DRILL_PICKER_CSS = `
 .nrl-drill-pick .nrl-screen-tools > .nrl-btn { min-height: 44px; }
 .nrl-drill-pick .nrl-pcard[aria-checked="true"] { box-shadow: 0 0 0 2px var(--nrl-accent), 0 4px 12px rgba(0, 0, 0, 0.35); }
 .nrl-drill-pick .nrl-pcard[data-drill-block] { opacity: 0.45; cursor: default; }
+/* No fitness dot here, so the name can use its corner. */
+.nrl-drill-pick .nrl-lineup .nrl-pcard .nrl-pcard-body > .nrl-pcard-name { padding-right: 0; }
 .nrl-drill-pick-tick { position: absolute; top: 3px; left: 5px; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--nrl-accent); color: var(--nrl-on-accent); font-size: 0.75rem; font-weight: 700; line-height: 1; }
 .nrl-drill-pick-change { display: inline-flex; gap: 0.35em; font-size: 0.75rem; white-space: nowrap; color: var(--nrl-text); }
 .nrl-drill-pick-why { font-size: 0.6875rem; line-height: 1.1; color: var(--nrl-text-2); }
@@ -161,10 +163,11 @@ export const DRILL_PICKER_CSS = `
   .nrl-drill-pick .nrl-pcard-face > img { width: 26px; height: auto; }
   .nrl-drill-pick .nrl-pcard-pos { display: none; }
   .nrl-drill-pick .nrl-pcard .nrl-pcard-body { padding-inline: 4px 2px; }
+  .nrl-drill-pick .nrl-lineup .nrl-pcard .nrl-pcard-body > .nrl-pcard-name { font-size: 0.75rem; overflow-wrap: anywhere; }
 }
 @container nrl-drill-pick (max-width: 30rem) {
   .nrl-drill-pick .nrl-drill-pick-change { font-size: 0.625rem; gap: 3px; letter-spacing: -0.03em; }
-  .nrl-drill-pick .nrl-lineup .nrl-pcard .nrl-pcard-body > .nrl-pcard-name { font-size: 0.6875rem; padding-right: 0; overflow-wrap: anywhere; }
+  .nrl-drill-pick .nrl-lineup .nrl-pcard .nrl-pcard-body > .nrl-pcard-name { font-size: 0.6875rem; }
 }
 @container nrl-drill-pick (max-width: 25rem) {
   .nrl-drill-pick .nrl-lineup .nrl-pcard .nrl-pcard-body > .nrl-pcard-name { font-size: 0.625rem; }
