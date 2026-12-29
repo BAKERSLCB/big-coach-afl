@@ -72,6 +72,8 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
+
 - **Sponsor cards stop covering each other.** On a phone, a sponsor with a longer card had its price hidden under the row below. Each row now grows to fit its tallest card, and picking a card on a part-scrolled list brings its top edge back into view.
 - **Pick who trains on the pitch.** Choose a drill and tap **Run drill**, then tap up to three faces on the matchday field, bench or reserves. Each card shows the stat now and what he’d gain. Got enough Protein left? **Run again** sends the same blokes back out. [How drills work](../specs/club-loop-stage-1.md#on-screen-965)
 

@@ -81,7 +81,6 @@ import { openContractsScreen } from './ui/screens/contracts';
 import { initNewsInbox, openInboxScreen } from './ui/inbox';
 import { seasonDotLabel } from './ui/seasonStatus';
 import { staffTileStatus } from './ui/boardGoals';
-import { trackedMiniMissionView } from './ui/miniMission';
 import { advanceUntilAsked, askBeforeAdvance, pendingDecisionCount, playWeekDue } from './ui/decisions';
 import { initAudio, initAudioUi } from './fx/audio';
 import { textSizeSync } from './ui/textSize';
@@ -624,10 +623,10 @@ async function boot(): Promise<void> {
     nav.setBadge('squad', playersWithSpendablePoints(state).length);
     nav.setDot('squad', n > 0, endingSoonLabel(n));
   };
-  // SEASON's dot (#1378): an event or mission on offer, a mini mission on the go, or finals on.
+  // SEASON's dot (#1378): an event or mission on offer, and nothing else.
   const refreshSeasonDot = (): void => {
     const state = getState();
-    const label = seasonDotLabel(state, !!trackedMiniMissionView(state));
+    const label = seasonDotLabel(state);
     nav.setDot('events', label !== null, label ?? undefined);
   };
   // As with the HUD, read the latest snapshot once per painted frame during

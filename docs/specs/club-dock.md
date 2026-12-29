@@ -51,7 +51,7 @@ Top right:
   and discard unsaved changes.
   [#1680](https://github.com/ch-leon/nrl-sim/issues/1680)
 
-Each tab can show the existing dot (`setDot`) when something there wants a look: SQUAD for contracts ending (as today), MATCHDAY when fewer plays are picked than allowed, SEASON when an event or mission is on offer or finals start, CLUB when a sponsor is ready to sign. Dots don't roll up into counts.
+Each tab can show the existing dot (`setDot`) when something there wants a look: SQUAD for contracts ending (as today), MATCHDAY when fewer plays are picked than allowed, SEASON when an event or mission is on offer, CLUB when a sponsor is ready to sign. Dots don't roll up into counts.
 
 ## Rules
 
@@ -59,7 +59,7 @@ Each tab can show the existing dot (`setDot`) when something there wants a look:
    - Decisions card → the ✉ pill and the PLAY WEEK state (rule 2).
    - Events · View all → SEASON ▸ Events, with SEASON's dot.
    - Board chip → the goals block (rule 3).
-   - Finals / Minor premiers card → the top of SEASON ▸ Fixtures, with SEASON's dot.
+   - Finals / Minor premiers card → the top of SEASON ▸ Fixtures.
    - Roguelite academy goal → the goals block, under the board's goals.
    The resource strip, the week-start motion and the Card Week hand tray stay; they are not chips.
 2. **A decision that falls due turns PLAY WEEK red.** The red state is for decisions whose default this advance would take (`advanceAsk(...).due > 0`, `src/ui/decisions.ts:184`). Then the button reads `ANSWER 1 FIRST ▸` (or `ANSWER 2 FIRST ▸`), with the first due decision's title as its sub-line, and one tap opens the decisions popup (`openDecisions`), skipping today's "A decision is waiting" dialog. The popup's `then` button reads "Play week ▸", and it gets a second button with today's proceed wording ("Take the default and advance" / "Take the defaults and advance") so the defaults stay a choice.
@@ -156,9 +156,10 @@ None of these block the build, and each is easy to change after a play-test:
 - **24 Dec 2026: a narrow League sheet.** An emulator play-test found the next-opponent card over the History segment, and one or two clubs showing. Where the sheet is 36.5rem wide or less (most phones on their side, sooner at a larger text size), SEASON's segments take the whole top row, the next-opponent card goes (the list's NEXT row opens the same preview), and the chips shrink to one word each on one line, without the league's name or the patience pips. At 600px or less (a notch leaves an 844px phone about that) the ladder drops its form column too, so names stay whole; the preview still has it.
 - **#1379: the tile's wording.** The worst goal at risk or worse reads "Top 4 · at risk" (also "Rival", "Cash", "Build") in the attention style. With every goal on track it reads "Top 8 · on track" for one goal or "All goals on track", and with no goals yet it keeps "Board patience 3/5".
 - **#1378: the career path and the mini mission each have one home.** The career path was the grounds' finals card before the season ended; it is already on SEASON's league sheet beside the ladder (`buildCareerPath`), so the card goes without a copy. The mini mission on the go (the grounds' mission card) heads SEASON ▸ Events, in the club loop and Card Week, above the event list; its detail's Back returns there.
-- **#1378: the finals card heads SEASON ▸ Fixtures only once the regular season is over,** as the grounds card did (finals, missed finals, eliminated, or minor premiers). SEASON's dot lights for finals only while a final is still to play.
+- **#1378: the finals card heads SEASON ▸ Fixtures only once the regular season is over,** as the grounds card did (finals, missed finals, eliminated, or minor premiers). SEASON's dot lit for finals while a final was still to play, until 29 Dec 2026 (below).
 - **25 Dec 2026: Events lists only what's on.** A club knocked out of the Open Cup (a lost tie or a forfeit) loses its cup row there and the dot that row lit, though the other clubs play on; the result and bracket stay on the cup card in SEASON ▸ Fixtures. Between ties the row stays. The "Could turn up" list of jobs not yet on offer is gone; the Guide's Missions section carries how each turns up.
-- **#1378: SEASON's dot also lights for a mini mission on the go,** since its card moved there; its spoken label names what is open ("Season, 1 event open, 2 missions on offer").
+- **#1378: SEASON's dot also lit for a mini mission on the go,** since its card moved there, until 29 Dec 2026 (below); its spoken label names what is open ("Season, 1 event open, 2 missions on offer").
+- **29 Dec 2026: SEASON's dot means something is on offer, and nothing else.** It counted every row on Events, so a contest booked weeks ahead (or an Open Cup entered) kept it lit until it was over, and a mini mission on the go or live finals lit it for weeks too, with nothing new to see. Now only an event still open to enter or a mission offer lights it. Bookings, the mini mission and finals keep their places on Events and Fixtures. A contest due this week still turns PLAY WEEK red and counts on the ✉ pill.
 - **#1378: in the decisions popup opened from the red PLAY WEEK, "Take the default(s) and advance" stands where "Later" was** on each card, and the cards due this advance come first. If a mini mission's last chance is also at risk, the old combined "A decision is waiting" dialog still shows, so both warnings are read together.
 - **#1378: the inbox is titled "Inbox".** Its header reads Inbox (with the news filters), then the "Needs you" row (or "Nothing waiting."), then the news feed. The screen key stays `news`.
 
