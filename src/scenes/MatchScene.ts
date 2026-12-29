@@ -793,7 +793,7 @@ export class MatchScene extends Phaser.Scene {
       this.refreshRestartKick();
       bus.on('match:finished', this.onFinished);
       // The full-time card's Back to Club (matchReport.ts) leaves through this scene.
-      setFullTimeExit(() => this.exitToGrounds());
+      setFullTimeExit(() => this.exitToGrounds(), this.playback);
       // A phone may kill the app in the background: keep where the match is (#73).
       bus.on('match:save-progress', this.saveProgress);
     }
