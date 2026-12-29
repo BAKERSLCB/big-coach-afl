@@ -543,6 +543,15 @@ ${LIST_WRAPPED_HEAD}
   .nrl-squad .nrl-squad-list > .nrl-row > .nrl-row-who { flex-wrap: wrap; align-content: center; gap: 1px 4px; }
   .nrl-squad .nrl-squad-list > .nrl-row > .nrl-row-who > .nrl-row-name { order: -1; flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.15; }
 }
+/* Three tabs, CAMP WEEK, the view and Sort keep to one row: the padding goes first, then a little of the words. */
+@container nrl-squad (max-width: 32rem) {
+  html:root .nrl-squad .nrl-screen-head { column-gap: 3px; }
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-screen-tools, .nrl-camp-tools) { column-gap: 3px; }
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-sort-menu]) { padding-inline: 3px; letter-spacing: 0; }
+}
+@container nrl-squad (max-width: 28rem) {
+  html:root .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-sort-menu]) { font-size: 0.72rem; }
+}
 /* An iPhone SE at Larger, or 568×320: the name needs the room more. His page and Lineup say where he is in the side. */
 @container nrl-squad (max-width: 26.5rem) {
   html:root .nrl-squad .nrl-squad-list { --nrl-squad-cols: 28px minmax(3.25rem, 1fr) 1.7rem 3.8rem repeat(4, 1.7rem) 3.3rem; }

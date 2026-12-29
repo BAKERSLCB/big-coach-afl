@@ -42,6 +42,8 @@ export interface UndoOffer {
   kind: UndoKind;
   /** The toast's line ("Training Paddock built!"). */
   text: string;
+  /** The building a `build` offer takes back. */
+  facilityId?: string;
   /** Date.now() past which the offer is gone. */
   expiresAt: number;
   /** Whether `revert` would still put things back exactly in `s`. */
@@ -118,6 +120,7 @@ export function offerBuild(f: PlacedFacility, cost: number, now = Date.now()): v
   const def = FACILITY_CATALOG[f.defId];
   offerUndo({
     kind: 'build',
+    facilityId: f.id,
     text: `${def.name} built!`,
     expiresAt: now + UNDO_MS,
     canRevert: (s) => s.facilities.some((x) => x.id === f.id && x.level === f.level && x.x === f.x && x.y === f.y),

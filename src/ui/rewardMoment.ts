@@ -121,7 +121,7 @@ export function openRewardMoments(moments: readonly RewardMoment[]): HTMLElement
   const more = go && button(go.label, () => { closeModal(); bus.emit('ui:openScreen', { id: go.screen }); }, { class: lead ? 'nrl-btn-primary' : 'nrl-btn-outline' });
   more?.setAttribute('data-reward-go', go!.screen);
   // The build's five-second Undo sits on this card, and waits for it: its toast is hidden behind.
-  const canUndo = !!said?.facilityId && currentOffer()?.kind === 'build';
+  const canUndo = !!said?.facilityId && currentOffer()?.facilityId === said.facilityId;
   const release = canUndo ? holdUndo() : () => {};
   const undo = canUndo ? button('Undo build', () => { undoNow(); closeModal(); }, { class: 'nrl-btn-outline' }) : undefined;
   undo?.setAttribute('data-reward-undo', '');

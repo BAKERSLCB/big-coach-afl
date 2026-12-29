@@ -102,6 +102,15 @@ describe('the card', () => {
     off();
   });
 
+  it('never offers to take back a different building', () => {
+    const first = placed('canteen');
+    const second = placed('sponsorBoard');
+    setState({ facilities: [first, second] });
+    offerBuild(second, 10_000);
+    const card = openRewardMoments([buildingOpened(getState(), first)!]);
+    expect(card.querySelector('[data-reward-undo]')).toBeNull();
+  });
+
   it('ends the held Undo once the card is closed', () => {
     vi.useFakeTimers();
     const off = initRewardMoments();

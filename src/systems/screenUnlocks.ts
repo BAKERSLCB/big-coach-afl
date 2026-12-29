@@ -81,8 +81,8 @@ export function registerScreenUnlockSystem(): void {
     setState({ unlocks });
     for (const row of SCREEN_UNLOCK_LADDER) if (due.includes(row.id)) {
       bus.emit('ui:notify', { text: row.line, kind: 'info', from: 'coach',
-        // Its card says so on the grounds (ui/nowOpen.ts); the inbox keeps the line.
-        ...(row.id === 'staff' && state.competitions?.leagueCareer ? { quiet: true } : {}) });
+        // Its card says so on the grounds (ui/nowOpen.ts); the inbox keeps the line. Card Week has no card.
+        ...(row.id === 'staff' && state.competitions?.leagueCareer && !state.cardWeek ? { quiet: true } : {}) });
     }
   });
 }
