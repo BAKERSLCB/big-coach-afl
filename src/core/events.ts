@@ -119,6 +119,10 @@ export interface Events {
   'match:kick-contact': { kind: 'boot' | 'spill'; tick: number } | { kind: 'turf'; tick: number; strength: number };
   /** A kick taken on the full, by either side: presentation only, for the sound of the catch. One off the bounce sends none. */
   'match:kick-caught': { tick: number };
+  /** Relative level of the looping crowd during a close finish. One restores the normal mix. */
+  'match:crowd-bed': number;
+  /** A live block at the death, with the defender's side. The loose ball is still in play. */
+  'match:field-goal-blocked': { side: 'home' | 'away'; teamId: string };
   /** A line break the view calls clean (#638): open grass ahead. Presentation only, for the whoosh and the crowd; a half break sends none. */
   'match:clean-break': { tick: number };
   /** The defending end celebrates a try-saving tackle or a hold over the line. */
