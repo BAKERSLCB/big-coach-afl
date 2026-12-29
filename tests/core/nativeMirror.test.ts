@@ -117,9 +117,9 @@ describe('which keys are mirrored', () => {
     ];
     for (const key of mirrored) expect(isMirroredKey(key), key).toBe(true);
     expect(mirrored).toEqual(expect.arrayContaining([
-      'nrl-sim-save-slot-1', 'nrl-sim-save-meta-2', 'nrl-live-match-3', 'nrl-sim-save-recovery-1', 'nrl-sim-save-v1',
-      'nrl-sim-device-id', 'nrl-sim-labs', 'nrl-sim-dev-settings-unlocked', 'nrlsim.iosInstallHintShown',
-      'nrl-sim-entitlements-cache', 'nrl-sim-entitlements-stub', 'nrl-sim-commercial-first-run',
+      'aussie-sim-save-slot-1', 'aussie-sim-save-meta-2', 'aussie-live-match-3', 'aussie-sim-save-recovery-1', 'aussie-sim-save-v1',
+      'aussie-sim-device-id', 'aussie-sim-labs', 'aussie-sim-dev-settings-unlocked', 'aussie-sim.iosInstallHintShown',
+      'aussie-sim-entitlements-cache', 'aussie-sim-entitlements-stub', 'aussie-sim-commercial-first-run',
     ]));
   });
 
@@ -127,13 +127,13 @@ describe('which keys are mirrored', () => {
     for (const key of [
       DEV_TEST_PREFIX + slotKey(1), DEV_TEST_PREFIX + saveMetaKey(1), DEV_TEST_PREFIX + DEVICE_ID_KEY,
       DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, CORRUPT_SAVE_KEY, DEV_TEST_PREFIX + ACADEMY_CLUB_KEY,
-      'nrlsim.logMode', 'ph_phc_abc_posthog', 'nrl-sim-save-slot-', 'nrl-sim-save-slot-x', 'nrl-sim-save-slot-01', 'nrl-sim-other',
+      'aussie-sim.logMode', 'ph_phc_abc_posthog', 'aussie-sim-save-slot-', 'aussie-sim-save-slot-x', 'aussie-sim-save-slot-01', 'aussie-sim-other',
     ]) expect(isMirroredKey(key), key).toBe(false);
   });
 
   it('the commercial keys use their shared storage names and layer', () => {
     expect([CACHE_KEY, STUB_KEY, FIRST_RUN_KEY]).toEqual([
-      'nrl-sim-entitlements-cache', 'nrl-sim-entitlements-stub', 'nrl-sim-commercial-first-run',
+      'aussie-sim-entitlements-cache', 'aussie-sim-entitlements-stub', 'aussie-sim-commercial-first-run',
     ]);
     const wrapped = fakeStorage();
     setMirroredStorage(wrapped);
@@ -152,7 +152,7 @@ describe('which keys are mirrored', () => {
   });
 
   it('file names round-trip any key and tell the parts apart', () => {
-    for (const key of ['nrl-sim-save-slot-1', 'a/b%c.txt', 'x.txt.ready']) {
+    for (const key of ['aussie-sim-save-slot-1', 'a/b%c.txt', 'x.txt.ready']) {
       expect(keyForFile(F(key))).toEqual({ key, part: 'final' });
       for (const part of ['ready', 'tmp', 'gone'] as const) expect(keyForFile(`${F(key)}.${part}`)).toEqual({ key, part });
     }
@@ -762,7 +762,7 @@ describe('web and Android: the mirror is off', () => {
 
   it('the Android app links only the Back and Play update plugins and keeps its id and name', () => {
     expect(capacitorConfig.android?.includePlugins).toEqual(['@capacitor/app', '@capawesome/capacitor-app-update']);
-    expect(capacitorConfig.appId).toBe('au.straightcooked.bigrugbycoach');
+    expect(capacitorConfig.appId).toBe('au.straightcooked.bigfootycoach');
     expect(capacitorConfig.appName).toBe('Big Coach');
   });
 });

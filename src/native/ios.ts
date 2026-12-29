@@ -41,7 +41,7 @@ export function startIosNative(game: IosGame, native: LiveMatchNative = LiveMatc
       const scene = game.scene.getScene('Match');
       if (!scene) {
         // No scene to watch: the activity could never end, so end it now rather than strand it.
-        console.warn('nrl-sim: no Match scene to watch; ending the Live Activity');
+        console.warn('aussie-sim: no Match scene to watch; ending the Live Activity');
         fn();
         return;
       }

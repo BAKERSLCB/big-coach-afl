@@ -1,14 +1,14 @@
-# NRL Sim
+# Big Coach: Aussie rules
 
-A Kairosoft-style rugby league club management sim. Build your grounds, recruit
-and train a squad, and watch Nines matches play out. Phaser 3 + TypeScript, with
-every pixel of art generated in code.
+A Kairosoft-style Aussie rules club management sim, forked from the Big Coach rugby league game.
+Phaser 3 + TypeScript, with every pixel of art generated in code.
 
-**Play it:** https://ch-leon.github.io/nrl-sim/ (deployed from `main`; installable
-as an app from the browser's share / install menu)
+**Where it is up to:** slice A1, "Bounce to shot". The new match can be watched and coached in its
+lab. The club game around it is still rugby league, unchanged from the fork.
 
-**Project docs:** Start at the [project hub](docs/hub/README.md) for the roadmap,
-current features, decisions and project library.
+- [The fork](docs/FORK.md): what is isolated, what is still to be removed, how league fixes come across
+- [Match design](docs/specs/aussie-rules-live-match.md) and [every match number](docs/specs/aussie-rules-tuning.md)
+- [The whole game](docs/plans/aussie-rules-whole-game.md)
 
 ## Develop
 
@@ -16,21 +16,15 @@ Use Node 22.12 or later in the 22.x series, matching the cloud setup and CI.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173 (add `-- --host` to open it on a phone on the same Wi-Fi)
-npm test         # vitest
+npm run dev      # then open http://localhost:5173/#aussielab (add `-- --host` for a phone on the same Wi-Fi)
+npm run aussie   # the Aussie rules match over many seeds; see scripts/aussie.ts for its options
 npm run build    # typecheck + production build into dist/
-npm run soak         # headless 5 seasons × 20 seeds through every club system, with invariant checks
-npm run e2e:season   # phone-sized (844×390) playthrough of a full season in Chromium, screenshots in e2e-output/
+npx vitest run tests/match/aussie tests/forkIdentity.test.ts   # this game's own tests
+npm test         # everything, including the league club game still in here
 ```
 
-`e2e:season` uses `playwright-core` with an existing Chromium (`/opt/pw-browsers/chromium`,
-or set `CHROMIUM_PATH`); it never downloads a browser.
-
-CI runs the typecheck, tests and build on every PR. Merges to `main` deploy to
-GitHub Pages and to the dev site (https://nrl-sim-dev.pages.dev) automatically; prod
-(https://play.straightcooked.com) only updates for a release tag. How to cut, check and roll back
-a release: [docs/deployment.md](docs/deployment.md). Architecture notes live in `docs/ARCHITECTURE.md`
-and feature specs in `docs/specs/`.
+Nothing deploys from this repository. `fork-ci.yml` checks each PR and merge; the inherited
+league workflows run by hand only.
 
 ### Starting a fresh Codex Cloud chat
 

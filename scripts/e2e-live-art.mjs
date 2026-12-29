@@ -113,7 +113,7 @@ try {
   // A fresh career can start on our kick. Select the usual middle restart.
   await holdDate(career,1797154911325); // Same draw as e2e-league-art.
   await career.addInitScript(closeWeekSummary);
-  await career.addInitScript(()=>localStorage.setItem('nrlsim.iosInstallHintShown','1'));
+  await career.addInitScript(()=>localStorage.setItem('aussie-sim.iosInstallHintShown','1'));
   await career.goto(`${process.env.E2E_URL ?? 'http://localhost:5173/'}?e2e`);
   await waitForClubForm(career);
   await career.locator('[data-nrl-start]').click();

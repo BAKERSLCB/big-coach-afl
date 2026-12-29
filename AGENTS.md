@@ -1,4 +1,7 @@
-# NRL Sim
+# Big Coach: Aussie rules
+
+This is a fork of the rugby league game. Read [docs/FORK.md](docs/FORK.md) first: it says what is this
+game's, what is inherited, and which steps below (deploys, the live build link, WebKit shards on every PR) do not apply here.
 
 Start with the [project hub](docs/hub/README.md) for what NRL Sim is, what's in it and what's next. The repository is the source of truth for project documentation, design, decisions and delivery evidence. GitHub issues and pull requests in this repository track live work.
 

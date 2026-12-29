@@ -62,7 +62,7 @@ describe('BRAND today (Big Coach, SuperCOOKED §2)', () => {
     expect(BRAND.titleText).toBe('BIG COACH');
     expect(BRAND.parentBrand).toEqual({ name: 'Straight Cooked', show: true });
     expect(BRAND.logo).toEqual({ kind: 'text' });
-    expect(BRAND.exportSlug).toBe('big-coach');
+    expect(BRAND.exportSlug).toBe('big-coach-aussie-rules');
     expect(BRAND.supportUrl).toBeUndefined();
   });
 
@@ -195,7 +195,7 @@ describe('each consumer reads BRAND', () => {
 describe('export file name and import', () => {
   it("leads the export file name with the brand's slug", () => {
     const s = createNewGame('Cavehole Crushers', 1);
-    expect(exportFilename(s)).toBe(`big-coach-cavehole-crushers-s${s.season}w${s.week}.json`);
+    expect(exportFilename(s)).toBe(`big-coach-aussie-rules-cavehole-crushers-s${s.season}w${s.week}.json`);
     expect(exportFilename(s).startsWith(`${BRAND.exportSlug}-`)).toBe(true);
   });
 

@@ -76,7 +76,7 @@ export function showAssignmentRecovery(backToTitle: () => void): (() => void) | 
       }
       if (!failure) advanceWeek();
     } catch (error) {
-      console.error('nrl-sim: could not restart the saved match', error);
+      console.error('aussie-sim: could not restart the saved match', error);
       failure = 'The saved match could not be resumed. Try again or return to the title screen.';
     }
     resuming = false;

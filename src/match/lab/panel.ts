@@ -192,7 +192,7 @@ export class LabPanel {
       const code = ctrl.flag(note);
       void copyText(code).then((ok) => hooks.notify(ok ? `Flag copied: ${code.slice(0, 28)}…` : `Flag: ${code}`));
     });
-    const codeIn = el('input', { class: 'nrl-lab-code', attrs: { type: 'text', placeholder: 'paste nrl1:… code', spellcheck: 'false' } });
+    const codeIn = el('input', { class: 'nrl-lab-code', attrs: { type: 'text', placeholder: 'paste aussie1:… code', spellcheck: 'false' } });
     const load = button('Load', () => {
       const f = decodeFlag(codeIn.value);
       if (!f) return hooks.notify('Not a valid Flag code');

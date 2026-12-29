@@ -57,16 +57,16 @@ describe('field experiment settings', () => {
     try {
       __setLabs({ visible: true, on: {}, hintsSeen: [] });
       expect(setFieldLengthPreference(100)).toBe(true);
-      const raw = memory.get('nrl-sim-labs')!;
+      const raw = memory.get('aussie-sim-labs')!;
       expect(JSON.parse(raw).fieldLength).toBe(100);
       expect(readLabs(raw).fieldLength).toBe(100);
       expect(resolveBootField({ worker: false, stored: raw })).toBe(100);
       expect(fieldLengthPreference()).toBe(100);
       expect(setFieldLengthPreference(80)).toBe(true);
-      expect(JSON.parse(memory.get('nrl-sim-labs')!).fieldLength).toBe(80);
+      expect(JSON.parse(memory.get('aussie-sim-labs')!).fieldLength).toBe(80);
       expect(fieldLengthPreference()).toBe(80);
       expect(setFieldLengthPreference(60)).toBe(true);
-      expect(JSON.parse(memory.get('nrl-sim-labs')!).fieldLength).toBeUndefined();
+      expect(JSON.parse(memory.get('aussie-sim-labs')!).fieldLength).toBeUndefined();
       expect(fieldLengthPreference()).toBe(60);
     } finally { __setLabs(null); vi.unstubAllGlobals(); }
   });
@@ -120,7 +120,7 @@ describe('field experiment settings', () => {
         __setLabs({ visible: true, on: {}, hintsSeen: [] });
         expect(setFieldLengthPreference(choice)).toBe(true);
         turnAllOff();
-        const raw = memory.get('nrl-sim-labs')!;
+        const raw = memory.get('aussie-sim-labs')!;
         expect(readLabs(raw).fieldLength).toBeUndefined();
         const reopened = { ...JSON.parse(raw), visible: true };
         expect(resolveBootField({ worker: false, stored: JSON.stringify(reopened) })).toBe(60);
@@ -135,7 +135,7 @@ describe('field experiment settings', () => {
       __setLabs({ visible: false, on: {}, hintsSeen: [], fieldLength: 80,
         testCareer: { preset: 'block-play', fresh: false, from: 1 } });
       expect(setTestCareer(null)).toBe(true);
-      const stored = readLabs(memory.get('nrl-sim-labs'));
+      const stored = readLabs(memory.get('aussie-sim-labs'));
       expect(stored.fieldLength).toBeUndefined();
       expect(resolveBootField({ worker: false, stored: JSON.stringify({ ...stored, visible: true }) })).toBe(60);
     } finally { __setLabs(null); vi.unstubAllGlobals(); }

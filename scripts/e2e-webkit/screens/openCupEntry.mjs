@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, openLeaguePanel, reachProblems, skipFromPill, log, waitForClubForm, toGrounds, holdDate } from '../common.mjs';
 
-const SAVE = 'nrl-sim-save-slot-1';
-const SIDECAR = 'nrl-live-match-1';
+const SAVE = 'aussie-sim-save-slot-1';
+const SIDECAR = 'aussie-live-match-1';
 const CHOOSER = '[data-nrl-league-selection]';
 const CONFIRM = '[data-nrl-league-confirm]';
 const CARD = '[data-open-cup-card]';

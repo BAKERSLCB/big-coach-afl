@@ -120,11 +120,11 @@ export async function runRogueliteOpening(browser, url = BASE) {
     reducedMotion: 'reduce', hasTouch: true, isMobile: true, userAgent: IPHONE_UA,
   });
   await context.addInitScript(() => {
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true } }));
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+    localStorage.setItem('aussie-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true } }));
+    localStorage.setItem('aussie-sim.iosInstallHintShown', '1');
     for (const id of ['finnMarlow', 'assistantCoach', 'analyst', 'welfareManager', 'directAttackCoach', 'cashInjection',
       'playmaker', 'finisher', 'lastLine', 'wreckingBall', 'capBoost', 'training:strength', 'training:stamina']) {
-      localStorage.setItem('nrl-sim-roguelite-card:' + id, '1');
+      localStorage.setItem('aussie-sim-roguelite-card:' + id, '1');
     }
   });
   const page = await context.newPage();

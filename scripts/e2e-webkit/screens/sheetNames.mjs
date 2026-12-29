@@ -64,8 +64,8 @@ export async function runSheetNames(browser) {
   mkdirSync(out, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, userAgent: IPHONE_UA });
   await ctx.addInitScript(() => {
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-    localStorage.setItem('nrlsim.squadView', 'list');
+    localStorage.setItem('aussie-sim.iosInstallHintShown', '1');
+    localStorage.setItem('aussie-sim.squadView', 'list');
   });
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);

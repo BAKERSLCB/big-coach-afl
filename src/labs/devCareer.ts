@@ -190,7 +190,7 @@ export function returnToNormalCareer(deps: SwitchDeps = pageDeps()): SwitchResul
   const res = restoreNormalCareer(storage);
   clearTestCareer(storage);
   setTestCareer(null);
-  if (res.restored.length) console.warn('nrl-sim: normal career keys put back from the backup', res.restored);
+  if (res.restored.length) console.warn('aussie-sim: normal career keys put back from the backup', res.restored);
   deps.reload();
   return { ok: true };
 }

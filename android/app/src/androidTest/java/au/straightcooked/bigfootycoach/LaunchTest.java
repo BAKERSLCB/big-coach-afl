@@ -1,4 +1,4 @@
-package au.straightcooked.bigrugbycoach;
+package au.straightcooked.bigfootycoach;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -29,14 +29,14 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class LaunchTest {
-    private static final String DEBUG_PACKAGE = "au.straightcooked.bigrugbycoach.test";
+    private static final String DEBUG_PACKAGE = "au.straightcooked.bigfootycoach.test";
     private static final String TITLE = "text('[data-nrl-title] h1') === 'BIG COACH'";
     private static final String EMPTY_SLOTS = "[1, 2, 3].every(slot => find(`[data-nrl-slot-${slot}][data-empty]`))";
     private static final String CLUB_FORM = "visible(find('[data-nrl-clubname]'))";
     private static final String NO_CAREER_DATA = """
-            !Object.keys(localStorage).some(key => key.startsWith('nrl-sim-save-')
-                || key.startsWith('nrl-live-match-') || key.startsWith('nrl-sim-devtest')
-                || key.startsWith('nrl-sim-roguelite-club:') || key === 'nrl-sim-roguelite-pin:academy')
+            !Object.keys(localStorage).some(key => key.startsWith('aussie-sim-save-')
+                || key.startsWith('aussie-live-match-') || key.startsWith('aussie-sim-devtest')
+                || key.startsWith('aussie-sim-roguelite-club:') || key === 'aussie-sim-roguelite-pin:academy')
             """;
     private static final long UI_TIMEOUT_MS = 60_000;
 

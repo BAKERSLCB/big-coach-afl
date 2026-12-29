@@ -2,7 +2,7 @@
 //
 // scripts/e2e-perf.mjs measures a desktop Chromium with the CPU throttled to stand in
 // for a phone. This one measures the phone itself: the debug test APK
-// (au.straightcooked.bigrugbycoach.test, docs/android-test-build.md) on a phone plugged
+// (au.straightcooked.bigfootycoach.test, docs/android-test-build.md) on a phone plugged
 // in over USB, with no throttling. The test APK carries the same obfuscated JS as the
 // Play build, and Capacitor turns WebView debugging on in a debuggable build, so the
 // driver can reach the game through Chrome DevTools Protocol:
@@ -56,14 +56,14 @@ import { waitForClubForm } from './e2e-webkit/newClub.mjs';
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => (argv.includes(`--${name}`) ? argv[argv.indexOf(`--${name}`) + 1] : dflt);
 const SERIAL = flag('serial', process.env.ANDROID_SERIAL);
-const PACKAGE = flag('package', 'au.straightcooked.bigrugbycoach.test');
+const PACKAGE = flag('package', 'au.straightcooked.bigfootycoach.test');
 const APK = flag('apk', null);
 const PORT = Number(flag('port', 9333));
 const PROFILE = argv.includes('--profile');
 const GROUNDS_MS = Number(flag('grounds-s', 10)) * 1000;
 const MATCH_MS = Number(flag('match-s', 30)) * 1000;
 const ORIGIN = 'https://localhost';
-const STUB_KEY = 'nrl-sim-entitlements-stub'; // src/core/storageKeys.ts ENTITLEMENTS_STUB_KEY
+const STUB_KEY = 'aussie-sim-entitlements-stub'; // src/core/storageKeys.ts ENTITLEMENTS_STUB_KEY
 // The club's first season starts on this date, as in e2e-perf, so the calendar is the same each run.
 const CAREER_DATE = Date.parse('2026-11-27T00:00:00Z');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);

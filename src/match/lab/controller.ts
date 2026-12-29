@@ -66,7 +66,7 @@ export function isWeather(v: unknown): v is WeatherKind {
 
 export const LAB_HASH = '#lab';
 
-/** `#lab`, `#lab?seed=7&home=x&away=y&tick=120` or `#lab?flag=nrl1:...` → params. */
+/** `#lab`, `#lab?seed=7&home=x&away=y&tick=120` or `#lab?flag=aussie1:...` → params. */
 export function parseLabHash(hash: string, defaults: { home: string; away: string }): LabParams {
   const sp = hashQuery(hash);
   const point = parseRunPoint(sp, defaults);

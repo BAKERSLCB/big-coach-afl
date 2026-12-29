@@ -9,9 +9,9 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPHONE_UA, OUT_ROOT, checkPublicClubForm, advanceOnce, leaveFullTimeForClub, log, setMatchSpeed, skipFromPill, watchPage } from '../common.mjs';
 
-const RUN = 'nrl-sim-grand-final-week';
-const CLUB = 'nrl-sim-finals:nrl-sim-save-slot-1';
-const LIVE = 'nrl-sim-finals:nrl-live-match-1';
+const RUN = 'aussie-sim-grand-final-week';
+const CLUB = 'aussie-sim-finals:aussie-sim-save-slot-1';
+const LIVE = 'aussie-sim-finals:aussie-live-match-1';
 
 export async function playFinalsTrial(browser, url) {
   let failures = 0;
@@ -225,7 +225,7 @@ export async function playFinalsTrial(browser, url) {
       await checkPublicClubForm(page);
       // No offer or new career slot before the Local form.
       assert.equal(await page.locator('.nrl-paywall').count(), 0);
-      assert.equal(await page.evaluate(() => [1, 2, 3].some(n => localStorage.getItem('nrl-sim-save-slot-' + n) !== null)), false);
+      assert.equal(await page.evaluate(() => [1, 2, 3].some(n => localStorage.getItem('aussie-sim-save-slot-' + n) !== null)), false);
       // The current finals story must also hand over to a playable club, not just the legacy checkpoints.
       await page.fill('[data-nrl-clubname]', 'Toowoomba Bandits');
       await nrl('start').tap();
@@ -233,7 +233,7 @@ export async function playFinalsTrial(browser, url) {
       await welcome.waitFor();
       assert.match(await welcome.textContent(), /Mick Dorney.*Training Paddock.*sign a player.*Play Week/);
       assert.equal(await page.locator('[data-nrl-local], [data-nrl-paywall], .nrl-tutorial').count(), 0);
-      const local = await read('nrl-sim-save-slot-1');
+      const local = await read('aussie-sim-save-slot-1');
       assert.equal(local.week, 1);
       assert.equal(local.facilities.length, 0);
       assert.equal(local.prologue.firstSigning, undefined);

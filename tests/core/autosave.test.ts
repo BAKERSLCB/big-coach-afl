@@ -675,7 +675,7 @@ describe('export and import during a held week', () => {
     expect(readLiveMatch()?.tick).toBe(40);
     deleteSlot(1);
     expect(readLiveMatch()).toBeNull();
-    expect(store.has('nrl-live-match-1')).toBe(false);
+    expect(store.has('aussie-live-match-1')).toBe(false);
     expect(store.has(slotKey(1))).toBe(false);
   });
 });

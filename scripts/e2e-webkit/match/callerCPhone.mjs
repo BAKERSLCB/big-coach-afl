@@ -126,11 +126,11 @@ export async function checkPhone(browser, on, award, storage, { nickname = false
       if (on) await page.waitForFunction(() => trace.starts.includes('first.m4a'));
       await skipFromPill(page);
       await leaveFullTimeForClub(page);
-      await page.waitForFunction(() => JSON.parse(localStorage.getItem('nrl-sim-save-slot-1')).week === 6);
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem('aussie-sim-save-slot-1')).week === 6);
       if (!on) equal(requests.length, 0);
       equal(documents, 1);
       deepStrictEqual(errors, []);
-      return await page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-1'));
+      return await page.evaluate(() => localStorage.getItem('aussie-sim-save-slot-1'));
     }
     await page.waitForTimeout(3300); // let the scheduled second source finish
     const { contexts, starts, resumes, level, peak, decoded, bytes, frames } = await page.evaluate(() => trace);
@@ -178,7 +178,7 @@ async function fourMatches(page, loads) {
   const record = async action => {
     const state = await page.evaluate(() => {
       const s = window.__nrlState();
-      const saved = JSON.parse(localStorage.getItem('nrl-sim-save-slot-1'));
+      const saved = JSON.parse(localStorage.getItem('aussie-sim-save-slot-1'));
       const results = club => club.competitions.instances.flatMap(c => c.fixtures)
         .filter(f => f.result && (f.homeId === club.clubId || f.awayId === club.clubId)).map(f => f.id);
       return {
@@ -234,7 +234,7 @@ async function fourMatches(page, loads) {
     await back.tap();
     if (await page.locator('[data-impact-later]').isVisible()) await page.locator('[data-impact-later]').tap();
     await page.waitForSelector('body:not(.nrl-match-active) .nrl-dock');
-    await page.waitForFunction(w => JSON.parse(localStorage.getItem('nrl-sim-save-slot-1')).week > w, before.week);
+    await page.waitForFunction(w => JSON.parse(localStorage.getItem('aussie-sim-save-slot-1')).week > w, before.week);
     const after = await record('after Back');
     equal(after.scene, 'Club');
     equal(after.week, before.week + 1);

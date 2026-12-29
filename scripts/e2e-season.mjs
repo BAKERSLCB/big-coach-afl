@@ -56,7 +56,7 @@ const EXTERNAL = process.env.E2E_URL;
 // `?e2e` makes the game expose itself so the grounds can be checked (main.ts).
 const BASE = `${EXTERNAL ?? `http://${HOST}:${PORT}/`}?e2e`;
 const CHROMIUM = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
-const SLOT = 'nrl-sim-save-slot-1';
+const SLOT = 'aussie-sim-save-slot-1';
 
 const SAVES = join(OUT, 'saves');
 
@@ -978,7 +978,7 @@ async function play() {
     if (!halfTimeDone && (await halfTimeCard().count())) await playHalfTime(rec);
     const before = (await page.locator('.nrl-mo-clock').textContent())?.trim();
     const tick = await page.evaluate(() => {
-      const raw = localStorage.getItem('nrl-live-match-1');
+      const raw = localStorage.getItem('aussie-live-match-1');
       return raw ? JSON.parse(raw).tick : 0;
     });
     if (!(tick > 0)) throw new Error(`the live-match record has no tick (${tick})`);
@@ -992,7 +992,7 @@ async function play() {
     }, { timeout: 15000 });
     const after = (await page.locator('.nrl-mo-clock').textContent())?.trim();
     const afterTick = await page.evaluate(() => {
-      const raw = localStorage.getItem('nrl-live-match-1');
+      const raw = localStorage.getItem('aussie-live-match-1');
       return raw ? JSON.parse(raw).tick : 0;
     });
     if (afterTick + 40 < tick) throw new Error(`resumed tick ${afterTick} is behind the kill tick ${tick}`);

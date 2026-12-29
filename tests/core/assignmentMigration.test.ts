@@ -21,9 +21,9 @@ import { withoutClubLoop } from '../helpers/clubLoop';
 const capture = (name: string) =>
   readFileSync(new URL('../fixtures/saves/v33-assignments/' + name + '.json', import.meta.url), 'utf8');
 
-/** The match-engine revision a captured sidecar was saved under ("nrl-live-6-…" → 6). */
+/** The match-engine revision a captured sidecar was saved under ("aussie-live-6-…" → 6). */
 const recordedRevision = (sidecar: string): number =>
-  Number(/^nrl-live-(\d+)-/.exec((JSON.parse(sidecar) as { engineId: string }).engineId)![1]);
+  Number(/^aussie-live-(\d+)-/.exec((JSON.parse(sidecar) as { engineId: string }).engineId)![1]);
 
 type Save = Record<string, unknown> & {
   squad: Record<string, unknown>[];

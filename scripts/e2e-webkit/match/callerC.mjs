@@ -13,7 +13,7 @@ async function watch(browser, milestone) {
   try {
     await ctx.addInitScript(closeWeekSummary);
     await ctx.addInitScript(on => {
-      if (on) localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], commentary: 'caller-c' }));
+      if (on) localStorage.setItem('aussie-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], commentary: 'caller-c' }));
     }, milestone !== 'off');
     const page = await ctx.newPage();
     const errors = [], requests = [];
@@ -98,14 +98,14 @@ async function watch(browser, milestone) {
     let storage;
     if (milestone === 'off') {
       storage = await page.evaluate(award => {
-        const live = JSON.parse(localStorage.getItem('nrl-live-match-1'));
+        const live = JSON.parse(localStorage.getItem('aussie-live-match-1'));
         // Seek the disposable save only. Keep this build’s exact engine identity and kickoff choice.
         live.tick = award - 190;
         live.playbackSpeed = 1;
         return {
-          'nrl-live-match-1': JSON.stringify(live),
-          'nrl-sim-save-slot-1': localStorage.getItem('nrl-sim-save-slot-1'),
-          'nrl-sim-save-meta-1': localStorage.getItem('nrl-sim-save-meta-1'),
+          'aussie-live-match-1': JSON.stringify(live),
+          'aussie-sim-save-slot-1': localStorage.getItem('aussie-sim-save-slot-1'),
+          'aussie-sim-save-meta-1': localStorage.getItem('aussie-sim-save-meta-1'),
         };
       }, fixture.award);
     }

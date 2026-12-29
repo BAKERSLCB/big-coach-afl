@@ -1,10 +1,8 @@
 name: CI
 
+# Aussie Rules fork: by hand only. The league repository's automatic triggers are off here
+# until this game has its own hosting and a runner budget (docs/FORK.md).
 on:
-  pull_request:
-  push:
-    branches: [main]
-  # On demand, e.g. to time the shards on a branch before its PR (gh workflow run CI --ref <branch>).
   workflow_dispatch:
 
 concurrency:

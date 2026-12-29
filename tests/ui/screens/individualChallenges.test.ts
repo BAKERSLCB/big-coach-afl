@@ -167,7 +167,7 @@ it('shows the move guide once per save and lets the coach reopen it', () => {
   expect(first.querySelector('[data-challenge-guide]')!.hasAttribute('hidden')).toBe(true);
 
   closeModal();
-  loadState(JSON.parse(bytes.get('nrl-sim-save-slot-1')!));
+  loadState(JSON.parse(bytes.get('aussie-sim-save-slot-1')!));
   const second = opened();
   expect(second.querySelector('[data-challenge-guide]')!.hasAttribute('hidden')).toBe(true);
   tap(second, 'help');
@@ -243,7 +243,7 @@ it('resumes a saved Auto-coach contest with a manual pick and a valid replay', a
   expect(after.contest!.clashes[0]).toEqual(before.contest!.clashes[0]);
   expect(after.contest!.clashes[1]!.playerCall).toBe('track');
   expect(after.contest!.commands.slice(-2)).toEqual([{kind:'set-auto',at:1,enabled:false}, {kind:'call',at:1}]);
-  expect(migrateState(JSON.parse(bytes.get('nrl-sim-save-slot-1')!))).toMatchObject({ok:true});
+  expect(migrateState(JSON.parse(bytes.get('aussie-sim-save-slot-1')!))).toMatchObject({ok:true});
 });
 
 it('withholds a manual result after a failed native acknowledgement, then confirms the same saved bytes', async () => {
@@ -255,7 +255,7 @@ it('withholds a manual result after a failed native acknowledgement, then confir
   tap(d,'help-close');
   d.querySelector('[data-challenge-call="angle"]')!.click();
   await vi.waitFor(()=>expect(d.querySelector('[data-challenge-retry]')).not.toBeNull());
-  const single = bytes.get('nrl-sim-save-slot-1')!;
+  const single = bytes.get('aussie-sim-save-slot-1')!;
   expect(record().contest!.clashes).toHaveLength(1);
   expect(stages.some(s=>s.clash)).toBe(false);
   expect(d.words()).not.toMatch(/Last clash|crew [+−]|payable on return/);
@@ -273,19 +273,19 @@ it('withholds a manual result after a failed native acknowledgement, then confir
   expect(attach(local,mirror)).toBe(true);
   tap(reopened,'retry');
   await vi.waitFor(()=>expect(reopened.querySelector('[data-challenge-call="wrap"]')).not.toBeNull());
-  expect(files.get(fileForKey('nrl-sim-save-slot-1'))).toBe(single);
-  expect(bytes.get('nrl-sim-save-slot-1')).toBe(single);
+  expect(files.get(fileForKey('aussie-sim-save-slot-1'))).toBe(single);
+  expect(bytes.get('aussie-sim-save-slot-1')).toBe(single);
   rejectWrites = true;
   reopened.querySelector('[data-challenge-call="wrap"]')!.click();
   await vi.waitFor(()=>expect(reopened.querySelector('[data-challenge-retry]')).not.toBeNull());
   expect(record().contest!.clashes).toHaveLength(2);
   expect(reopened.querySelector('[data-challenge-lane]')).toBeNull();
-  const second = bytes.get('nrl-sim-save-slot-1');
+  const second = bytes.get('aussie-sim-save-slot-1');
   rejectWrites=false;
   tap(reopened,'retry');
   await vi.waitFor(()=>expect(reopened.querySelector('[data-challenge-call="power"]')).not.toBeNull());
-  expect(bytes.get('nrl-sim-save-slot-1')).toBe(second);
-  expect(files.get(fileForKey('nrl-sim-save-slot-1'))).toBe(second);
+  expect(bytes.get('aussie-sim-save-slot-1')).toBe(second);
+  expect(files.get(fileForKey('aussie-sim-save-slot-1'))).toBe(second);
 });
 
 

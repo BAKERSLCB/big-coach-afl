@@ -29,10 +29,10 @@ def uploadSigningReady = uploadKeystoreFile && uploadKeystorePassword && uploadK
         file(uploadKeystoreFile).isFile()
 
 android {
-    namespace = "au.straightcooked.bigrugbycoach"
+    namespace = "au.straightcooked.bigfootycoach"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "au.straightcooked.bigrugbycoach"
+        applicationId "au.straightcooked.bigfootycoach"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode releaseVersionCode

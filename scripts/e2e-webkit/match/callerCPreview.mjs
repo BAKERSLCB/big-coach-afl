@@ -6,12 +6,12 @@ export function preview(storage) {
   const renamed = params.get('name') === 'barrow';
   const keys = new Map(Object.entries(storage));
   if (renamed) {
-    const club = JSON.parse(keys.get('nrl-sim-save-slot-1'));
+    const club = JSON.parse(keys.get('aussie-sim-save-slot-1'));
     Object.assign(club.squad[0], { name: 'Leon Baker', commentaryName: 'barrow' });
-    keys.set('nrl-sim-save-slot-1', JSON.stringify(club));
+    keys.set('aussie-sim-save-slot-1', JSON.stringify(club));
   }
-  keys.set('nrlsim.iosInstallHintShown', '1');
-  keys.set('nrl-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], commentary: off ? 'off' : 'caller-c' }));
+  keys.set('aussie-sim.iosInstallHintShown', '1');
+  keys.set('aussie-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], commentary: off ? 'off' : 'caller-c' }));
   Object.defineProperty(window, 'localStorage', { value: {
     get length() { return keys.size; }, key: i => [...keys.keys()][i] ?? null,
     getItem: k => keys.get(k) ?? null, setItem: (k, v) => keys.set(k, String(v)),

@@ -274,7 +274,7 @@ export async function startShortRun(): Promise<void> {
       again.disabled = true;
       again.textContent = 'Finding a new side…';
       setTimeout(() => void begin().catch((err: unknown) => {
-        console.error('nrl-sim: short run', err);
+        console.error('aussie-sim: short run', err);
         problem = 'The new run could not start. Reload and try again.';
       }).finally(render), 30);
     }, 'again');

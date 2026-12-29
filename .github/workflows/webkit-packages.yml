@@ -7,21 +7,10 @@ name: WebKit packages
 # It has to run on main: a cache saved by a pull request can only be read by that same pull
 # request. The key ends in a hash of the package versions, so a day with nothing new saves
 # nothing, and ci.yml takes the newest set for its playwright-core-webkit version.
+# Aussie Rules fork: by hand only. The league repository's automatic triggers are off here
+# until this game has its own hosting and a runner budget (docs/FORK.md).
 on:
-  schedule:
-    - cron: '10 15 * * *' # 01:10 AEST, before the nightly QA run
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - package-lock.json # a new playwright-core-webkit can need other packages
-      - scripts/webkit-packages.sh
-      - .github/workflows/webkit-packages.yml
-  # A pull request that changes this tries it, and its own CI can then read the result.
-  pull_request:
-    paths:
-      - scripts/webkit-packages.sh
-      - .github/workflows/webkit-packages.yml
 
 permissions:
   contents: read

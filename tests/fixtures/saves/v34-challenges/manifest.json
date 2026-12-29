@@ -80,7 +80,7 @@
           "competition_id": "au-career-3x8:au-local:s1:i0",
           "round": 2,
           "match_seed": 2126618068,
-          "engine_id": "nrl-live-6-0a1b2b2c68eb48",
+          "engine_id": "aussie-live-6-0a1b2b2c68eb48",
           "pause": {
             "tick": 720,
             "match_seconds": 33.9,
@@ -132,7 +132,7 @@
           "competition_id": "au-career-3x8:au-local:s1:i0",
           "round": 7,
           "match_seed": 886433642,
-          "engine_id": "nrl-live-6-0a1b2b2c68eb48",
+          "engine_id": "aussie-live-6-0a1b2b2c68eb48",
           "pause": {
             "tick": 720,
             "match_seconds": 33.9,
@@ -204,7 +204,7 @@
           "competition_id": "uk-career-3x8:uk-local:s1:i0",
           "round": 2,
           "match_seed": 184501686,
-          "engine_id": "nrl-live-6-017a0b6bfc64d1",
+          "engine_id": "aussie-live-6-017a0b6bfc64d1",
           "pause": {
             "tick": 720,
             "match_seconds": 33.9,
@@ -256,7 +256,7 @@
           "competition_id": "uk-career-3x8:uk-local:s1:i0",
           "round": 7,
           "match_seed": 1767553706,
-          "engine_id": "nrl-live-6-017a0b6bfc64d1",
+          "engine_id": "aussie-live-6-017a0b6bfc64d1",
           "pause": {
             "tick": 720,
             "match_seconds": 33.9,

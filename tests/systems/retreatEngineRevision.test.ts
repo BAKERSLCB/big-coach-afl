@@ -4,6 +4,6 @@ import { liveMatchSameRules } from '../../src/systems/liveMatchRecord';
 import { NINES } from '../../src/match/league/rules';
 
 it('does not replay pre-retreat revision-three inputs under corrected defensive movement', () => {
-  const historical = matchEngineIdentity().replace(/^nrl-live-\d+-/, 'nrl-live-3-');
+  const historical = matchEngineIdentity().replace(/^aussie-live-\d+-/, 'aussie-live-3-');
   expect(liveMatchSameRules({ engineId: historical, halfMinutes: NINES.halfMinutes })).toBe(false);
 });

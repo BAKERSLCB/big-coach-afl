@@ -2,7 +2,7 @@
 //
 // The only place the game names `localStorage`. LocalSaveStore wraps a StorageLike
 // (the real one, or a test's Map-backed fake) with the keys and bytes save.ts always
-// wrote: a slot is `nrl-sim-save-slot-<n>` holding the save's JSON, exactly.
+// wrote: a slot is `aussie-sim-save-slot-<n>` holding the save's JSON, exactly.
 //
 // The meta sidecar is written just after its slot, once the current task finishes
 // (a microtask), not inside the slot write: a save is still one synchronous storage
@@ -309,7 +309,7 @@ export class LocalSaveStore implements SyncSaveStore {
       try {
         this.storage.setItem(saveMetaKey(slot), JSON.stringify(meta));
       } catch (err) {
-        console.warn('nrl-sim: save meta not written, slot kept', err);
+        console.warn('aussie-sim: save meta not written, slot kept', err);
       }
     }
     this.pending.clear();
@@ -336,7 +336,7 @@ export class LocalSaveStore implements SyncSaveStore {
       this.storage.removeItem(LEGACY_SAVE_KEY);
       return true;
     } catch (err) {
-      console.warn('nrl-sim: legacy save migration failed, legacy save kept', err);
+      console.warn('aussie-sim: legacy save migration failed, legacy save kept', err);
       return false;
     }
   }

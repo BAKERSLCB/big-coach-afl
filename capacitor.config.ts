@@ -7,7 +7,7 @@
 // src/platform.ts), and `npx cap sync ios` copies it into ios/.
 //
 // The iPhone app does not use the id and name below: its bundle id
-// (au.com.supercooked.bigrugbycoach.dev while on the free Apple ID) and its name
+// (au.com.supercooked.bigfootycoach.dev while on the free Apple ID) and its name
 // (Big Coach) are set in the Xcode project, ios/App/App.xcodeproj and ios/App/App/Info.plist.
 //
 // The Android app id and name below are final (#940; name "Big Coach", Leon 11 Dec 2026).
@@ -20,7 +20,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'au.straightcooked.bigrugbycoach', // DECISION (Leon): the Play Store id (#940)
+  appId: 'au.straightcooked.bigfootycoach', // DECISION (Leon): the Play Store id (#940)
   appName: 'Big Coach', // DECISION (Leon, 11 Dec 2026): the Android app name (the debug test APK shows "Big Coach (Test)", android/app/src/debug)
   webDir: 'dist',
   // The WebView's colour until the first paint: ink (BRAND.colors.app, SuperCOOKED §2), not

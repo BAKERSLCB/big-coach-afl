@@ -194,7 +194,7 @@ describe.each([['Kit & colours', viaKit], ['a names file', viaNamesFile]] as con
   it('writes nothing inside the finals trial, flag on or off', () => {
     recordFirstRun([{ slot: 1, status: 'ok', clubName: 'Old Mates' }]);
     const before = storage.map.get(FIRST_RUN_KEY);
-    setCareerNamespace('nrl-sim-finals:');
+    setCareerNamespace('aussie-sim-finals:');
     for (const on of [true, false]) {
       __setCommercial(on);
       setState({ clubName: 'Old Mates' });
@@ -227,7 +227,7 @@ describe('a new player’s club, from Grand Final Week', () => {
 
   it('is not offered the game by the trial, or by playing the free opening round', async () => {
     recordFirstRun([]);
-    setCareerNamespace('nrl-sim-finals:');
+    setCareerNamespace('aussie-sim-finals:');
     expect(playsOn()).toBe(true);
     setCareerNamespace(null);
     storage.map.set(saves.slotKey(1), JSON.stringify(await localClub()));

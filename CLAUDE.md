@@ -1,6 +1,16 @@
-# NRL Sim — notes for agents
+# Big Coach: Aussie rules — notes for agents
 
-A Kairosoft-style rugby league club sim: Phaser 3 + TypeScript, all art generated
+**This is a fork.** The game being built is Aussie rules, in `src/match/aussie/`. Read
+[docs/FORK.md](docs/FORK.md) first. Everything below about the league match, its balance harness
+and its specs describes inherited code that is deleted at the club switch-over.
+
+- The new match: [design](docs/specs/aussie-rules-live-match.md), [every number](docs/specs/aussie-rules-tuning.md),
+  lab at `/#aussielab`, rates from `npm run aussie`.
+- Sim files use only `+ − × ÷` and `Math.sqrt` (`tests/match/aussie/exact.test.ts`).
+- `src/match/core/` stays sport-neutral. `src/match/aussie/` imports nothing from `src/match/league/`.
+- Never push to `ch-leon/nrl-sim` from here, and never add a workflow that deploys.
+
+A Kairosoft-style club sim: Phaser 3 + TypeScript, all art generated
 in code. Read `docs/ARCHITECTURE.md` for structure and conventions, `README.md` for
 running it.
 

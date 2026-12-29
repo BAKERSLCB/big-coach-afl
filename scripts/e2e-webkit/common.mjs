@@ -5,12 +5,12 @@ export { confirmStartingLeague, waitForClubForm, checkPublicClubForm, slotMenu }
 
 // Playwright serializes this function into a fresh page, so keep it self-contained.
 export function openAllForQA() {
-  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], overrides: { 'open-all': true } }));
+  localStorage.setItem('aussie-sim-labs', JSON.stringify({ visible: true, on: {}, hintsSeen: [], overrides: { 'open-all': true } }));
 }
 
 export function enableCardWeek(overrides = {}) {
-  localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides }));
-  localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+  localStorage.setItem('aussie-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides }));
+  localStorage.setItem('aussie-sim.iosInstallHintShown', '1');
 }
 
 /**
@@ -50,7 +50,7 @@ export function closeWeekSummary() {
  * Cards the default). Only when the coach has not picked, so a tap on the switch still holds.
  */
 export function buildListView() {
-  if (!localStorage.getItem('nrlsim.buildView')) localStorage.setItem('nrlsim.buildView', 'list');
+  if (!localStorage.getItem('aussie-sim.buildView')) localStorage.setItem('aussie-sim.buildView', 'list');
 }
 
 /**
@@ -58,7 +58,7 @@ export function buildListView() {
  * (docs/specs/recruit-redesign.md made Cards the default). Only when the coach has not picked.
  */
 export function recruitListView() {
-  if (!localStorage.getItem('nrlsim.recruitView')) localStorage.setItem('nrlsim.recruitView', 'list');
+  if (!localStorage.getItem('aussie-sim.recruitView')) localStorage.setItem('aussie-sim.recruitView', 'list');
 }
 
 /**
@@ -68,7 +68,7 @@ export function recruitListView() {
  * It runs on every load, so it would undo Hide developer settings on a reload.
  */
 export function unlockDevSettings() {
-  localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
+  localStorage.setItem('aussie-sim-dev-settings-unlocked', '1');
 }
 
 /** In the page, flush pending saves and return before the walk interacts again.

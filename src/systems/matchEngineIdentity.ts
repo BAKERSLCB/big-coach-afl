@@ -32,12 +32,12 @@ function canonical(value: unknown): string {
  * bump revision.
  */
 export function matchEngineIdentity(weeklyFatigue = false): string {
-  return `nrl-live-${MATCH_ENGINE_REVISION}-${cyrb53(canonical({
+  return `aussie-live-${MATCH_ENGINE_REVISION}-${cyrb53(canonical({
     pack: activePack().id, rules: NINES, onField: ON_FIELD, setTackles: SET_TACKLES, fieldLength: FIELD_LENGTH,
     ...(weeklyFatigue ? { weeklyFatigue: WEEKLY_FATIGUE_REVISION } : {}),
   }))}`;
 }
 
 export function isMatchEngineIdentity(value: unknown): value is string {
-  return typeof value === 'string' && /^nrl-live-[1-9]\d{0,8}-[0-9a-f]{14}$/.test(value);
+  return typeof value === 'string' && /^aussie-live-[1-9]\d{0,8}-[0-9a-f]{14}$/.test(value);
 }

@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core';
 const root = resolve(process.argv[2] ?? join(process.env.E2E_OUT ?? 'e2e-output', 'dist-analytics'));
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium' });
 const origin = 'https://localhost';
-const key = 'nrlsim.shareStats';
+const key = 'aussie-sim.shareStats';
 const failures = [];
 try {
   for (const scenario of ['blocked-choice', 'failed', 'in-flight', 'other-tab']) {
@@ -22,7 +22,7 @@ try {
       window.attempts = [];
       window.fetch = (url, options) => {
         if (String(url).startsWith('https://eu.i.posthog.com/')) {
-          const entry = { consent: localStorage.getItem('nrlsim.shareStats'), aborted: false };
+          const entry = { consent: localStorage.getItem('aussie-sim.shareStats'), aborted: false };
           window.attempts.push(entry);
           options?.signal?.addEventListener('abort', () => { entry.aborted = true; });
         }

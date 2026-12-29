@@ -28,8 +28,8 @@ export async function runWhatsNew(browser) {
       await confirmStartingLeague(page);
       await tap('[data-expansion-work]');
       assert.equal(await card.count(), 0);
-      assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.lastSeenVersion')), notes[0].version);
-      await page.evaluate(() => localStorage.setItem('nrlsim.lastSeenVersion', '0.0.1'));
+      assert.equal(await page.evaluate(() => localStorage.getItem('aussie-sim.lastSeenVersion')), notes[0].version);
+      await page.evaluate(() => localStorage.setItem('aussie-sim.lastSeenVersion', '0.0.1'));
       await page.reload();
       await tap('[data-nrl-continue-1]');
       await card.waitFor();

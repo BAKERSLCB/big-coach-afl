@@ -78,9 +78,9 @@ export async function checkRogueliteSpecialists(browser, out) {
     });
     try {
       await context.addInitScript(ids => {
-        localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true } }));
-        localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-        for (const id of ids) localStorage.setItem('nrl-sim-roguelite-card:' + id, '1');
+        localStorage.setItem('aussie-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true } }));
+        localStorage.setItem('aussie-sim.iosInstallHintShown', '1');
+        for (const id of ids) localStorage.setItem('aussie-sim-roguelite-card:' + id, '1');
       }, specialists);
       const page = await context.newPage();
       page.setDefaultTimeout(20000);

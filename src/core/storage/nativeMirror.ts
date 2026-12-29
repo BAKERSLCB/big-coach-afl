@@ -107,7 +107,7 @@ interface PendingCheck {
 }
 
 type Log = (message: string, error?: unknown) => void;
-const warn: Log = (message, error) => console.warn(`nrl-sim: ${message}`, error);
+const warn: Log = (message, error) => console.warn(`aussie-sim: ${message}`, error);
 
 export class NativeMirror {
   /** The op to apply next, per key: the latest one asked for. */

@@ -23,7 +23,7 @@ try {
     window.__careerReads = [];
     const get = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key) {
-      if (/nrl-sim-save|nrl-live-match/.test(key)) window.__careerReads.push(key);
+      if (/aussie-sim-save|aussie-live-match/.test(key)) window.__careerReads.push(key);
       return get.call(this, key);
     };
     for (const method of ['setItem', 'removeItem', 'clear']) {

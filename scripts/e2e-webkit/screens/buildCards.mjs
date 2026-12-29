@@ -17,7 +17,7 @@ export async function runBuildCards(browser) {
     const landscape = width > height;
     // The game shows the rotate prompt on touch portrait devices. Check the playable portrait layout.
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: landscape, isMobile: landscape, deviceScaleFactor: 2, userAgent: IPHONE_UA });
-    await context.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+    await context.addInitScript(() => localStorage.setItem('aussie-sim.iosInstallHintShown', '1'));
     await context.addInitScript(closeWeekSummary);
     await context.addInitScript(recruitListView); // signs from the Recruit List rows
     const page = await context.newPage();
@@ -42,7 +42,7 @@ export async function runBuildCards(browser) {
       await page.locator(screen).waitFor();
       // Cards is the default (#1115): nothing stored, no tap on the switch.
       assert.equal(await page.locator(view('cards')).getAttribute('aria-pressed'), 'true');
-      assert.equal(await page.evaluate(() => localStorage.getItem('nrlsim.buildView')), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem('aussie-sim.buildView')), null);
 
       if (width === 667) {
         const before = await page.evaluate(() => window.__nrlState().money);

@@ -139,7 +139,7 @@ it('publishes no events, expenditure or construction when the save fails', () =>
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
   try {
     confirm().click();
-    expect(warning).toHaveBeenCalledWith('nrl-sim: save failed', expect.any(Error));
+    expect(warning).toHaveBeenCalledWith('aussie-sim: save failed', expect.any(Error));
   } finally { warning.mockRestore(); }
   expect(body().textContent).toContain('could not be saved');
   expect(getState()).toBe(held);

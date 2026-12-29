@@ -25,7 +25,7 @@ export async function runWeekStart(browser) {
       ...(reducedMotion === 'no-preference' ? { recordVideo: { dir: out, size: viewport } } : {}),
     });
     await context.addInitScript(() => {
-      localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+      localStorage.setItem('aussie-sim.iosInstallHintShown', '1');
       const animate = Element.prototype.animate;
       window.weekAnimations = [];
       window.weekPortraits = [];
@@ -386,8 +386,8 @@ export async function runWeekStart(browser) {
   }
   const cardWeek = await browser.newContext({ viewport, hasTouch: true, isMobile: true, userAgent: IPHONE_UA, reducedMotion: 'reduce' });
   await cardWeek.addInitScript(() => {
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
+    localStorage.setItem('aussie-sim.iosInstallHintShown', '1');
+    localStorage.setItem('aussie-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [] }));
   });
   const page = await cardWeek.newPage();
   page.setDefaultTimeout(15000);

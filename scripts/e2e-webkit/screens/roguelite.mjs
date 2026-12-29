@@ -65,11 +65,11 @@ export async function runRoguelite(browser) {
   });
   await context.addInitScript(() => {
     if (location.protocol === 'about:') return;
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true } }));
-    localStorage.setItem('nrlsim.iosInstallHintShown', '1');
+    localStorage.setItem('aussie-sim-labs', JSON.stringify({ visible: true, on: { 'card-week': true }, hintsSeen: [], overrides: { 'show-roguelite': true } }));
+    localStorage.setItem('aussie-sim.iosInstallHintShown', '1');
     for (const id of ['assistantCoach', 'analyst', 'welfareManager', 'directAttackCoach', 'cashInjection',
       'playmaker', 'finisher', 'lastLine', 'wreckingBall', 'capBoost', 'training:strength', 'training:stamina'])
-      localStorage.setItem('nrl-sim-roguelite-card:' + id, '1');
+      localStorage.setItem('aussie-sim-roguelite-card:' + id, '1');
   });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
@@ -139,8 +139,8 @@ export async function runRoguelite(browser) {
     await page.addInitScript(save => {
       const marker = 'e2e-academy-season-staged';
       if (sessionStorage.getItem(marker)) return;
-      localStorage.setItem('nrl-sim-save-slot-1', save);
-      localStorage.removeItem('nrl-sim-save-meta-1');
+      localStorage.setItem('aussie-sim-save-slot-1', save);
+      localStorage.removeItem('aussie-sim-save-meta-1');
       sessionStorage.setItem(marker, '1');
     }, staged);
     await page.reload();
@@ -167,7 +167,7 @@ export async function runRoguelite(browser) {
     const award = page.locator('[data-academy-review]');
     await award.waitFor();
     assert.match(await award.textContent(), /Academy Club unlocked for new roguelite careers/);
-    assert.equal(await page.evaluate(ids => ids.every(id => localStorage.getItem('nrl-sim-roguelite-card:' + id) === '1'), pack), true);
+    assert.equal(await page.evaluate(ids => ids.every(id => localStorage.getItem('aussie-sim-roguelite-card:' + id) === '1'), pack), true);
     await award.scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(out, 'academy-unlocked.png'), animations: 'disabled' });
 

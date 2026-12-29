@@ -4,7 +4,7 @@ name: Android test APK
 # build wrapped by Capacitor, signed with the debug key for sideloading. No secrets.
 #
 # - On a push to main and on manual dispatch it builds the APK, uploads it as the
-#   `nrl-sim-test-apk` artifact, and replaces the asset on the `android-test-latest`
+#   `aussie-rules-test-apk` artifact, and replaces the asset on the `android-test-latest`
 #   GitHub Release so testers always have one stable download link.
 # - On a pull request it runs ONLY when the Android side itself changes (the native
 #   android/ project, capacitor.config.ts, scripts/obfuscate-dist.mjs, or this file /
@@ -17,19 +17,11 @@ name: Android test APK
 # (ci.yml) are untouched. The web app build here runs with NRL_NATIVE=1 (base '/', no
 # service worker, obfuscated bundle — vite.config.ts, scripts/obfuscate-dist.mjs).
 
+# Aussie Rules fork: by hand only. The league repository's automatic triggers are off here
+# until this game has its own hosting and a runner budget (docs/FORK.md).
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
-    paths:
-      - 'android/**'
-      - 'capacitor.config.ts'
-      - '.github/workflows/android-apk.yml'
-      - '.github/workflows/android-aab.yml'
-      - 'scripts/obfuscate-dist.mjs'
 
-# The release job writes a release and its asset; the PR build needs no write.
 permissions:
   contents: write
 
@@ -67,7 +59,7 @@ jobs:
         env:
           # Anonymous analytics (#450), tagged app_env=android-test. Not on a pull request,
           # whose build is only checked, never installed. Empty when the secret does not exist.
-          VITE_POSTHOG_KEY: ${{ github.event_name != 'pull_request' && secrets.POSTHOG_PROJECT_TOKEN || '' }}
+          VITE_POSTHOG_KEY: '' # the fork has no analytics project
           VITE_APP_ENV: android-test
           # The test APK plays as a player's install will: Grand Final Week, the demo and
           # the paywall (Leon, 18 Dec 2026). It buys through the local test store, no charge.
@@ -84,12 +76,12 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: ./android/gradlew -p android bundleRelease
       - name: Name the APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk nrl-sim-test.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk aussie-rules-test.apk
       - name: Upload the APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nrl-sim-test-apk
-          path: nrl-sim-test.apk
+          name: aussie-rules-test-apk
+          path: aussie-rules-test.apk
           if-no-files-found: error
       # Publish only for main pushes and manual runs — never from a pull request.
       - name: Publish to the android-test-latest release
@@ -100,9 +92,9 @@ jobs:
           notes="Latest sideloadable Android **test** build for play-testing (debug-signed).
           How to install: docs/android-test-build.md. Built from ${GITHUB_SHA}."
           if gh release view android-test-latest >/dev/null 2>&1; then
-            gh release upload android-test-latest nrl-sim-test.apk --clobber
+            gh release upload android-test-latest aussie-rules-test.apk --clobber
           else
-            gh release create android-test-latest nrl-sim-test.apk \
+            gh release create android-test-latest aussie-rules-test.apk \
               --title "Android test build (latest)" \
               --notes "$notes" \
               --prerelease

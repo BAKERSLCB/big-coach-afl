@@ -36,8 +36,8 @@ export async function runDevSettings(browser) {
   const step = (s) => log(`  dev settings: ${s}`);
   /** Every key a career keeps, normal ones only, with their bytes. */
   const careerKeys = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage)
-    .filter((k) => /^(nrl-sim-save-|nrl-live-match-|nrl-sim-device-id)/.test(k)).sort().map((k) => [k, localStorage.getItem(k)])));
-  const devKeys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('nrl-sim-devtest')).sort());
+    .filter((k) => /^(aussie-sim-save-|aussie-live-match-|aussie-sim-device-id)/.test(k)).sort().map((k) => [k, localStorage.getItem(k)])));
+  const devKeys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('aussie-sim-devtest')).sort());
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const openPanel = async () => {
     if (await page.locator('.nrl-labs-panel').count()) return;
@@ -82,7 +82,7 @@ export async function runDevSettings(browser) {
     await page.locator('[data-expansion-work]').tap();
     await page.evaluate(checkpointAndReturn);
     const startedCareer = await careerKeys();
-    if (!startedCareer['nrl-sim-save-slot-1']) throw new Error('no normal save in slot 1');
+    if (!startedCareer['aussie-sim-save-slot-1']) throw new Error('no normal save in slot 1');
     await openNav(page, 'settings');
     if (!(await page.locator('.nrl-labs-open').count())) throw new Error('Developer settings is missing without ?labs=1');
     if (await page.locator('.nrl-dev-marker').count()) throw new Error('a developer tag shows on a normal career');
@@ -101,7 +101,7 @@ export async function runDevSettings(browser) {
     const clubName = await page.evaluate(() => window.__nrlState().clubName);
     await page.evaluate(checkpointAndReturn);
     let normal = await careerKeys();
-    if (!normal['nrl-sim-save-slot-1']) throw new Error('no normal save in slot 1');
+    if (!normal['aussie-sim-save-slot-1']) throw new Error('no normal save in slot 1');
     await openPanel();
     if (await page.locator('[data-experiment="match-controls"]').isChecked()) throw new Error('Match controls is on by default');
     const problems = await panelProblems('844x390');
@@ -150,7 +150,7 @@ export async function runDevSettings(browser) {
     const before = await page.evaluate(() => {
       const s = window.__nrlState();
       s.money += 1; // in memory only, as a between-weeks change sits until the next save
-      return { money: s.money, meta: JSON.parse(localStorage.getItem('nrl-sim-save-meta-1')) };
+      return { money: s.money, meta: JSON.parse(localStorage.getItem('aussie-sim-save-meta-1')) };
     });
     await openPanel();
     await page.locator('[data-dev-action="enter"]').tap();
@@ -162,15 +162,15 @@ export async function runDevSettings(browser) {
       return { club: s.clubName, owned: s.playbook.owned, plays: s.lineup.plays, coach: s.staff.find((m) => m.role === 'attackCoach')?.speciality, speed: s.settings.playbackSpeed, dev: document.documentElement.dataset.nrlDev };
     });
     if (test.club !== 'Playtest XIII' || test.owned.join() !== 'block-play' || test.plays.join() !== 'block-play' || test.coach !== 'direct' || test.speed !== 1 || test.dev !== 'test-career') throw new Error(`playtest career is ${JSON.stringify(test)}`);
-    const backup = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-devtest-backup')));
+    const backup = await page.evaluate(() => JSON.parse(localStorage.getItem('aussie-sim-devtest-backup')));
     const backedUp = Object.fromEntries(Object.entries(backup).filter(([, v]) => v !== null).sort(([a], [b]) => a.localeCompare(b)));
     if (!same(await careerKeys(), backedUp)) throw new Error('the normal career keys differ from their backup (a write landed after it)');
-    if (JSON.parse(backedUp['nrl-sim-save-slot-1']).money !== before.money) throw new Error('the unsaved change was not saved before the backup');
-    const meta = JSON.parse(backedUp['nrl-sim-save-meta-1'] ?? 'null');
-    if (!meta || !(meta.updatedAt > 0) || meta.revision !== (before.meta?.revision ?? 0) + 1 || meta.deviceId !== backedUp['nrl-sim-device-id']) {
+    if (JSON.parse(backedUp['aussie-sim-save-slot-1']).money !== before.money) throw new Error('the unsaved change was not saved before the backup');
+    const meta = JSON.parse(backedUp['aussie-sim-save-meta-1'] ?? 'null');
+    if (!meta || !(meta.updatedAt > 0) || meta.revision !== (before.meta?.revision ?? 0) + 1 || meta.deviceId !== backedUp['aussie-sim-device-id']) {
       throw new Error(`the backed-up meta is not the setup save's: ${JSON.stringify(meta)}`);
     }
-    for (const [k, v] of Object.entries(normal)) if (!/^nrl-sim-save-(slot|meta)-1$/.test(k) && backedUp[k] !== v) throw new Error(`setup changed ${k}`);
+    for (const [k, v] of Object.entries(normal)) if (!/^aussie-sim-save-(slot|meta)-1$/.test(k) && backedUp[k] !== v) throw new Error(`setup changed ${k}`);
     normal = backedUp; // the career as set up: from here every normal key must stay exactly this
     if (await page.locator('[data-nrl-title]').count()) throw new Error('the playtest career stopped on the title');
     await page.screenshot({ path: join(OUT, 'playtest-club-844x390.png') });
@@ -203,8 +203,8 @@ export async function runDevSettings(browser) {
       return {
         queued: sc.playback.opts.calls.filter((c) => c.call === 'set-play').map((c) => c.play),
         badge: document.querySelector('.nrl-mo-coach-badge')?.textContent,
-        stored: localStorage.getItem('nrl-sim-devtest:nrl-live-match-1'),
-        normal: Object.keys(localStorage).filter((k) => k.startsWith('nrl-live-match-')),
+        stored: localStorage.getItem('aussie-sim-devtest:aussie-live-match-1'),
+        normal: Object.keys(localStorage).filter((k) => k.startsWith('aussie-live-match-')),
       };
     });
     if (!record.queued.includes('block-play')) throw new Error(`call record ${JSON.stringify(record.queued)}`);
@@ -247,7 +247,7 @@ export async function runDevSettings(browser) {
     await Promise.all([page.waitForEvent('load', { timeout: 30000 }), page.locator('[data-dev-confirm]').tap()]);
     await page.locator('[data-nrl-title]').waitFor({ timeout: 30000 });
     if (!same(await careerKeys(), normal)) throw new Error('the normal career keys are not byte for byte after Return');
-    const slotMeta = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-save-meta-1')));
+    const slotMeta = await page.evaluate(() => JSON.parse(localStorage.getItem('aussie-sim-save-meta-1')));
     if (slotMeta.updatedAt !== meta.updatedAt || slotMeta.checksum !== meta.checksum) throw new Error('slot 1 meta changed by the round trip');
     const left = await devKeys();
     if (left.length) throw new Error(`playtest keys left after Return: ${left}`);
@@ -260,14 +260,14 @@ export async function runDevSettings(browser) {
     step('Return: title, normal keys byte for byte, no playtest key left');
 
     // 7. Reset all.
-    const hints = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-labs')).hintsSeen);
+    const hints = await page.evaluate(() => JSON.parse(localStorage.getItem('aussie-sim-labs')).hintsSeen);
     await page.evaluate(checkpointAndReturn);
     const beforeReset = await careerKeys();
     await openPanel();
     await page.locator('[data-override="open-screens"]').check();
     await page.locator('.nrl-labs-off').tap();
     await page.locator('.nrl-labs-panel').waitFor({ state: 'detached' });
-    const labs = await page.evaluate(() => JSON.parse(localStorage.getItem('nrl-sim-labs')));
+    const labs = await page.evaluate(() => JSON.parse(localStorage.getItem('aussie-sim-labs')));
     if (labs.visible || labs.overrides || labs.testCareer || Object.values(labs.on).some(Boolean)) throw new Error(`Reset all left ${JSON.stringify(labs)}`);
     if (JSON.stringify(labs.hintsSeen) !== JSON.stringify(hints)) throw new Error('Reset all lost the hints seen');
     if (!same(await careerKeys(), beforeReset)) throw new Error('Reset all changed a career key');

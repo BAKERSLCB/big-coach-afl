@@ -138,10 +138,10 @@ describe('live match (beta): the match on screen is the match', () => {
       expect(live).not.toHaveProperty('controls');
       const initial = readLiveMatch()!;
       expect(initial).not.toHaveProperty('controls');
-      expect(storage.getItem('nrl-live-match-1')).toBe(JSON.stringify(initial));
+      expect(storage.getItem('aussie-live-match-1')).toBe(JSON.stringify(initial));
       live.onProgress?.([], 40, [], []);
       const expected = { ...initial, tick: 40 };
-      expect(storage.getItem('nrl-live-match-1')).toBe(JSON.stringify(expected));
+      expect(storage.getItem('aussie-live-match-1')).toBe(JSON.stringify(expected));
       const exported = exportSave(getState());
       expect(exported).not.toContain('"controls"');
       expect(JSON.parse(exported).nrlLiveMatch).toEqual(expected);
@@ -151,10 +151,10 @@ describe('live match (beta): the match on screen is the match', () => {
       expect(live.controls).toEqual(inputs);
       expect(JSON.parse(exportSave(getState())).nrlLiveMatch.controls).toEqual(inputs);
       // Older Labs heads wrote an empty list: reading that record also omits it.
-      storage.setItem('nrl-live-match-1', JSON.stringify({ ...expected, controls: [] }));
+      storage.setItem('aussie-live-match-1', JSON.stringify({ ...expected, controls: [] }));
       expect(exportSave(getState())).toBe(exported);
       expect(writeLiveMatch({ ...expected, controls: [] })).toBe(true);
-      expect(storage.getItem('nrl-live-match-1')).toBe(JSON.stringify(expected));
+      expect(storage.getItem('aussie-live-match-1')).toBe(JSON.stringify(expected));
     } finally { __setStorage(null); }
   });
 
@@ -457,7 +457,7 @@ describe('live match (beta): the match on screen is the match', () => {
     const cut = watch(first, { side, call: 'shift-left' }, 80);
     expect(readLiveMatch()!.tick).toBe(cut.tick);
     expect(isLiveMatchRecord({ season: 1, week: 1, seed: 1 })).toBe(false);
-    (globalThis as { localStorage: { setItem: (k: string, v: string) => void } }).localStorage.setItem('nrl-live-match-1', '{');
+    (globalThis as { localStorage: { setItem: (k: string, v: string) => void } }).localStorage.setItem('aussie-live-match-1', '{');
     expect(readLiveMatch()).toBeNull();
     expect(playerMatchPending()).toBe(true);
     expect(resumePlayerMatch()).toBe(true);
@@ -475,7 +475,7 @@ describe('live match (beta): the match on screen is the match', () => {
     clearHeldWeek();
     setState(JSON.parse(saved));
     (globalThis as { localStorage: { setItem: (k: string, v: string) => void } }).localStorage.setItem(
-      'nrl-live-match-1',
+      'aussie-live-match-1',
       JSON.stringify({ season: getState().season, week: getState().week, seed: started[0]!.live!.seed }),
     );
     expect(readLiveMatch()).toBeNull();

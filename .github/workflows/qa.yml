@@ -5,9 +5,9 @@ name: QA
 # minutes and drives a real Chromium. The runner's preinstalled Google Chrome is used
 # (no browser download, never `playwright install`); the screenshots, report and save
 # dumps are kept as an artifact for a week, and the summary shows on the run's page.
+# Aussie Rules fork: by hand only. The league repository's automatic triggers are off here
+# until this game has its own hosting and a runner budget (docs/FORK.md).
 on:
-  schedule:
-    - cron: '20 16 * * *' # 02:20 AEST, after the day's merges
   workflow_dispatch:
     inputs:
       sizes:

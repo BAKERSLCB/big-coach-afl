@@ -134,7 +134,7 @@ describe('browser-local Labs', () => {
       setCommentaryMode('stock');
       expect(labsBlocksAnalytics()).toBe(true);
       expect(developerSession()?.experiments).toContain('spoken-commentary');
-      expect(readLabs(data.get('nrl-sim-labs')).commentary).toBe('stock');
+      expect(readLabs(data.get('aussie-sim-labs')).commentary).toBe('stock');
       __setLabs(null);
       expect(commentaryMode()).toBe('stock');
       setCommentaryMode('phone');
@@ -142,7 +142,7 @@ describe('browser-local Labs', () => {
       expect(exportSave(state)).toBe(bytes);
       turnAllOff();
       expect(commentaryMode()).toBe('off');
-      expect(readLabs(data.get('nrl-sim-labs')).commentary).toBeUndefined();
+      expect(readLabs(data.get('aussie-sim-labs')).commentary).toBeUndefined();
       expect(labsBlocksAnalytics()).toBe(false);
     } finally {
       vi.unstubAllGlobals();
@@ -153,8 +153,8 @@ describe('browser-local Labs', () => {
     const state = createNewGame('Labs', 1);
     expect(state.version).toBe(SAVE_VERSION);
     expect(JSON.stringify(state)).not.toContain('match-controls');
-    expect(JSON.stringify(state)).not.toContain('nrl-sim-labs');
-    expect(exportSave(state)).not.toContain('nrl-sim-labs');
+    expect(JSON.stringify(state)).not.toContain('aussie-sim-labs');
+    expect(exportSave(state)).not.toContain('aussie-sim-labs');
     expect(exportSave(state)).not.toContain('hintsSeen');
   });
 });

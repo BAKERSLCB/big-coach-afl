@@ -27,13 +27,13 @@ try {
   });
   await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   const tap = selector => page.locator(selector).tap();
-  const bytes = slot => page.evaluate(slot => localStorage.getItem('nrl-sim-save-slot-' + slot), slot);
+  const bytes = slot => page.evaluate(slot => localStorage.getItem('aussie-sim-save-slot-' + slot), slot);
   const read = async slot => JSON.parse(await bytes(slot));
 
   // A release must ignore both the URL and settings left by a previous testing build.
   await page.addInitScript(() => {
-    localStorage.setItem('nrl-sim-dev-settings-unlocked', '1');
-    localStorage.setItem('nrl-sim-labs', JSON.stringify({
+    localStorage.setItem('aussie-sim-dev-settings-unlocked', '1');
+    localStorage.setItem('aussie-sim-labs', JSON.stringify({
       visible: true, hintsSeen: [], on: { 'card-week': true }, newClubDifficulty: 'hard',
       overrides: { 'open-all': true, 'show-roguelite': true },
     }));

@@ -46,8 +46,8 @@ afterEach(() => {
 });
 
 // A held match from before penalty advantage (revision 22) must restart.
-const previousEngine = matchEngineIdentity().replace(/^nrl-live-\d+-/, 'nrl-live-22-');
-const badIds = [undefined, 'bad identity', 'nrl-live-999-00000000000000', previousEngine] as const;
+const previousEngine = matchEngineIdentity().replace(/^aussie-live-\d+-/, 'aussie-live-22-');
+const badIds = [undefined, 'bad identity', 'aussie-live-999-00000000000000', previousEngine] as const;
 describe.each([null, DEV_TEST_PREFIX])('recovery namespace %s', namespace => {
   it.each(badIds)('restarts only this fixture on reload with identity %s, preserving once-only effects', engineId => {
     // The other namespace and another slot must remain byte-for-byte untouched.
@@ -177,7 +177,7 @@ it('identity follows actual rules and pack selection, ignoring display-only chan
 it('validates engine shape, finite nonnegative integral ticks and every timed input', () => {
   advanceWeek(); const rec = readLiveMatch()!;
   expect(isLiveMatchRecord(rec)).toBe(true);
-  for (const engineId of [null, 3, '', 'nrl-live-0-00000000000000', 'bad']) {
+  for (const engineId of [null, 3, '', 'aussie-live-0-00000000000000', 'bad']) {
     expect(isLiveMatchRecord({ ...rec, engineId })).toBe(false);
   }
   for (const tick of [NaN, Infinity, -1, 1.5]) expect(isLiveMatchRecord({ ...rec, tick })).toBe(false);

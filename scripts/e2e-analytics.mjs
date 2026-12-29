@@ -45,7 +45,7 @@ const FAKE_TOKEN = 'phc_e2eFakeTokenNotReal0000000000';
 const EU = 'https://eu.i.posthog.com';
 const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
 const ALLOWED_OWN = new Set(['difficulty', 'result', 'tab', 'enabled', 'popup_id', 'fixture_type', 'time_to_kickoff', 'finish_method', 'app_build', 'platform', 'app_env', 'failure_operation', 'failure_code']);
-const SLOT_1 = 'nrl-sim-save-slot-1'; // src/core/storageKeys.ts
+const SLOT_1 = 'aussie-sim-save-slot-1'; // src/core/storageKeys.ts
 const failures = [];
 const fail = (m) => { failures.push(m); console.log(`  ✗ ${m}`); };
 const ok = (m) => console.log(`  ✓ ${m}`);
@@ -149,7 +149,7 @@ function checkHandled(e) {
   if (ex?.mechanism?.handled !== true || ex?.stacktrace) fail(`${value}: not handled, or carries a stack`);
   if (p.$exception_fingerprint !== value) fail(`${value}: fingerprint ${p.$exception_fingerprint}`);
   if (p.$process_person_profile !== false || p.$cookieless_mode !== true || p.token !== FAKE_TOKEN) fail(`${value}: not cookieless`);
-  if (/Leon|@|quota has been|broken|[?#]|nrl-sim-save/.test(JSON.stringify(e))) fail(`${value}: contains private data`);
+  if (/Leon|@|quota has been|broken|[?#]|aussie-sim-save/.test(JSON.stringify(e))) fail(`${value}: contains private data`);
 }
 
 async function main() {
@@ -255,7 +255,7 @@ async function main() {
       // This player said yes on an earlier visit: a failure met before an answer is never sent.
       const { ctx, page, seen } = await open(browser);
       const corrupt = '{"version": 1, "clubName": "Coach Leon me@example.com", broken';
-      await ctx.addInitScript(([key, raw]) => { if (!sessionStorage.getItem('h-seeded')) { localStorage.setItem(key, raw); localStorage.setItem('nrlsim.shareStats', 'yes'); sessionStorage.setItem('h-seeded', '1'); } }, [SLOT_1, corrupt]);
+      await ctx.addInitScript(([key, raw]) => { if (!sessionStorage.getItem('h-seeded')) { localStorage.setItem(key, raw); localStorage.setItem('aussie-sim.shareStats', 'yes'); sessionStorage.setItem('h-seeded', '1'); } }, [SLOT_1, corrupt]);
       await page.goto(`${ROOT}?analytics-probe=handled`);
       await page.waitForSelector('[data-nrl-title]');
       const handled = () => seen.events.filter((e) => e.event === '$exception' && e.properties?.failure_operation);
@@ -283,7 +283,7 @@ async function main() {
       await page.evaluate(() => {
         const setItem = Storage.prototype.setItem;
         Storage.prototype.setItem = function (key, value) {
-          if (String(key).startsWith('nrl-sim-save-slot-')) throw new DOMException('The quota has been exceeded. Coach Leon', 'QuotaExceededError');
+          if (String(key).startsWith('aussie-sim-save-slot-')) throw new DOMException('The quota has been exceeded. Coach Leon', 'QuotaExceededError');
           return setItem.call(this, key, value);
         };
       });
@@ -315,7 +315,7 @@ async function main() {
       await page.click('.nrl-nav [data-screen="squad"]');
       await wait(5000);
       if (seen.chunk || seen.posthog.length) fail('No thanks still fetched or sent something'); else ok('No thanks: nothing fetched or sent, errors included');
-      if (await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('nrl-sim-coach-milestones-')))) fail('No thanks wrote a coach milestone');
+      if (await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('aussie-sim-coach-milestones-')))) fail('No thanks wrote a coach milestone');
       const reopen = async () => {
         await page.reload();
         await page.waitForSelector('[data-nrl-title]');
@@ -358,7 +358,7 @@ async function main() {
       await wait(5000);
       if (seen.posthog.length) fail('DNT sent requests'); else ok('DNT sends no curated events or exceptions');
       if ((await phStorage(page)).length) fail('DNT left PostHog storage');
-      if (await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('nrl-sim-coach-milestones-')))) fail('DNT wrote a coach milestone');
+      if (await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('aussie-sim-coach-milestones-')))) fail('DNT wrote a coach milestone');
       await ctx.close();
     }
 

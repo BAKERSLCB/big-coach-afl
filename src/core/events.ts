@@ -235,7 +235,7 @@ export class EventEmitter {
       try { (fn as Handler<K>)(payload); }
       catch (error) {
         if (this.leagueWork && error === this.leagueWork.retired) return;
-        console.error(`nrl-sim: ${k} observer failed`, error);
+        console.error(`aussie-sim: ${k} observer failed`, error);
       }
     }
   }

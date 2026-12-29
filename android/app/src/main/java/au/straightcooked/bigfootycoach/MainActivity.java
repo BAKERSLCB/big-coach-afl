@@ -1,4 +1,4 @@
-package au.straightcooked.bigrugbycoach;
+package au.straightcooked.bigfootycoach;
 
 import android.view.Window;
 import androidx.core.view.WindowCompat;

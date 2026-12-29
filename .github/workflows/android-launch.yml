@@ -1,13 +1,10 @@
 name: Android launch and Continue
 
 # Exercise a fresh test APK without signing a release or publishing a build.
+# Aussie Rules fork: by hand only. The league repository's automatic triggers are off here
+# until this game has its own hosting and a runner budget (docs/FORK.md).
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'android/**'
-      - 'capacitor.config.ts'
-      - '.github/workflows/android-launch.yml'
 
 permissions:
   contents: read

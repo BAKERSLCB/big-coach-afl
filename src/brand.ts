@@ -70,9 +70,9 @@ export const BRAND: Brand = {
     app: COLOR_TOKENS.ink,
   },
   logo: { kind: 'text' }, // the wordmark is text: BIG in white, COACH in the accent (ui/parts.ts wordmark)
-  exportSlug: 'big-coach',
+  exportSlug: 'big-coach-aussie-rules',
   supportUrl: undefined,
-  disclaimer: 'Not affiliated with or endorsed by the NRL, its clubs or players.',
+  disclaimer: 'Not affiliated with or endorsed by the AFL, its clubs or players.',
 };
 
 /**

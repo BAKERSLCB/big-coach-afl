@@ -8,7 +8,7 @@ export async function checkDismissal(browser, base, exportPath) {
   assert.ok(save.sacked && save.roguelite?.libraryEarned, 'Expected a dismissed club with earned cards');
   const ids = save.roguelite.opening.pack.map(card => card.cardId);
   assert.equal(new Set(ids).size, 8);
-  const keys = ids.map(id => 'nrl-sim-roguelite-card:' + id);
+  const keys = ids.map(id => 'aussie-sim-roguelite-card:' + id);
   const context = await browser.newContext({ viewport: { width: 568, height: 320 }, hasTouch: true, reducedMotion: 'reduce' });
   try {
     const page = await context.newPage();
@@ -28,7 +28,7 @@ export async function checkDismissal(browser, base, exportPath) {
       window.restoreCardWrites = () => { Storage.prototype.setItem = original; };
     }, keys[3]);
 
-    const slot = () => page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-1'));
+    const slot = () => page.evaluate(() => localStorage.getItem('aussie-sim-save-slot-1'));
     await page.goto(String(base));
     await page.locator('[data-nrl-back]').tap();
     const chooser = page.waitForEvent('filechooser');

@@ -187,17 +187,17 @@ describe('ball flights', () => {
 describe('flag codes', () => {
   it('round-trips seed, tick, teams and a unicode note', () => {
     const code = encodeFlag({ seed: 42, tick: 1234, home: 'crushers', away: 'larrikins', note: 'ball went thru the winger — ✓' });
-    expect(code.startsWith('nrl1:42:1234:crushers~larrikins:')).toBe(true);
+    expect(code.startsWith('aussie1:42:1234:crushers~larrikins:')).toBe(true);
     expect(decodeFlag(code)).toEqual({ seed: 42, tick: 1234, home: 'crushers', away: 'larrikins', note: 'ball went thru the winger — ✓' });
     expect(decodeFlag(`  ${code}\n`)).not.toBeNull();
   });
   it('tolerates an empty note and rejects junk', () => {
     expect(decodeFlag(encodeFlag({ seed: 1, tick: 0, home: 'a', away: 'b', note: '' }))).toMatchObject({ note: '' });
-    expect(decodeFlag('nrl1:1:0:a~b')).toMatchObject({ seed: 1, tick: 0, home: 'a', away: 'b', note: '' });
+    expect(decodeFlag('aussie1:1:0:a~b')).toMatchObject({ seed: 1, tick: 0, home: 'a', away: 'b', note: '' });
     expect(decodeFlag('hello')).toBeNull();
-    expect(decodeFlag('nrl1:x:0:a~b:')).toBeNull();
-    expect(decodeFlag('nrl1:1:-3:a~b:')).toBeNull();
-    expect(decodeFlag('nrl1:1:0:ab:')).toBeNull();
+    expect(decodeFlag('aussie1:x:0:a~b:')).toBeNull();
+    expect(decodeFlag('aussie1:1:-3:a~b:')).toBeNull();
+    expect(decodeFlag('aussie1:1:0:ab:')).toBeNull();
     expect(decodeFlag('nrl2:1:0:a~b:')).toBeNull();
   });
   it('sanitises team ids that would break the format', () => {

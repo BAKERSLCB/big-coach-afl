@@ -9,7 +9,7 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (PrecacheEntry |
 const scope = new URL(self.registration.scope);
 const assetsPath = new URL('assets/', scope).pathname;
 // Reuse the cache from #1690 so existing offline UK installs are recognised.
-const ukCacheName = `nrl-uk-pack-${scope.pathname}`;
+const ukCacheName = `aussie-uk-pack-${scope.pathname}`;
 
 function isUkChunk(url: URL): boolean {
   return url.origin === scope.origin && !url.search && url.pathname.startsWith(assetsPath)

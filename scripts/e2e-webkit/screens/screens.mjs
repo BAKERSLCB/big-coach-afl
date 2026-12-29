@@ -402,7 +402,7 @@ export async function runScreens(browser, { w: W, h: H, safe }) {
     await page.waitForSelector('.nrl-screen-region .nrl-modal');
     await page.waitForTimeout(250);
     if (await page.locator('.nrl-toast').filter({ hasText: 'Add to Home Screen' }).count()
-        || await page.evaluate(() => localStorage.getItem('nrlsim.iosInstallHintShown'))) {
+        || await page.evaluate(() => localStorage.getItem('aussie-sim.iosInstallHintShown'))) {
       out.push('the install reminder interrupted opening week');
     }
     // Clear whatever is queued, then the burst.
@@ -1195,7 +1195,7 @@ export async function runLongNames(browser) {
       viewport: { width, height },
       ...(landscape ? { isMobile: true, hasTouch: true, userAgent: IPHONE_UA } : {}),
     });
-    await ctx.addInitScript(() => localStorage.setItem('nrlsim.iosInstallHintShown', '1'));
+    await ctx.addInitScript(() => localStorage.setItem('aussie-sim.iosInstallHintShown', '1'));
     await ctx.addInitScript(recruitListView);
     const page = await ctx.newPage();
     const press = (selector) => page.locator(selector).first()[landscape ? 'tap' : 'click']();

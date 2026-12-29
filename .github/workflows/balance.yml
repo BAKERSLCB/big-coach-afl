@@ -4,15 +4,9 @@ name: Balance
 # plan changes on main, and on demand with any plan. The report shows on the
 # run's summary page; every run is kept on the balance-log branch with the
 # change since the previous run of the same plan.
+# Aussie Rules fork: by hand only. The league repository's automatic triggers are off here
+# until this game has its own hosting and a runner budget (docs/FORK.md).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/match/**'
-      - 'src/sim/**'
-      - 'src/data/**'
-      - 'balance/plans/**'
-      - 'scripts/balance.ts'
   workflow_dispatch:
     inputs:
       plan:

@@ -26,7 +26,7 @@ assert.notDeepEqual(await readFile(join(before, 'sw.js')), await readFile(join(u
 const fixtures = new URL('../tests/fixtures/saves/league-career/', import.meta.url);
 const uk = await readFile(new URL('v32-uk-week-6.json', fixtures), 'utf8');
 const au = await readFile(new URL('v32-au-week-6.json', fixtures), 'utf8');
-const cacheName = 'nrl-uk-pack-' + base;
+const cacheName = 'aussie-uk-pack-' + base;
 const types = {
   '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png',
   '.woff2': 'font/woff2', '.m4a': 'audio/mp4', '.webmanifest': 'application/manifest+json',
@@ -116,7 +116,7 @@ async function acceptUpdate(page, build) {
 }
 
 async function storedUkSave(page) {
-  const save = await page.evaluate(() => localStorage.getItem('nrl-sim-save-slot-1'));
+  const save = await page.evaluate(() => localStorage.getItem('aussie-sim-save-slot-1'));
   assert(save, 'The UK career save must still exist');
   return save;
 }
@@ -140,7 +140,7 @@ async function scenario(browser, title, start, saves, run) {
       cookies: [],
       origins: [{
         origin,
-        localStorage: saves.map((value, index) => ({ name: 'nrl-sim-save-slot-' + (index + 1), value })),
+        localStorage: saves.map((value, index) => ({ name: 'aussie-sim-save-slot-' + (index + 1), value })),
       }],
     },
   });
@@ -279,7 +279,7 @@ try {
       // signal for the hosting path being updated.
       const otherPath = base === '/' ? '/nrl-sim/' : '/';
       await page.evaluate(async ([path, file]) => {
-        const other = await caches.open('nrl-uk-pack-' + path);
+        const other = await caches.open('aussie-uk-pack-' + path);
         await other.put(path + 'assets/' + file, new Response('export {}', {
           headers: { 'Content-Type': 'application/javascript' },
         }));

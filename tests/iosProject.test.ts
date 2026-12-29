@@ -24,8 +24,8 @@ const plistArray = (key: string): string[] => {
 
 describe('iPhone Xcode project', () => {
   it('uses one iOS identity per configuration, separate from the Play ID', () => {
-    expect(settings('BIGCOACH_BUNDLE_ID')).toEqual(Array(2).fill('au.com.supercooked.bigrugbycoach.dev'));
-    expect(settings('BIGCOACH_APP_GROUP')).toEqual(Array(2).fill('group.au.com.supercooked.bigrugbycoach.dev'));
+    expect(settings('BIGCOACH_BUNDLE_ID')).toEqual(Array(2).fill('au.com.supercooked.bigfootycoach.dev'));
+    expect(settings('BIGCOACH_APP_GROUP')).toEqual(Array(2).fill('group.au.com.supercooked.bigfootycoach.dev'));
     expect(settings('PRODUCT_BUNDLE_IDENTIFIER')).toEqual([
       '"$(BIGCOACH_BUNDLE_ID)"', '"$(BIGCOACH_BUNDLE_ID)"',
       '"$(BIGCOACH_BUNDLE_ID).widgets"', '"$(BIGCOACH_BUNDLE_ID).widgets"',
