@@ -80,6 +80,12 @@ What's in the game, with the PR that added each.
 
 - **Someone tell his boots he’s missed.** Occasionally the bloke who cops a shoulder bump stays down and his boots keep running. Watch for a few feathers or two little puffs of smoke as a high ball comes down. [Catch the boots in the act](../plans/watched-nines/16-cheek.md#the-boots-keep-going--28-december-2026).
 
+- **Battery Saver for matches.** Open Settings from the club or Pause and turn on Battery Saver for this device. A match aims for 30 frames per second. Motion can look less smooth. The match clock and speed buttons work as usual. The switch starts off.
+
+- **Switch apps in peace.** The title song and match sounds go quiet when you leave the game. Coming back keeps your mute and volume settings. Tap once if sound needs a nudge.
+
+- **Leave a match and pick it up again.** Switching apps stops the game clock and drawing while the page is hidden. The pitch redraws twice a second behind Pause and its Settings. Returning to a paused match leaves it paused.
+
 - **See where your call went.** Match Report can show one call that paid off and one that fell short, with the clock and the runner when the play identifies him. A first-use lesson names the man who caught the offload or the defender the pupil beat when the match sheets confirm it. [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
 
 - **Golden Point from your side.** If they nick it at the death, the full-time card and Match Report now say “Lost in golden point”. If you win it, both say “Won in golden point”. [#2055](https://github.com/ch-leon/nrl-sim/issues/2055)
