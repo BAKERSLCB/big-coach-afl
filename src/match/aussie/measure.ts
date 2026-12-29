@@ -4,8 +4,9 @@
 import { MAX_MATCH_TICKS, TICK_S } from '../core/engine';
 import { otherSide, type Side } from './ground';
 import { AussieSim } from './sim';
+import type { SwapInput } from './inputs';
 import type { TeamSheet } from './sheets';
-import { points, type AussieEvent, type SwapInput } from './state';
+import { points, type AussieEvent } from './snapshot';
 
 export interface Tally {
   runs: number; passages: number; seconds: number;

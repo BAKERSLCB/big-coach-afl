@@ -5,7 +5,8 @@ import { exitOf, inside } from '../../../src/match/aussie/ground';
 import { playOut } from '../../../src/match/aussie/measure';
 import { SPOTS, TEAMS, fitAt, ratingsAt } from '../../../src/match/aussie/sheets';
 import { AussieSim } from '../../../src/match/aussie/sim';
-import { points, type SwapInput } from '../../../src/match/aussie/state';
+import type { SwapInput } from '../../../src/match/aussie/inputs';
+import { points } from '../../../src/match/aussie/snapshot';
 
 const { local, mallee } = TEAMS as Record<string, (typeof TEAMS)[string]>;
 const swing: SwapInput = { tick: 0, side: 'home', a: 0, b: 11 };
@@ -52,14 +53,16 @@ describe('the passages', () => {
     let seen = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const sim = new AussieSim(local!, mallee!, seed);
-      let flight = sim.snapshot().ball.flight;
+      const air = () => { const b = sim.snapshot().ball; return b.kind === 'air' ? b : null; };
+      let flight = air();
       while (!sim.finished) {
         sim.step();
         for (const e of sim.finished ? [] : sim.state.events) if (e.kind === 'goal' && flight) {
           expect(exitOf(flight.from, flight.to)).toMatchObject({ kind: 'goal', side: e.side, at: e.at });
+          expect(flight.leaves).toMatchObject({ kind: 'goal', at: e.at });
           seen++;
         }
-        flight = sim.snapshot().ball.flight ?? flight;
+        flight = air() ?? flight;
       }
     }
     expect(seen).toBeGreaterThan(8);

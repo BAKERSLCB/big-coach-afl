@@ -4,20 +4,18 @@
 import type { MatchSim } from '../core/engine';
 import { makeBody, maxSpeedFor } from '../core/body';
 import { makeRng } from '../../utils/rng';
-import { attackDir, type Side } from './ground';
+import { dist } from '../core/vec';
+import { attackDir, exitOf, goalOf, type Side } from './ground';
+import { AUSSIE } from './knobs';
 import { SPOTS, ratingsAt, type TeamSheet } from './sheets';
 import { commitSwaps, queueSwap } from './board';
-import { bounceSpot, ballSpot, moveOthers, settle } from './jobs';
-import { startPassage, stepPlay } from './play';
-import type { AussieSnapshot, AussieState, Ball, Man, SwapInput } from './state';
+import type { SwapInput } from './inputs';
+import { bounceSpot, moveOthers, opponentOf, settle } from './jobs';
+import { scoreNow, startPassage, stepPlay } from './play';
+import type { AussieSnapshot, BallView, ManView } from './snapshot';
+import type { AussieState, Man } from './state';
 
 const SIDES: readonly Side[] = ['home', 'away'];
-
-/** How high the ball is, metres. The view and the shadow both use this. */
-export function flightLift(b: Extract<Ball, { kind: 'flight' }>, tick: number): number {
-  const u = Math.max(0, Math.min(1, (tick - b.t0) / b.ticks));
-  return b.lift0 + (b.lift1 - b.lift0) * u + 4 * b.peak * u * (1 - u);
-}
 
 export class AussieSim implements MatchSim<AussieSnapshot> {
   readonly state: AussieState;
@@ -36,7 +34,7 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
     for (const m of men) m.body.pos = bounceSpot(m);
     this.state = {
       tick: 0, rng: makeRng(seed), teams, men, ball: { kind: 'loose', at: { x: 50, y: 38 } },
-      phase: { kind: 'reset', start: 0 }, carry: null, possession: null, reboundFor: null, lastTouch: null,
+      phase: { kind: 'reset', start: 0 }, carry: null, contest: null, wrap: null, possession: null, reboundFor: null, lastTouch: null,
       score: { home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } },
       passage: 0, passageStart: 0, pending: { home: null, away: null }, events: [], finished: false,
     };
@@ -70,26 +68,39 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
 
   snapshot(): AussieSnapshot {
     const st = this.state;
-    const b = st.ball;
-    const at = ballSpot(st);
+    const c = st.contest;
+    const set = st.carry?.setShot;
+    const p = st.phase;
     return {
-      tick: st.tick, phase: st.phase.kind, phaseStart: st.phase.start, reason: st.phase.kind === 'dead' ? st.phase.reason : null,
-      passage: st.passage,
-      men: st.men.map((m) => ({
-        id: m.id, side: m.side, who: m.who, spot: m.spot,
-        x: m.body.pos.x, y: m.body.pos.y, vx: m.body.vel.x, vy: m.body.vel.y, hx: m.body.heading.x, hy: m.body.heading.y,
-        act: m.act?.kind ?? null, actAt: m.act?.at ?? 0, leading: m.lead !== null,
-      })),
-      ball: {
-        x: at.x, y: at.y, lift: b.kind === 'flight' ? flightLift(b, st.tick) : b.kind === 'held' ? 1 : 0,
-        holder: b.kind === 'held' ? b.by : null,
-        side: st.possession,
-        flight: b.kind === 'flight' ? { what: b.what, from: b.from, to: b.to, t0: b.t0, ticks: b.ticks, target: b.target, by: b.by } : null,
-      },
-      setShot: !!st.carry?.setShot,
-      score: { home: { ...st.score.home }, away: { ...st.score.away } },
-      pending: { ...st.pending },
-      events: st.events,
+      tick: st.tick, events: st.events,
+      phase: st.finished ? 'over' : p.kind === 'reset' ? 'set-up' : p.kind, phaseAt: p.start, reason: p.kind === 'dead' ? p.reason : null,
+      passage: { n: st.passage, of: AUSSIE.passage.count }, clock: null,
+      men: st.men.map((m): ManView => {
+        const f = st.teams[m.side].men[m.who]!;
+        const v = m.body.vel;
+        return {
+          id: m.id, side: m.side, place: m.who, num: f.num, name: f.name, cm: f.cm, pos: f.position, spot: m.spot, opponent: opponentOf(st, m).id,
+          at: m.body.pos, heading: m.body.heading, speed: Math.sqrt(v.x * v.x + v.y * v.y),
+          act: m.act && { ...m.act }, leading: m.lead !== null, energy: 100, tired: 0,
+        };
+      }),
+      ball: ballView(st),
+      contest: c && { kind: c.kind, at: c.at, lands: c.lands, men: [...c.men], stageOnly: { outcome: c.outcome, winner: c.winner, loser: c.loser, grab: c.grab } },
+      shot: set && st.ball.kind === 'held' ? { by: st.ball.by, mark: set.mark, from: set.kick, metres: dist(set.kick, goalOf(st.men[st.ball.by]!.side)), chance: set.chance, start: set.start, leaves: set.leaves } : null,
+      possession: st.possession,
+      attack: { home: attackDir('home'), away: attackDir('away') },
+      score: scoreNow(st), pending: { ...st.pending }, finished: st.finished,
     };
   }
+}
+
+function ballView(st: AussieState): BallView {
+  const b = st.ball;
+  if (b.kind !== 'flight') return b.kind === 'held' ? { kind: 'held', by: b.by } : { kind: 'loose', at: b.at };
+  const x = b.what === 'bounce' ? null : exitOf(b.from, b.to);
+  return {
+    kind: 'air', what: b.what, from: b.from, to: b.to, z0: b.lift0, z1: b.lift1, peak: b.peak, t0: b.t0, ticks: b.ticks,
+    hops: b.what === 'spill' ? Math.max(1, Math.round(b.metres / 1.6)) : 0,
+    by: b.by, side: b.side, target: b.target, leaves: x && { at: x.at, k: x.t, kind: x.kind },
+  };
 }

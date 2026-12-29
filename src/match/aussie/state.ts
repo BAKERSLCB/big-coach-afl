@@ -1,14 +1,15 @@
-// src/match/aussie/state.ts — what the sim holds between ticks, and the plain-data picture
-// (Snapshot) it hands the view. Phases are what the ball is doing; the players' own jobs
-// are worked out afresh each tick in jobs.ts.
+// src/match/aussie/state.ts — what the sim holds between ticks. Phases are what the ball is doing;
+// the players' own jobs are worked out afresh each tick in jobs.ts. What the view sees of it is
+// snapshot.ts.
 import type { Rng } from '../../utils/rng';
 import type { Body } from '../core/body';
 import type { Vec } from '../core/vec';
+import type { ShotKind } from './contests';
 import type { Side } from './ground';
 import type { Ratings, TeamSheet } from './sheets';
+import type { Act, AussieEvent, DeadReason, FlightKind, Line } from './snapshot';
 
-/** What a body is doing with itself, for the view: the sim only reads `stunned`. */
-export type ActKind = 'mark' | 'grab' | 'fly' | 'spoil' | 'kick' | 'handball' | 'gather' | 'tackle' | 'tackled' | 'ruck' | 'cheer';
+
 
 export interface Man {
   id: number;
@@ -19,7 +20,8 @@ export interface Man {
   spot: number;
   body: Body;
   ratings: Ratings;
-  act: { kind: ActKind; at: number } | null;
+  /** What he is in the middle of, for the view: the sim only reads `stunned`. */
+  act: Act | null;
   /** No running or contesting before this tick. */
   stunned: number;
   lead: { to: Vec; until: number } | null;
@@ -28,7 +30,6 @@ export interface Man {
   runUp: number;
 }
 
-export type FlightKind = 'kick' | 'shot' | 'handball' | 'tap' | 'bounce' | 'spill';
 export type Ball =
   | { kind: 'held'; by: number }
   | {
@@ -41,7 +42,6 @@ export type Ball =
     }
   | { kind: 'loose'; at: Vec };
 
-export type DeadReason = 'goal' | 'behind' | 'out' | 'time';
 export type Phase =
   | { kind: 'reset'; start: number }
   | { kind: 'bounce'; start: number }
@@ -55,39 +55,38 @@ export interface Carry {
   decideAt: number;
   /** After a mark: nobody may tackle him until he plays on. */
   protectedMark: boolean;
-  /** Going back for a set shot; the kick leaves on `decideAt`. */
-  setShot: boolean;
+  /** When he means to be rid of it. He makes up his mind a wind-up earlier, on `decideAt`. */
+  due: number;
+  /** Going back for a set shot: walk to `back`, look at the goals, run in to `kick`. */
+  setShot: { start: number; mark: Vec; back: Vec; kick: Vec; sight: number; run: number; leaves: number; chance: number } | null;
+  /** His mind is made up and the ball is on its way to his boot. */
+  windup: Windup | null;
+  /** Metres carried when he last bounced it. */
+  bounced: number;
 }
+export interface Windup { kind: 'kick' | 'snap' | 'handball'; release: number; target: number | null; shot: ShotKind | null; pressured: boolean }
 
-export type EventKind =
-  | 'passage' | 'tap' | 'clearance' | 'gather' | 'kick' | 'handball' | 'mark' | 'spoil' | 'drop' | 'tackle'
-  | 'rebound' | 'shot' | 'goal' | 'behind' | 'out' | 'time' | 'swap';
-export interface AussieEvent {
-  kind: EventKind;
-  tick: number;
-  side: Side | null;
-  /** The man it happened to, then the other one. */
-  man: number | null;
-  other: number | null;
+/**
+ * A ball coming down with men under it, settled `contest.lead` seconds before it lands. The men in it
+ * are then committed: they run to where the settling put them.
+ */
+export interface Contest {
+  kind: 'mark' | 'ruck';
   at: Vec;
-  metres?: number;
-  contested?: boolean;
+  lands: number;
+  men: number[];
+  outcome: 'mark' | 'gather' | 'spoil' | 'drop' | 'tap';
+  winner: number | null;
+  loser: number | null;
+  contested: boolean;
   /** Taken from behind with a run-up. */
-  grab?: boolean;
-  intercept?: boolean;
-  /** A kick across the ground. */
-  across?: boolean;
-  short?: boolean;
-  inside50?: boolean;
-  away?: boolean;
-  /** The board spot a kick was meant for. */
-  toSpot?: number;
-  /** The two spots of a swap. */
-  spots?: readonly [number, number];
+  grab: boolean;
+  /** Ruck only: tapped to him, or null when it spills. */
+  tapTo: number | null;
 }
 
-/** The coach's magnet board, as an input log: replaying the seed with the same list replays the match. */
-export interface SwapInput { tick: number; side: Side; /** Two places on the team sheet. */ a: number; b: number; cancel?: boolean }
+/** Two men in a tackle: how it ends was settled when he got hold of him, and shows at `until`. */
+export interface Wrap { carrier: number; tackler: number; until: number; to: number | null }
 
 export interface AussieState {
   tick: number;
@@ -97,12 +96,14 @@ export interface AussieState {
   ball: Ball;
   phase: Phase;
   carry: Carry | null;
+  contest: Contest | null;
+  wrap: Wrap | null;
   /** Who last had it under control. */
   possession: Side | null;
   /** The ball was won deep in defence and has not crossed the middle yet. */
   reboundFor: Side | null;
   lastTouch: Side | null;
-  score: Record<Side, { goals: number; behinds: number }>;
+  score: Record<Side, Line>;
   passage: number;
   passageStart: number;
   pending: Record<Side, readonly [number, number] | null>;
@@ -110,25 +111,3 @@ export interface AussieState {
   finished: boolean;
 }
 
-export const points = (s: { goals: number; behinds: number }): number => s.goals * 6 + s.behinds;
-
-export interface ManSnap {
-  id: number; side: Side; who: number; spot: number;
-  x: number; y: number; vx: number; vy: number; hx: number; hy: number;
-  act: ActKind | null; actAt: number;
-  leading: boolean;
-}
-export interface AussieSnapshot {
-  tick: number;
-  phase: Phase['kind'];
-  phaseStart: number;
-  reason: DeadReason | null;
-  passage: number;
-  men: ManSnap[];
-  ball: { x: number; y: number; lift: number; holder: number | null; side: Side | null; flight: { what: FlightKind; from: Vec; to: Vec; t0: number; ticks: number; target: number | null; by: number | null } | null };
-  /** Going back for a set shot. */
-  setShot: boolean;
-  score: Record<Side, { goals: number; behinds: number }>;
-  pending: Record<Side, readonly [number, number] | null>;
-  events: readonly AussieEvent[];
-}

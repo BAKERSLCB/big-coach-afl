@@ -3,18 +3,12 @@
 // happen at the next stoppage. The rival is never told of a swap before it happens: the
 // sim's movement and choices read only `spot`, which changes on the commit.
 import { markTable, normal } from './contests';
-import { otherSide, type Side } from './ground';
+import type { Side } from './ground';
 import { ON_GROUND, POSITION_NAME, SPOTS, fitAt, ratingsAt, type Footballer, type TeamSheet } from './sheets';
-import type { AussieState, SwapInput } from './state';
+import { swapProblem, type SwapInput } from './inputs';
+import type { AussieState } from './state';
 
 export const manAt = (st: Pick<AussieState, 'men'>, side: Side, spot: number) => st.men.find((m) => m.side === side && m.spot === spot)!;
-
-/** Why a swap cannot be made, or null when it can. */
-export function swapProblem(a: number, b: number): string | null {
-  const ok = (n: number): boolean => Number.isInteger(n) && n >= 0 && n < ON_GROUND;
-  if (!ok(a) || !ok(b)) return 'Pick two of the twelve on the ground.';
-  return a === b ? 'Pick two different players.' : null;
-}
 
 export function queueSwap(st: AussieState, input: SwapInput): void {
   if (input.cancel) st.pending[input.side] = null;
@@ -101,9 +95,8 @@ export function previewSwap(team: TeamSheet, spots: readonly number[], rival: Te
 }
 
 /** The board as it stands: the man (team sheet place) on each spot. */
-export function boardOf(men: readonly { side: Side; who: number; spot: number }[], side: Side): number[] {
+export function boardOf(men: readonly { side: Side; place: number; spot: number }[], side: Side): number[] {
   const out = new Array<number>(ON_GROUND).fill(0);
-  for (const m of men) if (m.side === side) out[m.spot] = m.who;
+  for (const m of men) if (m.side === side) out[m.spot] = m.place;
   return out;
 }
-export { otherSide };

@@ -2,29 +2,16 @@
 // swaps as an input log, and a link that brings the same moment back.
 import { RunControl, hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams } from '../../lab/runControl';
 import { AussieSim } from '../sim';
-import { DEFAULT_AWAY, DEFAULT_HOME, ON_GROUND, TEAMS, teamSheet, type TeamSheet } from '../sheets';
-import { boardOf, previewSwap, swapProblem, type SwapPreview } from '../board';
+import { DEFAULT_AWAY, DEFAULT_HOME, TEAMS, teamSheet, type TeamSheet } from '../sheets';
+import { boardOf, previewSwap, type SwapPreview } from '../board';
+import { addInput, parseSwaps, swapProblem, swapsText, type SwapInput } from '../inputs';
 import type { Side } from '../ground';
-import type { AussieSnapshot, SwapInput } from '../state';
+import type { AussieSnapshot } from '../snapshot';
 
 export const AUSSIE_LAB_HASH = '#aussielab';
 export const isAussieLabHash = (hash: string): boolean => hash === AUSSIE_LAB_HASH || hash.startsWith(`${AUSSIE_LAB_HASH}?`);
 
 export interface AussieLabParams { seed: number; home: string; away: string; tick: number; swaps: SwapInput[]; knobs?: Record<string, number> }
-
-/** `120.0.11,300.x`: at tick 120 swap places 0 and 11; at 300 take it back. Only the coach's own side is written. */
-export function parseSwaps(text: string | null): SwapInput[] {
-  const out: SwapInput[] = [];
-  for (const part of (text ?? '').split(',')) {
-    const [tick, a, b] = part.split('.');
-    const at = Number(tick);
-    if (!part || !Number.isInteger(at) || at < 0) continue;
-    if (a === 'x') out.push({ tick: at, side: 'home', a: 0, b: 0, cancel: true });
-    else if (a && b && !swapProblem(Number(a), Number(b))) out.push({ tick: at, side: 'home', a: Number(a), b: Number(b) });
-  }
-  return out;
-}
-export const swapsText = (swaps: readonly SwapInput[]): string => swaps.map((s) => (s.cancel ? `${s.tick}.x` : `${s.tick}.${s.a}.${s.b}`)).join(',');
 
 /** The ten a bare `#aussielab` opens on: goals at both ends, a big grab, a switch and a rebound early. */
 export const FIRST_MATCH = 44;
@@ -73,11 +60,10 @@ export class AussieLab extends RunControl<AussieSnapshot> {
     return previewSwap(this.sheets.home, this.board('home'), this.sheets.away, this.board('away'), a, b);
   }
 
-  /** Anything after now belonged to a future that has been rewound past. Before the first bounce each swap builds on the last. */
   private write(input: Omit<SwapInput, 'tick' | 'side'>): void {
     const tick = this.tick;
-    for (let i = this.swaps.length - 1; i >= 0; i--) if (this.swaps[i]!.tick >= Math.max(1, tick)) this.swaps.splice(i, 1);
-    this.swaps.push({ tick, side: 'home', ...input });
+    // The sim reads this list as it runs, so it is changed in place.
+    this.swaps.splice(0, this.swaps.length, ...addInput(this.swaps, { tick, side: 'home', ...input }));
     // Before the first bounce the board is still the starting one, so build it in.
     if (tick === 0) this.seek(0);
   }
@@ -87,7 +73,7 @@ export class AussieLab extends RunControl<AussieSnapshot> {
     return problem;
   }
   cancel(): void {
-    if (this.pending()) this.write({ a: 0, b: ON_GROUND - 1, cancel: true });
+    if (this.pending()) this.write({ a: 0, b: 0, cancel: true });
   }
 
   /** The address of this moment: teams, seed, tick, every swap so far and any knobs. */

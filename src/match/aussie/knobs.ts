@@ -15,7 +15,7 @@ export const AUSSIE = {
   /** Height in Aerial and Ruck (§5.2): points a centimetre from `from`, capped. */
   height: { from: 190, perCm: 0.5, cap: 6 },
   /** The lab match. A1 is passages, not quarters: each runs from a centre bounce to a score or a ball out. */
-  passage: { count: 10, cap: 75, deadPause: 2.2, resetMost: 8 },
+  passage: { count: 10, cap: 75, deadPause: 2.2, goalPause: 3.4, resetMost: 8 },
   /** §5.1 The kick to a teammate, % on target by length. */
   kick: {
     short: 90, medium: 76, long: 60,
@@ -45,11 +45,19 @@ export const AUSSIE = {
     extraDefender: 9, extraAttacker: 6,
     spoilLeast: 2.5, spoilMost: 6,
     setBack: 1.5, playOn: 0.6, playOnClear: 7,
+    /** Metres from the kicker the man on the mark stands it. The laws say fifteen in from a full-size ground. */
+    stand: 5,
   },
+  /** A ball coming down is settled this long before it lands, so men can leave the ground in time. No kick hangs for less than 1.2 s. */
+  contest: { lead: 0.7, perSide: 2 },
+  /** From making up his mind to the ball leaving him, seconds. It comes out of `choose.think`. */
+  wind: { kick: 0.3, snap: 0.2, handball: 0.15, /** Share of his running pace while he does it. */ pace: 0.75 },
   /** §5.3 The loose ball. */
   loose: { perMetre: 10, perPoint: 0.5, most: 15, reach: 2, grab: 0.9, extraAttacker: 5, rollMost: 5 },
   /** §5.4 Only two of the five rows until A3: away in time, or spilled. */
-  tackle: { away: 40, spill: 22, reach: 1.15, perPoint: 0.5, most: 15, stun: 0.7, prior: 0.35 },
+  tackle: { away: 40, spill: 22, reach: 1.15, perPoint: 0.5, most: 15, stun: 0.7, prior: 0.35,
+    /** Seconds he is held before it comes out, how fast he drags the other man meanwhile, and how long he is down after. */
+    holdLeast: 0.5, holdMost: 0.9, drag: 1.4, down: 1.1 },
   /** §5.5 The ruck. */
   ruck: { perPoint: 0.5, most: 25, toHand: 60, up: 1.3, peak: 5 },
   /** §5.6 The shot, % goal straight in front from a set kick. */
@@ -58,14 +66,15 @@ export const AUSSIE = {
     closeTo: 12, nearTo: 20, farTo: 31, most: 38,
     angle: 30, onRun: 12, snap: 20, perKicking: 0.5,
     behind: 75,
-    routine: 3,
+    /** Going back for it: metres back, seconds to walk there, to look at the goals and to run in, and how far short of his mark he kicks it. */
+    back: 6, walk: 2.3, sight: 1.2, runIn: 1.9, short: 1.2,
     /** Points a shot must be worth before a player on the move takes one. */
     runWorth: 2.8, setWorth: 2.2,
   },
   /** Choosing what to do with the ball. Values are points a possession is worth. */
   choose: {
     think: 0.75, rushed: 0.42, again: 0.45,
-    carryMost: 10, pressureAt: 3,
+    carryMost: 18, bounceEvery: 9, pressureAt: 3,
     worthBack: 0.4, worthFront: 3.2,
     turnover: 0.8, free: 0.8, noise: 0.7,
     kickLeast: 8,

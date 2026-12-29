@@ -29,6 +29,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `passage.count` | 10 | Passages in a lab match | A1 |
 | `passage.cap` | 75 | Seconds of play before a passage is called off | A1 |
 | `passage.deadPause` | 2.2 | Seconds held on a score or a ball out | A1 |
+| `passage.goalPause` | 3.4 | … after a goal, while they get round him | A1.5 |
 | `passage.resetMost` | 8 | Most seconds to get set for the bounce | A1 |
 | `kick.short` | 90 | % on target up to `shortTo` | §5.1 |
 | `kick.medium` | 76 | % on target up to `mediumTo` | §5.1 |
@@ -74,6 +75,13 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `mark.setBack` | 1.5 | Seconds a man takes after a mark | A1 |
 | `mark.playOn` | 0.6 | Seconds when he plays on at once | A1 |
 | `mark.playOnClear` | 7 | Metres clear he needs to do that | A1 |
+| `mark.stand` | 5 | Metres from the kicker the man on the mark stands it, at this ground's scale | A1.5 |
+| `contest.lead` | 0.7 | Seconds before it lands that a ball in the air is settled, so men can leave the ground in time | A1.5 |
+| `contest.perSide` | 2 | Most men a side sends up for one ball | A1.5 |
+| `wind.kick` | 0.3 | Seconds from making up his mind to the ball leaving his boot. Comes out of `choose.think` | A1.5 |
+| `wind.snap` | 0.2 | … for a snap | A1.5 |
+| `wind.handball` | 0.15 | … for a handball | A1.5 |
+| `wind.pace` | 0.75 | Share of his running pace while he does it | A1.5 |
 | `loose.perMetre` | 10 | Points a metre closer | §5.3 |
 | `loose.perPoint` | 0.5 | Points a point of Ground ball | §5.3 |
 | `loose.most` | 15 | Most points Ground ball can move | §5.3 |
@@ -88,6 +96,10 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `tackle.most` | 15 | Most that can move | A1 |
 | `tackle.stun` | 0.7 | Seconds both are out of it | A1 |
 | `tackle.prior` | 0.35 | Seconds with the ball before he can be tackled | A1 |
+| `tackle.holdLeast` | 0.5 | Least seconds he is held before the ball comes out | A1.5 |
+| `tackle.holdMost` | 0.9 | Most | A1.5 |
+| `tackle.drag` | 1.4 | Metres a second he drags the tackler meanwhile | A1.5 |
+| `tackle.down` | 1.1 | Seconds a man taken to ground is out of it | A1.5 |
 | `ruck.perPoint` | 0.5 | Points a point of Ruck edge | §5.5 |
 | `ruck.most` | 25 | Most Ruck can move | §5.5 |
 | `ruck.toHand` | 60 | % of won taps that reach a midfielder | §5.5 |
@@ -106,13 +118,18 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `shot.snap` | 20 | Points off for a snap under pressure | §5.6 |
 | `shot.perKicking` | 0.5 | Points a point of Kicking from 60 | §5.6 |
 | `shot.behind` | 75 | % of misses that are a behind | §5.6 |
-| `shot.routine` | 3 | Seconds to line up a set shot | A1 |
+| `shot.back` | 6 | Metres he walks back for a set shot | A1.5 |
+| `shot.walk` | 2.3 | Seconds that takes | A1.5 |
+| `shot.sight` | 1.2 | Seconds looking at the goals | A1.5 |
+| `shot.runIn` | 1.9 | Seconds running in | A1.5 |
+| `shot.short` | 1.2 | Metres short of his mark he kicks it | A1.5 |
 | `shot.runWorth` | 2.8 | Points a shot must be worth before a moving man takes it | A1 |
 | `shot.setWorth` | 2.2 | … before a man with a mark takes it | A1 |
 | `choose.think` | 0.75 | Seconds before a man in space decides | A1 |
 | `choose.rushed` | 0.42 | … with someone on him | A1 |
 | `choose.again` | 0.45 | … after he has run on | A1 |
-| `choose.carryMost` | 10 | Most metres carried. Stands in for the running bounce until A2 | §5.1 |
+| `choose.carryMost` | 18 | Most metres carried | §5.1 |
+| `choose.bounceEvery` | 9 | Metres between running bounces | §5.1 |
 | `choose.pressureAt` | 3 | Metres to the nearest opponent that count as pressure | A1 |
 | `choose.worthBack` | 0.4 | Points having the ball is worth on your own goal line | A1 |
 | `choose.worthFront` | 3.2 | … on theirs | A1 |

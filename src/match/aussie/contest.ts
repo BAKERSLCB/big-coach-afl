@@ -1,0 +1,169 @@
+// src/match/aussie/contest.ts — the ball in dispute: a kick coming down (§5.2), the bounce (§5.5)
+// and the ball on the ground (§5.3).
+//
+// A kick is settled `contest.lead` seconds before it lands, from where everybody is and how fast he
+// can get there. The men in it are then committed to it (jobs.ts runs them to their places), so a man
+// can leave the ground, or put a knee in somebody's back, before the ball is there. Nothing is said
+// about it until it lands.
+import { TICK_S } from '../core/engine';
+import { dist, norm, type Vec } from '../core/vec';
+import { AUSSIE } from './knobs';
+import { otherSide, type Side } from './ground';
+import { act, anyWay, between, launch, roam, roll, say, spill, type Flight } from './ball';
+import { manAt } from './board';
+import { take } from './carry';
+import { draw, looseChances, markTable, ruckWins } from './contests';
+import { goersTo, nearest, ticks } from './jobs';
+import type { AussieState, Contest, Man } from './state';
+
+/** Seconds before it lands that this ball is settled. */
+export const settleAt = (f: Flight): number => f.t0 + Math.max(1, f.ticks - ticks(AUSSIE.contest.lead));
+
+/** Metres short of the drop he will be when it lands, running flat out from now. */
+const short = (m: Man, at: Vec, left: number): number => dist(m.body.pos, at) - m.body.maxSpeed * left * 0.95;
+
+export function settleKick(st: AussieState, f: Flight): void {
+  const at = f.to;
+  const side = f.side!;
+  const m = AUSSIE.mark;
+  const c = AUSSIE.contest;
+  const lands = f.t0 + f.ticks;
+  const left = (lands - st.tick) * TICK_S;
+  const goers = goersTo(st, f).filter((x) => x.up && st.tick >= x.man.stunned && short(x.man, at, left) <= m.reach * 0.5).map((x) => x.man);
+  const near = (s: Side): Man[] => {
+    const own = nearest(goers.filter((x) => x.side === s), at);
+    // The man it was meant for is always one of them.
+    const meant = own.find((x) => x.id === f.target);
+    return (meant ? [meant, ...own.filter((x) => x !== meant)] : own).slice(0, c.perSide);
+  };
+  const attackers = near(side);
+  const defenders = near(otherSide(side));
+  if (!attackers.length && !defenders.length) return;
+  const far = f.metres >= AUSSIE.kick.markFrom;
+  const receiver = attackers.find((x) => x.id === f.target) ?? null;
+  const base = { kind: 'mark' as const, at: { ...at }, lands, tapTo: null };
+
+  // Nobody near enough to him to matter: he takes it or he drops it.
+  const clear = receiver && f.onTarget && st.men.every((o) => o.side === side || short(o, at, left) >= AUSSIE.kick.clearBy);
+  const alone = clear ? receiver : attackers.length ? (defenders.length ? null : attackers[0]!) : defenders[0]!;
+  if (alone) {
+    const held = roll(st, AUSSIE.kick.clearMark);
+    st.contest = { ...base, men: [alone.id], outcome: held ? (far ? 'mark' : 'gather') : 'drop', winner: held ? alone.id : null, loser: held ? null : alone.id, contested: false, grab: false };
+    act(st, alone, held ? (far ? 'chest' : 'receive') : 'drop', lands);
+    return;
+  }
+
+  const best = (men: Man[]): Man => men.reduce((a, b) => (b.ratings.aerial > a.ratings.aerial || (b.ratings.aerial === a.ratings.aerial && b.id < a.id) ? b : a));
+  const a = receiver ?? best(attackers);
+  const d = best(defenders);
+  // In front is on the side the ball is coming from.
+  const back = norm({ x: f.from.x - at.x, y: f.from.y - at.y });
+  const ahead = (x: Man): number => (x.body.pos.x - at.x) * back.x + (x.body.pos.y - at.y) * back.y;
+  const lead = ahead(a) - ahead(d);
+  const run = (x: Man): number => (x.runUp >= m.runUpFrom ? 1 : 0);
+  const result = draw(markTable({
+    edge: a.ratings.aerial - d.ratings.aerial, front: Math.abs(lead) < 0.3 ? 0 : lead > 0 ? 1 : -1, runUp: run(a) - run(d),
+    extraAttackers: attackers.length - 1, extraDefenders: defenders.length - 1,
+  }), st.rng);
+  const all = [...attackers, ...defenders];
+  const won = result === 'attacker' ? a : result === 'defender' ? d : null;
+  const lost = won === a ? d : a;
+  const grab = !!won && far && run(won) === 1 && ahead(won) < ahead(lost) - 0.3;
+  st.contest = {
+    ...base, men: all.map((x) => x.id), contested: true, grab,
+    outcome: won ? (far ? 'mark' : 'gather') : result === 'spoil' ? 'spoil' : 'drop',
+    winner: won?.id ?? (result === 'spoil' ? d.id : null), loser: lost.id,
+  };
+  for (const x of all) act(st, x, 'fly', lands, { with: x === a ? d.id : a.id });
+  if (won) {
+    act(st, won, grab ? 'grab' : 'mark', lands, { with: lost.id });
+    if (grab) act(st, lost, 'ridden', lands, { with: won.id });
+  } else if (result === 'spoil') act(st, d, 'spoil', lands, { with: a.id });
+  else act(st, a, 'drop', lands, { with: d.id });
+}
+
+export function landKick(st: AussieState, f: Flight): void {
+  const at = f.to;
+  const c = st.contest;
+  st.contest = null;
+  const man = (id: number | null): Man | null => (id === null ? null : st.men[id]!);
+  const there = (x: Man | null): boolean => !!x && dist(x.body.pos, at) <= AUSSIE.mark.reach;
+  const winner = man(c?.winner ?? null);
+  const loser = man(c?.loser ?? null);
+  // Nobody under it, or the man who was going to take it did not get there: it bounces on the way it was going.
+  if (!c || (c.outcome !== 'drop' && !there(winner)) || (c.outcome === 'drop' && !there(loser))) {
+    const way = norm({ x: at.x - f.from.x, y: at.y - f.from.y });
+    const by = between(st, 1.5, AUSSIE.loose.rollMost);
+    return roam(st, at, { x: at.x + way.x * by, y: at.y + way.y * by }, 0.6, 1.4, 0);
+  }
+  for (const id of c.men) if (id !== c.winner || c.outcome === 'spoil') st.men[id]!.stunned = st.tick + ticks(id === c.loser && c.grab ? 0.8 : 0.45);
+  if (c.outcome === 'spoil') {
+    say(st, 'spoil', winner, at, { other: c.loser });
+    const w = anyWay(st);
+    const by = between(st, AUSSIE.mark.spoilLeast, AUSSIE.mark.spoilMost);
+    st.lastTouch = winner!.side;
+    return roam(st, at, { x: at.x + w.x * by, y: at.y + w.y * by }, 0.7, 1.2, 2.4);
+  }
+  if (c.outcome === 'drop') {
+    const over = c.men.find((id) => st.men[id]!.side !== loser!.side) ?? null;
+    say(st, 'drop', loser, at, { other: over });
+    return spill(st, at, 2, loser!.side);
+  }
+  const who = winner!;
+  who.body.vel = { x: who.body.vel.x * 0.4, y: who.body.vel.y * 0.4 };
+  if (c.outcome === 'gather') {
+    say(st, 'gather', who, at, { contested: c.contested });
+    return take(st, who, 'gather');
+  }
+  say(st, 'mark', who, at, { other: c.contested ? c.loser : null, contested: c.contested, grab: c.grab, intercept: who.side !== f.side, metres: f.metres });
+  take(st, who, 'mark');
+}
+
+export function settleRuck(st: AussieState, f: Flight): void {
+  const lands = f.t0 + f.ticks;
+  const h = manAt(st, 'home', 4);
+  const a = manAt(st, 'away', 4);
+  const [won, lost] = roll(st, ruckWins(h.ratings.ruck - a.ratings.ruck)) ? [h, a] : [a, h];
+  const mid = manAt(st, won.side, [5, 6][st.rng.int(0, 1)]!);
+  st.contest = {
+    kind: 'ruck', at: { ...f.to }, lands, men: [h.id, a.id], outcome: 'tap', winner: won.id, loser: lost.id, contested: true, grab: false,
+    tapTo: roll(st, AUSSIE.ruck.toHand) ? mid.id : null,
+  };
+  act(st, h, 'ruck', lands, { with: a.id });
+  act(st, a, 'ruck', lands, { with: h.id });
+}
+
+export function landRuck(st: AussieState, f: Flight): void {
+  const c = st.contest as Contest;
+  st.contest = null;
+  const won = st.men[c.winner!]!;
+  for (const id of c.men) st.men[id]!.stunned = st.tick + ticks(0.5);
+  say(st, 'tap', won, f.to, { other: c.tapTo ?? c.loser, away: c.tapTo !== null });
+  st.phase = { kind: 'play', start: st.tick };
+  if (c.tapTo === null) return spill(st, f.to, 4, won.side);
+  const mid = st.men[c.tapTo]!;
+  launch(st, { what: 'tap', from: f.to, to: { ...mid.body.pos }, ticks: ticks(0.4), peak: 1, lift0: 2.8, lift1: 1.1, by: won.id, side: won.side, target: mid.id, onTarget: true, metres: 5, result: null });
+  act(st, mid, 'receive', st.tick + ticks(0.4));
+}
+
+export function contestLoose(st: AussieState, at: Vec): void {
+  const l = AUSSIE.loose;
+  const ready = nearest(st.men.filter((m) => st.tick >= m.stunned && dist(m.body.pos, at) <= l.reach), at);
+  // The nearest one starts to bend as he gets there, so his hands are down when the ball is his.
+  const first = ready[0];
+  if (first && !(first.act && first.act.kind === 'gather') && dist(first.body.pos, at) <= l.reach) act(st, first, 'gather', st.tick + 5);
+  if (!first || dist(first.body.pos, at) > l.grab) return;
+  const three = ready.slice(0, 3);
+  const mates = (m: Man): number => three.filter((x) => x.side === m.side).length;
+  const chances = looseChances(three.map((m) => ({ id: m.id, metres: dist(m.body.pos, at), ground: m.ratings.ground, bonus: (mates(m) - 1) * l.extraAttacker })));
+  const id = draw(Object.fromEntries(chances.map((c) => [String(c.id), c.chance])), st.rng);
+  const m = st.men[Number(id)]!;
+  // He reaches for it: a step at most, never a jump.
+  const d = dist(m.body.pos, at);
+  const by = Math.min(0.35, d * 0.5) / Math.max(0.01, d);
+  m.body.pos = { x: m.body.pos.x + (at.x - m.body.pos.x) * by, y: m.body.pos.y + (at.y - m.body.pos.y) * by };
+  act(st, m, 'gather');
+  say(st, 'gather', m, at, { contested: three.some((x) => x.side !== m.side) });
+  take(st, m, 'gather');
+}
+

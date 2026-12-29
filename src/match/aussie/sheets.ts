@@ -11,7 +11,7 @@ export const POSITION_NAME: Record<Position, string> = {
 };
 
 export interface Stats { speed: number; strength: number; stamina: number; handling: number; kicking: number; footyIQ: number }
-export interface Footballer { name: string; position: Position; cm: number; stats: Stats }
+export interface Footballer { num: number; name: string; position: Position; cm: number; stats: Stats }
 
 /** A place on the magnet board, from the side's own goal line; `opponent` is the spot it stands on. */
 export interface Spot { name: string; short: string; position: Position; x: number; y: number; opponent: number }
@@ -59,17 +59,23 @@ export function ratingsAt(f: Footballer, spot: Position): Ratings {
   };
 }
 
+/** A sleeveless guernsey, short shorts and long socks. Colours are 0xrrggbb. */
+export type Guernsey = 'sash' | 'vee' | 'hoops' | 'stripes' | 'yoke' | 'plain';
+export interface Kit { design: Guernsey; main: number; trim: number; /** The number on his back. */ ink: number; shorts: number; socks: number; sockTrim: number }
+
 export interface TeamSheet {
   id: string;
   name: string;
   short: string;
-  colours: readonly [string, string];
+  kit: Kit;
+  /** One line for the menu: what they are like. */
+  about: string;
   /** Twelve men, each starting on the spot with his index. */
   men: readonly Footballer[];
 }
 
-const man = (name: string, position: Position, cm: number, speed: number, strength: number, stamina: number, handling: number, kicking: number, footyIQ: number): Footballer =>
-  ({ name, position, cm, stats: { speed, strength, stamina, handling, kicking, footyIQ } });
+const man = (num: number, name: string, position: Position, cm: number, speed: number, strength: number, stamina: number, handling: number, kicking: number, footyIQ: number): Footballer =>
+  ({ num, name, position, cm, stats: { speed, strength, stamina, handling, kicking, footyIQ } });
 
 /**
  * The first-Saturday matchup from the whole-game plan: your best player is a key defender
@@ -78,46 +84,50 @@ const man = (name: string, position: Position, cm: number, speed: number, streng
  */
 export const TEAMS: Record<string, TeamSheet> = {
   local: {
-    id: 'local', name: 'Coolibah Flat', short: 'COO', colours: ['#f2c230', '#1d2a57'],
+    id: 'local', name: 'Coolibah Flat', short: 'COO', about: 'One great mark, eleven honest triers.',
+    kit: { design: 'sash', main: 0xf2c230, trim: 0x1d2a57, ink: 0x1d2a57, shorts: 0x1d2a57, socks: 0x1d2a57, sockTrim: 0xf2c230 },
     men: [
-      man('Walsh', 'key-defender', 198, 57, 80, 62, 84, 66, 68),
-      man('Doolan', 'key-defender', 193, 54, 63, 60, 58, 55, 60),
-      man('Pike', 'small-defender', 180, 66, 50, 64, 60, 58, 60),
-      man('Rahimi', 'small-defender', 183, 68, 48, 66, 61, 64, 62),
-      man('Osborne', 'ruck', 202, 48, 68, 60, 57, 50, 60),
-      man('Tran', 'midfielder', 181, 67, 54, 70, 66, 63, 66),
-      man('Kelleher', 'midfielder', 184, 64, 58, 68, 62, 62, 64),
-      man('Bishop', 'wing', 182, 72, 46, 72, 60, 64, 58),
-      man('Nolan', 'small-forward', 176, 70, 45, 62, 63, 62, 62),
-      man('Farr', 'small-forward', 179, 67, 47, 60, 60, 63, 60),
-      man('Mercer', 'key-forward', 192, 57, 60, 58, 60, 62, 58),
-      man('Hogan', 'key-forward', 194, 52, 57, 56, 47, 54, 54),
+      man(5, 'Walsh', 'key-defender', 198, 57, 80, 62, 84, 66, 68),
+      man(12, 'Doolan', 'key-defender', 193, 54, 63, 60, 58, 55, 60),
+      man(17, 'Pike', 'small-defender', 180, 66, 50, 64, 60, 58, 60),
+      man(24, 'Rahimi', 'small-defender', 183, 68, 48, 66, 61, 64, 62),
+      man(20, 'Osborne', 'ruck', 202, 48, 68, 60, 57, 50, 60),
+      man(8, 'Tran', 'midfielder', 181, 67, 54, 70, 66, 63, 66),
+      man(3, 'Kelleher', 'midfielder', 184, 64, 58, 68, 62, 62, 64),
+      man(14, 'Bishop', 'wing', 182, 72, 46, 72, 60, 64, 58),
+      man(33, 'Nolan', 'small-forward', 176, 70, 45, 62, 63, 62, 62),
+      man(27, 'Farr', 'small-forward', 179, 67, 47, 60, 60, 63, 60),
+      man(9, 'Mercer', 'key-forward', 192, 57, 60, 58, 60, 62, 58),
+      man(31, 'Hogan', 'key-forward', 194, 52, 57, 56, 47, 54, 54),
     ],
   },
   mallee: {
-    id: 'mallee', name: 'Mallee Towers', short: 'MAL', colours: ['#8e1f3b', '#f4f1e6'],
+    id: 'mallee', name: 'Mallee Towers', short: 'MAL', about: 'Long kicks to tall men, and a pest at their feet.',
+    kit: { design: 'vee', main: 0x8e1f3b, trim: 0xf4f1e6, ink: 0xf4f1e6, shorts: 0xf4f1e6, socks: 0x8e1f3b, sockTrim: 0xf4f1e6 },
     men: [
-      man('Grange', 'key-defender', 195, 53, 64, 60, 60, 56, 60),
-      man('Sutter', 'key-defender', 192, 56, 62, 60, 59, 57, 60),
-      man('Lyle', 'small-defender', 181, 66, 50, 64, 59, 58, 59),
-      man('Amato', 'small-defender', 180, 67, 49, 64, 60, 60, 60),
-      man('Whelan', 'ruck', 204, 47, 67, 60, 56, 52, 60),
-      man('Dunne', 'midfielder', 183, 64, 58, 68, 62, 61, 63),
-      man('Sato', 'midfielder', 179, 68, 50, 70, 64, 62, 64),
-      man('Craig', 'wing', 184, 70, 48, 72, 59, 62, 58),
-      man('Vella', 'small-forward', 174, 78, 46, 66, 76, 64, 68),
-      man('Boyd', 'small-forward', 180, 66, 48, 60, 59, 61, 59),
-      man('Rourke', 'key-forward', 191, 58, 58, 58, 57, 60, 57),
-      man('Stamatis', 'key-forward', 200, 54, 74, 58, 74, 64, 62),
+      man(2, 'Grange', 'key-defender', 195, 53, 64, 60, 60, 56, 60),
+      man(16, 'Sutter', 'key-defender', 192, 56, 62, 60, 59, 57, 60),
+      man(29, 'Lyle', 'small-defender', 181, 66, 50, 64, 59, 58, 59),
+      man(11, 'Amato', 'small-defender', 180, 67, 49, 64, 60, 60, 60),
+      man(22, 'Whelan', 'ruck', 204, 47, 67, 60, 56, 52, 60),
+      man(7, 'Dunne', 'midfielder', 183, 64, 58, 68, 62, 61, 63),
+      man(4, 'Sato', 'midfielder', 179, 68, 50, 70, 64, 62, 64),
+      man(18, 'Craig', 'wing', 184, 70, 48, 72, 59, 62, 58),
+      man(1, 'Vella', 'small-forward', 174, 78, 46, 66, 76, 64, 68),
+      man(25, 'Boyd', 'small-forward', 180, 66, 48, 60, 59, 61, 59),
+      man(10, 'Rourke', 'key-forward', 191, 58, 58, 58, 57, 60, 57),
+      man(23, 'Stamatis', 'key-forward', 200, 54, 74, 58, 74, 64, 62),
     ],
   },
   even: {
-    id: 'even', name: 'Level Sixties', short: 'LVL', colours: ['#2f7dd1', '#ffffff'],
-    men: SPOTS.map((s, i) => man(`Sixty ${i + 1}`, s.position, 190, 60, 60, 60, 60, 60, 60)),
+    id: 'even', name: 'Level Sixties', short: 'LVL', about: 'Sixty at everything. For testing.',
+    kit: { design: 'hoops', main: 0x2f7dd1, trim: 0xffffff, ink: 0xffffff, shorts: 0x14284d, socks: 0x2f7dd1, sockTrim: 0xffffff },
+    men: SPOTS.map((s, i) => man(i + 1, `Sixty ${i + 1}`, s.position, 190, 60, 60, 60, 60, 60, 60)),
   },
   even2: {
-    id: 'even2', name: 'Square Sixties', short: 'SQR', colours: ['#e2572b', '#201a2b'],
-    men: SPOTS.map((s, i) => man(`Square ${i + 1}`, s.position, 190, 60, 60, 60, 60, 60, 60)),
+    id: 'even2', name: 'Square Sixties', short: 'SQR', about: 'Sixty at everything, in orange.',
+    kit: { design: 'stripes', main: 0xe2572b, trim: 0x201a2b, ink: 0xffffff, shorts: 0x201a2b, socks: 0x201a2b, sockTrim: 0xe2572b },
+    men: SPOTS.map((s, i) => man(i + 1, `Square ${i + 1}`, s.position, 190, 60, 60, 60, 60, 60, 60)),
   },
 };
 export const DEFAULT_HOME = 'local';
