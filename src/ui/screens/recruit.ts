@@ -100,7 +100,7 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
    wraps its second line. */
 @container recruit-head (max-width: 760px) {
   .nrl-recruit-row { gap: 4px 6px; }
-  .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding: 0 8px; letter-spacing: 0.04em; }
+  .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { padding: 0 6px; letter-spacing: 0.02em; }
   .nrl-recruit .nrl-recruit-head .nrl-recruit-which-count { margin-left: 3px; }
   .nrl-recruit-gauges { gap: 4px 10px; }
   .nrl-recruit-gauge { min-width: 4.5rem; }
@@ -181,6 +181,10 @@ html[data-text-size] .nrl-recruit { --nrl-recruit-cols: 30px minmax(0, 1fr) 2.6r
 }
 /* The smallest phones (640 and 667 wide): no smaller than Normal's, and still two rows. */
 @container recruit-head (max-width: 530px) {
+  /* Three squad tabs and five positions beside the gauges: the words give a little so the row holds. */
+  .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { padding-inline: 1px; font-size: 0.72rem; letter-spacing: 0; }
+  .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg { padding-inline: 0; }
+  html[data-text-size="larger"] .nrl-recruit .nrl-recruit-head .nrl-recruit-row:first-child .nrl-seg > .nrl-btn { font-size: 0.65rem; }
   html[data-text-size="large"] .nrl-recruit .nrl-recruit-head .nrl-seg > .nrl-btn { font-size: 0.72rem; }
   html[data-text-size="large"] .nrl-recruit-gauge-label { font-size: 0.55rem; gap: 4px; letter-spacing: 0.02em; }
   html[data-text-size="large"] .nrl-recruit-gauge-label > b { font-size: 0.65rem; }

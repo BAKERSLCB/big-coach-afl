@@ -174,7 +174,7 @@ export function buildFacility(defId: FacilityDefId, x: number, y: number): Place
   const placed = addFacility(defId, x, y, 1, price);
   if (placed) {
     offerBuild(placed, price);
-    bus.emit('facility:built', undefined);
+    bus.emit('facility:built', placed);
   }
   return placed;
 }

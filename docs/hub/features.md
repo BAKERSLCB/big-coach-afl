@@ -1,6 +1,6 @@
 # Features
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 What's in the game, with the PR that added each.
 
@@ -71,6 +71,10 @@ What's in the game, with the PR that added each.
 - Android test APK ([PR](https://github.com/ch-leon/nrl-sim/pull/394)); CI ([PR](https://github.com/ch-leon/nrl-sim/pull/442))
 
 ## Recently added
+
+- **Know what just opened.** Put up a building and a card says what you can now do, such as the Coach's Office's four match calls and its kicking drill, with one button that takes you there. **Undo build** sits on the same card. Cards also say when new buildings can go up and when set plays open. [Now open cards](../specs/reward-moments.md#now-open)
+- **Hire a coach and buy his plays in one place.** MATCHDAY ▸ Plays shows the four attack coaches, then the plays your coach teaches, with the ones you own at the top. A play you buy goes straight into the match if one of your three places is free. **Change coach** lets him go and keeps the plays.
+- **Staff is a tab in Squad**, beside Recruit. The board's goals are at the top of SEASON ▸ Ladder. The Staff & Board tile and the separate Playbook screen are gone.
 
 - **Sponsor cards stop covering each other.** On a phone, a sponsor with a longer card had its price hidden under the row below. Each row now grows to fit its tallest card, and picking a card on a part-scrolled list brings its top edge back into view.
 - **Pick who trains on the pitch.** Choose a drill and tap **Run drill**, then tap up to three faces on the matchday field, bench or reserves. Each card shows the stat now and what he’d gain. Got enough Protein left? **Run again** sends the same blokes back out. [How drills work](../specs/club-loop-stage-1.md#on-screen-965)
@@ -378,7 +382,7 @@ What's in the game, with the PR that added each.
 
 - **What won it.** The match report now says what a special or a trait did. After the lessons and before the two sides, up to three rows, each a small card, a verdict and a line from Mick: a special that came off (your own call first), then the trait credited most often. A rival's special that came off comes up as What cost it. A match with neither shows no section. The lent-gear row waits for its own follow-up now that gear reaches the match. [#1585](https://github.com/ch-leon/nrl-sim/issues/1585)
 
-- **The board wants.** The top of SEASON ▸ Ladder lists every board goal from round 1, each On track, At risk or Off track; tap one to see where you stand ("You're 11th on 14 pts; 8th has 20. 4 rounds left."). Board patience, Card Week strikes and, in Roguelite, the academy goal sit in the same block. The same block is Staff & Board's Board segment once it opens at round 4, and the Staff & Board tile now names the worst goal ("Top 4 · at risk") instead of board patience. [#1379](https://github.com/ch-leon/nrl-sim/issues/1379)
+- **The board wants.** The top of SEASON ▸ Ladder lists every board goal from round 1, each On track, At risk or Off track; tap one to see where you stand ("You're 11th on 14 pts; 8th has 20. 4 rounds left."). Board patience, Card Week strikes and, in Roguelite, the academy goal sit in the same block. The same block was Staff & Board's Board segment until 29 December 2026, and the Staff & Board tile now names the worst goal ("Top 4 · at risk") instead of board patience. [#1379](https://github.com/ch-leon/nrl-sim/issues/1379)
 
 - **Club honours.** See your captain celebrate a minor premiership beside the shield. History shows the trophies, the season you won them and the Gold Laces when you earned them. The Champions Series has its own banner. ([#1431](https://github.com/ch-leon/nrl-sim/issues/1431))
 
@@ -400,7 +404,7 @@ What's in the game, with the PR that added each.
 
 - **Compare squad portraits in a developer build.** Use `?portraitTrial=game` for the earlier portraits. Remove it to see the match faces in the squad list, cards and player details. Names, stats and card sizes stay in place. [#1413](https://github.com/ch-leon/nrl-sim/issues/1413)
 
-- **Five tabs on the dock.** SQUAD (Players · Recruit), TRAINING (Drills · Kit bag, with the free weekly focus at the top), MATCHDAY (Lineup · Game plan · Plays), SEASON (Events · Fixtures · Ladder · History) and CLUB (Build first, then the money and the people). The grounds are home: tap the open tab again to go back. Guide, Settings and Save & quit are under ⚙, top right. Squad's ⋯ tray and the Plan and Plays dialogs are gone; Coach calls and the Playbook open from Game plan and Plays. Analytics: `tab_viewed` now names these five, `club` is the CLUB sheet and the grounds send none. [#1377](https://github.com/ch-leon/nrl-sim/issues/1377)
+- **Five tabs on the dock.** SQUAD (Players · Recruit · Staff), TRAINING (Drills · Kit bag, with the free weekly focus at the top), MATCHDAY (Lineup · Game plan · Plays), SEASON (Events · Fixtures · Ladder · History) and CLUB (Build first, then the money and the people). The grounds are home: tap the open tab again to go back. Guide, Settings and Save & quit are under ⚙, top right. Squad's ⋯ tray and the Plan and Plays dialogs are gone; Coach calls opens from Game plan. Analytics: `tab_viewed` now names these five, `club` is the CLUB sheet and the grounds send none. [#1377](https://github.com/ch-leon/nrl-sim/issues/1377)
 
 - **Card Week recovery and boosters.** Weekly recovery and Ice baths each show the three most tired players per pitch lane and count anyone else who recovered. Booster text stays clear of the fitness dot and the captain and kicker badge on phones. Lineup announces the booster fixture once. [#1470](https://github.com/ch-leon/nrl-sim/issues/1470)
 - **Seven training drills.** Chase a loaded ute, ricochet a pass off the wall or skim a wheelie bin lid with a punt. Watch the squad strain to lift crates, run out of puff on the stairs, stand and nod along to Gaz’s replay and shiver in the ice baths. Each drill runs for 3.3 seconds. Skip opens the gains immediately. The same runners appear in training and matches. ([#1428](https://github.com/ch-leon/nrl-sim/issues/1428))
@@ -685,7 +689,7 @@ What's in the game, with the PR that added each.
 - **The Long Lunch in Sponsors.** Office ▸ Sponsors shows how to earn a lunch invitation. When one arrives, the sponsor’s row shows the deadline and opens the offer directly. The Missions screen lists the businesses that can ask and what they need. [#1085](https://github.com/ch-leon/nrl-sim/pull/1085)
 
 - **Decisions and player traits as cards.** Tap a choice to answer, with its price, sure effects, risk and default in view. On the player page, Traits shows the headline trait, level pips and what to look for on the pitch. [#1122](https://github.com/ch-leon/nrl-sim/pull/1122)
-- **Staff and Playbook cards.** Pick a Staff card to see the appointment fee and wage, then hire or release from the bar. In the Playbook, pick a play to see who it needs and buy it or take it into the match. [PR #1121](https://github.com/ch-leon/nrl-sim/pull/1121)
+- **Staff and Playbook cards.** Pick a Staff card to see the appointment fee and wage, then hire or release from the bar. On Plays, pick a play to see who it needs and buy it. [PR #1121](https://github.com/ch-leon/nrl-sim/pull/1121)
 - **Missions and outreach days as cards.** Pick a card to see its terms and why it might have to wait. Send someone from the Missions bar or book a day from the Supporters bar. [PR #1130](https://github.com/ch-leon/nrl-sim/pull/1130)
 - **Missions and Supporters stay tappable under notices.** When queued club notices appear, the sheets leave room for their Send and Book day actions. The notices remain tappable, and the space returns when they are dismissed. [#1504](https://github.com/ch-leon/nrl-sim/issues/1504)
 

@@ -85,6 +85,18 @@ export function undoNow(now = Date.now()): boolean {
   return true;
 }
 
+/**
+ * Keep the open offer from running out while a card carries its Undo (ui/rewardMoment.ts).
+ * Returns the release, which puts its deadline back.
+ */
+export function holdUndo(): () => void {
+  const o = currentOffer();
+  if (!o) return () => {};
+  const { expiresAt } = o;
+  o.expiresAt = Infinity;
+  return () => { o.expiresAt = expiresAt; };
+}
+
 /** Keep what was done: the offer ends without reverting (Advance Week, a match). */
 export function commitUndo(): void {
   open = null;

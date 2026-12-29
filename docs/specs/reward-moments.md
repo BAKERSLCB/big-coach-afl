@@ -27,6 +27,25 @@ in full colour for a beat, then goes grey and struck through.
 Gear that comes with a cup tie, a mission, a contest or the minor premiership shows on that
 card, not twice. News still records everything.
 
+## Now open
+
+Status: decided and built, 29 December 2026. A coach built a Coach's Office and couldn't tell what it had opened.
+
+The same gold card says what the club can now do, with one button that goes there:
+
+| What opened | Tiles | Button |
+| --- | --- | --- |
+| A new building | Its match calls, drills, sponsor signs, scouting trips, supporter days and missions | See calls, Open Recruit, Open Sponsors, Open Supporters or Open Drills |
+| New buildings the club may put up, when the week settles | Each building and its price | Open Build |
+| Set plays, at league round 4 | Attack coaches and their lowest fee, plays to buy, the other staff | Open Plays |
+
+- The Academy and the Medical Bay open nothing to tap, so they keep the plain toast.
+- A new building's card comes up as the building lands. It carries **Undo build**, and the five seconds wait while the card is up.
+- An upgrade gets no card. The popup you upgrade from already names what the next level opens.
+- Finance and Contracts are always open, so their notices stay toasts. Card Week careers build and hire from cards and get none of these.
+- The They've Got a Song Now milestone's card also names the Razzle coach and Karaoke Night.
+- The code is `src/ui/nowOpen.ts`.
+
 ## Before the match
 
 An Open Cup tie says it's a knockout in four places: Play Week ("Cup knockout · away"),

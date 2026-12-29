@@ -17,6 +17,7 @@ import { DEFAULT_PLAYER_COLORS } from '../../config';
 import { playersWithSpendablePoints } from '../../systems/training';
 import { ensurePlayerTableStyles, fitChips, posShort, tableRow, traitChips, whoCell } from '../playerTable';
 import { openRecruitScreen } from './recruit';
+import { openStaffScreen } from './board';
 import { openSpendPointsScreen, type SpendOrigin } from './spendPoints';
 import { openPlayerPage, positionLabel, squadNumbers } from './player';
 import { capTotals, contractActionView } from '../../systems/cap';
@@ -42,11 +43,12 @@ import { gearIcon } from '../clubLoop';
 import { ensureDrillStyles } from './drills';
 import { appendFatigueBar, FATIGUE_LEGEND } from '../weeklyFatigue';
 
-export type SquadTab = 'squad' | 'recruit';
-/** SuperCOOKED 30: Players and Recruit, the screen's main switch (orange), SQUAD's segments (#1377). */
+export type SquadTab = 'squad' | 'recruit' | 'staff';
+/** SuperCOOKED 30: Players, Recruit and Staff, the screen's main switch (orange), SQUAD's segments (#1377). */
 const SQUAD_TABS: readonly { id: SquadTab; label: string; title: string }[] = [
   { id: 'squad', label: 'Players', title: 'Your players: Cards or List' },
   { id: 'recruit', label: 'Recruit', title: 'Free agents' },
+  { id: 'staff', label: 'Staff', title: 'Who runs the club behind the players' },
 ];
 
 /** The summary's wage line (#1647): the salary cap used, as Finance puts it. Wages never touch the cash. */
@@ -55,11 +57,11 @@ export function squadCapText(used: number, cap: number): string {
 }
 
 /**
- * PLAYERS / RECRUIT: the segmented control at the left of the sheets' header row. Players
- * opens the coach's preferred view; the dock lights SQUAD for both.
+ * PLAYERS / RECRUIT / STAFF: the segmented control at the left of the sheets' header row. Players
+ * opens the coach's preferred view; the dock lights SQUAD for all three.
  */
 export function squadTabs(selected: SquadTab): HTMLElement {
-  return segmented(SQUAD_TABS, selected, (id) => (id === 'recruit' ? openRecruitScreen() : openSquadScreen()),
+  return segmented(SQUAD_TABS, selected, (id) => (id === 'recruit' ? openRecruitScreen() : id === 'staff' ? openStaffScreen() : openSquadScreen()),
     { class: 'nrl-sq-tabs', label: 'Squad', main: true }).el;
 }
 

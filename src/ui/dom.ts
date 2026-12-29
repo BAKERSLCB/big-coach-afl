@@ -525,7 +525,7 @@ export const DOUBLE_TAP = { ms: 400, px: 32 } as const;
 
 /**
  * Double-tap guard (#598), opt-in: put it on the node whose content a tap redraws
- * (Recruit's list, Staff's list, the facility card, the Playbook's body). A tap
+ * (Recruit's list, Staff's list, the facility card, Plays' body). A tap
  * that signs or hires redraws the list, a different action then sits under the
  * finger, and the second tap of a double tap fired it: SIGN signed the next
  * player, HIRE turned into RELEASE. So a click is dropped when it lands within

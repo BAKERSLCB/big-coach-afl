@@ -35,9 +35,9 @@ There is no home tab. The grounds are home: tapping the open tab again closes it
 |---|---|---|
 | **SQUAD** | Players · Recruit | Squad list and Recruit. The ⋯ tray and the Training button go. The view switch (Pitch / Cards / List) loses Pitch, which is now MATCHDAY ▸ Lineup. The stat-points number badge on the tab stays. |
 | **TRAINING** | Drills · Kit bag | Drills is a new screen that opens in every mode. The weekly focus buttons (from the ⋯ tray and the Training dialog) are at its top. Below them, only when the club loop is on, is the Drills screen's content. `openDrillsScreen` and `openKitBagScreen` open nothing outside the club loop (`drills.ts:70`, `kitBag.ts:32`), so neither can be the tab's screen on its own. The Kit bag segment shows only when the club loop is on. |
-| **MATCHDAY** | Lineup · Game plan · Plays | Lineup (today Squad's pitch view). Game plan and Plays are today pop-ups (`openPlanSheet`, `openPlaysSheet`, `src/ui/screens/lineup.ts:768`, `:826`) and become screens. Game plan gets a "Coach calls ▸" link (new; it opens the Coach calls screen); Plays keeps its "Playbook ▸" link. |
+| **MATCHDAY** | Lineup · Game plan · Plays | Lineup (today Squad's pitch view). Game plan and Plays are today pop-ups (`openPlanSheet`, `openPlaysSheet`, `src/ui/screens/lineup.ts:768`, `:826`) and become screens. Game plan gets a "Coach calls ▸" link (new; it opens the Coach calls screen); Plays kept its "Playbook ▸" link until 29 December 2026 (see [Plays and staff](#plays-and-staff-29-december-2026)). |
 | **SEASON** | Events · Fixtures · Ladder · History | Events is a new screen that opens in every mode. The event list (`src/ui/eventOpportunities.ts`: skills camp, contests, Open Cup; today a pop-up from the grounds) is at its top. Below it, only when the club loop is on, are the Missions screen's sections (`src/ui/screens/missions.ts`: who's away, offers, receipts). `openMissionsScreen` opens nothing outside the club loop (`missions.ts:243`), so it can't be the tab's screen on its own. Fixtures and Ladder (today LEAGUE). History (today an Office tile). |
-| **CLUB** | A tile sheet like today's Office: Build · Sponsors · Supporters · Finance · Staff & Board · Contracts · Kit & colours | Build (today a tab) plus the business tiles that are already in OFFICE. Status lines, locks, `shown` rules and the `FEATURES.cosmeticKits` flag on Kit & colours carry over. |
+| **CLUB** | A tile sheet like today's Office: Build · Sponsors · Supporters · Finance · Contracts · Kit & colours (Staff & Board too until 29 December 2026) | Build (today a tab) plus the business tiles that are already in OFFICE. Status lines, locks, `shown` rules and the `FEATURES.cosmeticKits` flag on Kit & colours carry over. |
 
 OFFICE's other tiles leave it: Coach calls and Playbook go behind their MATCHDAY links, History to SEASON, News to the ✉ inbox, and Guide, Settings and Save & quit to the ⚙ menu.
 
@@ -69,7 +69,7 @@ Each tab can show the existing dot (`setDot`) when something there wants a look:
 3. **The board's goals sit where you'd look for them.** A "The board wants" block lists every objective that `boardChip` draws from, with its state (On track / At risk / Off track) and its detail line on tap. It sits at the top of SEASON ▸ Ladder, behind the Board chip of the line over the ladder since #1651 (the chip says the worst state and shows patience as pips), and in CLUB ▸ Staff & Board. Card Week strikes and patience, and the Roguelite academy goal, go in the same block. The Staff & Board tile's status line names the worst goal ("Top 4 · at risk", attention style when at risk or off track) instead of board patience. While Staff & Board is locked (until round 4, `src/systems/screenUnlocks.ts:10`), the tile shows its lock reason as today, and the Ladder is the place to see the goals.
 4. **Every screen gets its own key, and one home.**
    - Drills, Kit bag and Missions open today under the key `'squad'` (`drills.ts:245`, `kitBag.ts:175`, `missions.ts:533`). They get their own hidden keys, `drills`, `kitbag` and `missions`, so TRAINING and SEASON can claim them with `holds`. Game plan and Plays get `plan` and `plays`, SEASON ▸ Events gets `events`, and TRAINING ▸ Drills, the screen that opens in every mode, gets `training`.
-   - Each tab registers under its first segment's key and holds the rest: `squad` (holds `recruit`), `training` (holds `drills`, `kitbag`), `lineup` labelled MATCHDAY (holds `plan`, `plays`), `events` labelled SEASON (holds `missions`, `fixtures`, `ladder`, `history`), and the tile sheet `office` labelled CLUB.
+   - Each tab registers under its first segment's key and holds the rest: `squad` (holds `recruit`, `staff`), `training` (holds `drills`, `kitbag`), `lineup` labelled MATCHDAY (holds `plan`, `plays`), `events` labelled SEASON (holds `missions`, `fixtures`, `ladder`, `history`), and the tile sheet `office` labelled CLUB.
    - Shortcuts stay but land on the new home: a player's Gear row opens TRAINING ▸ Kit bag; a Build facility's "Open Drills" opens TRAINING ▸ Drills; the money slot opens CLUB ▸ Finance; a mission in News opens SEASON ▸ Events.
    - `nav.open(id)` and `ui:openScreen` keep working for every key, old and new.
    - Internal ids: the CLUB tile sheet keeps the internal id `office` (and `[data-nav-more]`), because `club` is `HOME_ID`, the grounds. The tab's label is CLUB.
@@ -139,6 +139,17 @@ Each PR updates `docs/hub/features.md` under **Recently added**, fills in its ro
 | [#1377](https://github.com/ch-leon/nrl-sim/issues/1377) | Dock tabs and segments | [#1549](https://github.com/ch-leon/nrl-sim/pull/1549) | Shipped |
 | [#1378](https://github.com/ch-leon/nrl-sim/issues/1378) | Clear grounds and the inbox | [#1550](https://github.com/ch-leon/nrl-sim/pull/1550) | Shipped |
 | [#1379](https://github.com/ch-leon/nrl-sim/issues/1379) | Board goals block | [#1593](https://github.com/ch-leon/nrl-sim/pull/1593) | Shipped |
+
+## Plays and staff (29 December 2026)
+
+Status: decided and built. A coach put up a Coach's Office, thought it opened set plays, and took eleven taps from there to buy the first one: Plays, Playbook, Staff & Board, back again, then the play. They picked this layout from mock-ups.
+
+- **MATCHDAY ▸ Plays is one screen.** The plays owned sit at the top as rows, ticked in the order taken. Under them are the four attack coaches to hire or, with a coach, his plays to buy. A bought play is taken if one of the three places is free. The Playbook screen is gone. From the "Set plays" card, the first play is five taps.
+- **Staff is SQUAD's third segment**, beside Recruit. The empty attack coach's job there opens Plays, so he is hired in one place. Before league round 4 the cards show, locked, with when they open.
+- **The board's goals are only on SEASON ▸ Ladder**, which is open from round 1. Rule 3's second copy, the Staff & Board tile and its status line are gone. The advice line about a goal in trouble opens the Ladder.
+- **What opened gets a card** ([Now open](reward-moments.md#now-open)).
+
+Where this differs from the rules and notes on this page about Staff & Board or the Playbook, this section wins.
 
 ## Calls made without Leon
 

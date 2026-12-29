@@ -357,12 +357,11 @@ export function objectiveLine(o: Objective, state: GameState): string {
 }
 
 // ── Objective risk (#368) ────────────────────────────────────────────────────
-// How each pending objective stands mid-season, for "The board wants" on the Ladder and
-// Staff & Board (#1379). A read only: objectives are still judged at season end.
+// How each pending objective stands mid-season, for "The board wants" on the Ladder (#1379). A read only: objectives are still judged at season end.
 
 export type ObjectiveRisk = 'on-track' | 'at-risk' | 'off-track';
 
-/** The word the hub and Staff & Board show for each risk. */
+/** The word the goals block shows for each risk. */
 export const RISK_WORD: Readonly<Record<ObjectiveRisk, string>> = {
   'on-track': 'On track', 'at-risk': 'At risk', 'off-track': 'Off track',
 };
