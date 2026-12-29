@@ -54,7 +54,11 @@ Open `?artTrial=88#lab?seed=31&tick=547` with the default sides and settings. Mu
 | 236 | 910–991 | A bounce into touch beyond the corner gets a cross at the exit and a 20 m restart. |
 | 1 | 43–120, 580–645, 3939–3951 | One receiver, a pair under a cross-field kick, then a spill that leaves the hands and bounces away. |
 | 1 | 2368–2416, 3309–3357 | A successful conversion and a miss at the opposite end. Watch the judges through the decision. |
+| 13 | [7403–7608](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=13&tick=7403) | After the corner try, follow the kicker to his mark. Watch the drop, the ball and both judges. |
+| 2 | [5398–5616](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=2&tick=5398), [7916–8132](https://ch-leon.github.io/nrl-sim/?artTrial=88#lab?seed=2&tick=7916) | Try the two wide conversions at opposite ends on a short landscape phone. |
 | 40, 192 | 4738–4789, 5665–5716 | A field goal and a miss. The miss also goes dead and gets one ruling mark. |
 | 106 | 6788–6804 | A closing defender blocks the kick at 6789. Follow the loose ball back to the pickup. |
 
 Open the link directly at tick 567 and compare it with a pause there. Wheel or pinch during the flight to check manual framing. In a watched match, replay a kick and check the live clock and fade resume where they stopped. The replay can show the catch or crossing on its last frame without extending the clip or repeating a contact sound.
+
+With the regular Lab tools collapsed, a kicker may start or walk more than a screen away from the posts. The camera keeps his whole body in picture through the strike and follow-through. The posts can go out of view during the approach. Follow the ball off the boot as the camera eases towards the flags and look for both judges at the decision. The shot leaves room for a phone notch on either side and keeps the call clear of the bottom edge. A drag or manual zoom takes priority. [Phone check #2093](https://github.com/ch-leon/nrl-sim/issues/2093).
