@@ -35,6 +35,8 @@ import { hasStructuralCalendar, sameFixtureIdentity } from '../../systems/compet
 import { preferredCardOffer } from '../../systems/cardWeek';
 import { openLastMatchImpact } from './lastMatchImpact';
 import { readFullTimeLadder, showFullTimeLadder } from './fullTimeLadder';
+import { offerHighlights } from './matchHighlights';
+import type { FullTimeHighlights } from '../../match/view/fullTimeHighlights';
 import { CARD_MOTION } from '../tokens';
 import { lossReasons, type LossReason, type ReasonScreen } from '../../systems/lossReasons';
 import { el, button, mount, openModal, closeModal, closeScreen, activeScreen, dialogOpen, getRoot } from '../dom';
@@ -390,10 +392,12 @@ function countUpScore(pts: HTMLElement, first: number, second: number): void {
 
 /** How Back to Club leaves the match (MatchScene sets it; nothing in the soak). */
 let fullTimeExit: (() => void) | null = null;
+let watched: { readonly fullTimeHighlights: FullTimeHighlights | undefined } | undefined;
 
 /** The match scene's way back to the club, for the full-time card and the report. Null when it goes. */
-export function setFullTimeExit(fn: (() => void) | null): void {
+export function setFullTimeExit(fn: (() => void) | null, playback?: typeof watched): void {
   fullTimeExit = fn;
+  watched = playback;
 }
 
 function backToClub(): void {
@@ -652,6 +656,9 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
     ...(!finals && !cup && line ? [line] : []), chips, ...(mission ? [mission.row] : []), ...(potm ? [potm] : []), el('div', { class: 'nrl-ft-actions' }, report, back));
   const wrap = el('div', { class: 'nrl-mo-ft', attrs: { role: 'dialog', 'aria-label': `Full time, ${r.round}` } }, card);
   mount(wrap);
+  const highlights = watched?.fullTimeHighlights;
+  const stopHighlights = highlights?.clips.length && sameFixtureIdentity(highlights.fixture, fixture)
+    ? offerHighlights(wrap, chips, highlights, r.home.name, r.away.name, revealLadderWhenReady) : undefined;
 
   let offWeek: (() => void) | undefined;
   let opened = false;
@@ -706,6 +713,7 @@ export function showFullTime(r: MatchReport, result: MatchResult, fixture: Fixtu
   if (beatMs > 0) endBeat = holdForBeat(wrap, beatMs, open);
   else open();
   closeWithMatch(wrap, () => {
+    stopHighlights?.();
     opened = true;
     endBeat?.(true);
     mission?.off();
