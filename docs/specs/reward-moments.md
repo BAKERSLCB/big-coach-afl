@@ -82,7 +82,7 @@ the first line of the cup's entry terms. The prize quoted is the one the tie pay
   played during the skip isn't on that card. Player builds have no multi-week skip.
 - Escape, Android's Back or a tap outside closes the card.
 - A finished mini mission shows a prize only when the save records that it was given.
-- It waits for a match, another dialog, an open screen or the tutorial to finish.
+- It waits for a match, another dialog, an open screen, the ⚙ or More menu, or the tutorial to finish.
 - Cards from the season's last week wait behind the season review and the league choice, and
   open on the grounds once the next season starts. Opening another career drops them.
 - With Reduce Motion the card is still, and says the same things.

@@ -245,6 +245,23 @@ describe('the card', () => {
     off();
   });
 
+  it.each(['nrl-gear-menu', 'nrl-nav-sheet'])('waits while the coach has a menu open (%s)', menuClass => {
+    vi.useFakeTimers();
+    const before = { ...getState(), week: 1 };
+    setState({ week: 2, squad: getState().squad.map(p => ({ ...p, traits: [] })), unlocks: { facilities: [], screens: ['staff'] } });
+    const menu = document.createElement('div');
+    menu.className = menuClass;
+    document.body.append(menu);
+    const off = initRewardMoments();
+    bus.emit('league:fixtures-settled', { before, after: getState() });
+    vi.advanceTimersByTime(2000);
+    expect(dialogOpen()).toBe(false);
+    menu.hidden = true;
+    vi.advanceTimersByTime(500);
+    expect(document.querySelector('[data-reward-moment]')?.getAttribute('data-reward-moment')).toBe('screen:staff');
+    off();
+  });
+
   it('opens the salary cap card as the club goes up a league', () => {
     vi.useFakeTimers();
     setState({ settings: { ...getState().settings, openingsSeen: [] }, squad: getState().squad.map(p => ({ ...p, traits: [] })), unlocks: { facilities: [], screens: [] } });

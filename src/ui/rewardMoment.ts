@@ -102,12 +102,17 @@ export function rewardMomentsOpen(): boolean {
   return dialogOpen() && !!card?.isConnected;
 }
 
+/** The ⚙ menu or the More sheet is open: a card would shut it under the coach's thumb. */
+function menuOpen(): boolean {
+  return ['.nrl-gear-menu', '.nrl-nav-sheet'].some(sel => document.querySelector<HTMLElement>(sel)?.hidden === false);
+}
+
 function look(): void {
   timer = undefined;
   if (owner !== careerOf(getState()) || getState().sacked) { waiting = []; openingDue = false; return; }
   if (!waiting.length && !openingDue) return;
   // A test build's multi-week skip runs on; what settled off the field opens on one card at the end.
-  if (advanceInProgress() || document.body.classList.contains(MATCH_ACTIVE_CLASS) || dialogOpen() || activeScreen() !== null) {
+  if (advanceInProgress() || document.body.classList.contains(MATCH_ACTIVE_CLASS) || dialogOpen() || activeScreen() !== null || menuOpen()) {
     timer = setTimeout(look, LOOK_AGAIN_MS);
     return;
   }
