@@ -34,6 +34,11 @@ export function callNames(calls: readonly CoachCall[]): string[] {
   return calls.flatMap((c) => (both && c === 'shift-right' ? [] : both && c === 'shift-left' ? ['Shift'] : [CALL_LABEL[c]]));
 }
 
+/** The calls a level 1 Coach's Office opens, by name. */
+export function firstOfficeCallNames(): string[] {
+  return callNames(CALLS.unlocks[1]!);
+}
+
 /** The level the club needs next and what it unlocks, or null at the top level. */
 export function nextUnlock(level: number): { level: number; calls: CoachCall[] } | null {
   const next = clampLevel(level) + 1;

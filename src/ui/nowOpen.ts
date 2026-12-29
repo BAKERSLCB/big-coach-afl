@@ -9,7 +9,6 @@ import { MISSION_IDS, MISSIONS } from '../data/missions';
 import { OUTREACH_DAY_IDS, OUTREACH_DAYS } from '../data/outreach';
 import { PLAY_LIST } from '../data/plays';
 import { SIGN_SPACES } from '../data/sponsors';
-import { CALLS } from '../match/league/calls';
 import { buildPrice } from '../systems/buildPrice';
 import { clubLoopOn } from '../systems/clubLoop';
 import { refreshNewFaces } from '../systems/recruitRefresh';
@@ -18,7 +17,7 @@ import { ATTACK_SPECIALITIES, STAFF_ROLES } from '../systems/staff';
 import { focusLabel } from '../systems/training';
 import { isFacilityOpen, isScreenOpen } from '../systems/unlocks';
 import { fmtMoney } from '../utils/money';
-import { callNames } from './coachCallsText';
+import { firstOfficeCallNames } from './coachCallsText';
 
 type Go = NonNullable<RewardMoment['go']>;
 const DRILLS_GO: Go = { label: 'Open Drills', screen: 'drills' };
@@ -33,8 +32,7 @@ const BUILDING_GO: Partial<Record<FacilityDefId, Go>> = {
 };
 
 function buildingTiles(state: GameState, id: FacilityDefId, level: number): RewardPrize[] {
-  const calls = id === 'coachsOffice' && state.settings.coachCalls !== false ? CALLS.unlocks[1]! : [];
-  const names = callNames(calls);
+  const names = id === 'coachsOffice' && state.settings.coachCalls !== false ? firstOfficeCallNames() : [];
   const tiles: RewardPrize[] = names.length ? [{ art: { kind: 'skill' }, value: `${names.length} match calls`, label: names.join(', ') }] : [];
   if (!clubLoopOn(state)) return tiles;
   for (const drill of drillsFor(id)) {
