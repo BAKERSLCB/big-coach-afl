@@ -962,11 +962,11 @@ export class MatchScene extends Phaser.Scene {
     if (!this.camController?.isPanning()) this.cut();
   }
 
-  /** Keep the whole player inside the automatic shot. A drag or manual zoom still owns the view. */
-  protected keepPlayerInFrame(actor: MatchActor, margin: FrameMargin): void {
-    if (this.autoZoom === null || this.camController?.isPanning() || !actor.sprite.visible) return;
+  /** Keep the whole image inside the automatic shot. A drag or manual zoom still owns the view. */
+  protected keepImageInFrame(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, margin: FrameMargin): void {
+    if (this.autoZoom === null || this.camController?.isPanning() || !image.visible) return;
     const cam = this.cameras.main;
-    const bounds = actor.sprite.getBounds();
+    const bounds = image.getBounds();
     const centre = { x: cam.scrollX + cam.width / 2, y: cam.scrollY + cam.height / 2 };
     const topLeft = keepBallInFrame(centre, bounds, cam, cam.zoom, margin);
     const safe = keepBallInFrame(topLeft, { x: bounds.right, y: bounds.bottom }, cam, cam.zoom, margin);

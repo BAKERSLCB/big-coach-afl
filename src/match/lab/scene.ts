@@ -21,7 +21,7 @@ import { DuelLayer } from '../view/duelLayer';
 import { HALF_BREAK, shownBreak } from '../view/lineBreak';
 import { popupFor } from '../view/popups';
 import { KickSounds } from '../view/kickSound';
-import { KickLayer, KickWatch, type Frame } from '../view/kickLayer';
+import { KickLayer, KickWatch, type Frame, type FrameMargin } from '../view/kickLayer';
 import { cardFactsFor, sheetPortrait, specialCardView, specialFired } from '../view/specialCard';
 import { impactTier, playImpact, reducedMotion, saveKind } from '../view/impact';
 import { shotHeld, tryShot, type TryShot } from '../view/tryShot';
@@ -51,6 +51,13 @@ export interface LabSceneData {
 const DEPTH_POPUP = 74_000;
 /** A big moment's close-up lasts this long before easing back out. */
 const CLOSEUP_MS = 1500;
+
+/** The compact panel already has the left inset. The flight, flags and call need the other edges too. */
+function screenInsets(): FrameMargin {
+  const css = getComputedStyle(document.documentElement);
+  const read = (side: string) => parseFloat(css.getPropertyValue(`--nrl-safe-${side}`)) || 0;
+  return { left: read('l'), right: read('r'), top: read('t'), bottom: read('b') };
+}
 
 export class LabScene extends MatchScene {
   private controller!: LabController;
@@ -260,6 +267,26 @@ export class LabScene extends MatchScene {
     return this.kickLayer?.framing(this.kicks.kick, (x, y) => this.fieldToWorld(x, y), view, base, this.kickMargins) ?? null;
   }
 
+  /** For a wide conversion the kicker and the posts can be more than a screen apart.
+   * Follow whoever has the ball, then leave room for both flags during the decision. */
+  private frameConversion(panelRight: number, insets: FrameMargin): void {
+    const { conversion, ball } = this.controller.runner.cur;
+    if (!conversion) return;
+    // The tools include the left inset. Leave a little turf under the boots for the drop.
+    const margins = { ...insets, left: panelRight, bottom: Math.max(10, insets.bottom) };
+    if (!conversion.decision && ball.holder) {
+      const kicker = this.players[ball.holder.side][ball.holder.slot];
+      if (kicker) this.keepImageInFrame(kicker.sprite, margins);
+      return;
+    }
+    // Bring the flags into view as the kick approaches. The ball gets the last
+    // adjustment while the flight and both judges cannot yet fit together.
+    if (this.officials?.conversionFocus) {
+      for (const judge of this.officials.judgeImages) this.keepImageInFrame(judge, margins);
+    }
+    if (this.ball.sprite.visible) this.keepImageInFrame(this.ball.sprite, margins);
+  }
+
   override update(time: number, delta: number): void {
     const r = this.controller.runner;
     this.checkDuelSource(r.current);
@@ -308,14 +335,8 @@ export class LabScene extends MatchScene {
     const controls = frameKick || compact ? panel?.getBoundingClientRect() : undefined;
     if (frameKick && controls) this.kickMargins.left = Math.min(controls.right + 24, window.innerWidth - 160);
     super.update(time, delta); // camera follows the ball the view just placed
-    // A wide conversion can put the spot and the posts more than a screen apart.
-    // Follow the kicker walking there until the ball leaves his hands. Leave a
-    // little extra turf below his boots for the drop into the kick.
-    const { conversion, ball } = r.cur;
-    if (compact && controls && conversion && !conversion.decision && ball.holder) {
-      const kicker = this.players[ball.holder.side][ball.holder.slot];
-      if (kicker) this.keepPlayerInFrame(kicker, { left: controls.right, right: 0, top: 0, bottom: 10 });
-    }
+    const insets = compact && (r.cur.conversion || this.popups?.active) ? screenInsets() : null;
+    if (controls && insets && r.cur.conversion) this.frameConversion(controls.right, insets);
     const feet = (side: Side, slot: number): { x: number; y: number } | null => {
       const a = this.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;
@@ -333,10 +354,16 @@ export class LabScene extends MatchScene {
       const { view, obstacles } = this.popupFrame();
       // The call can sit below the tools or beside them. Use the same CSS
       // pixels as the kick margin, projected through this frame's camera.
-      if (compact && controls) obstacles.push({
-        left: view.left + controls.left / zoom, top: view.top + controls.top / zoom,
-        width: controls.width / zoom, height: controls.height / zoom,
-      });
+      if (controls && insets) {
+        obstacles.push({
+          left: view.left + controls.left / zoom, top: view.top + controls.top / zoom,
+          width: controls.width / zoom, height: controls.height / zoom,
+        });
+        view.left += insets.left / zoom;
+        view.top += insets.top / zoom;
+        view.width -= (insets.left + insets.right) / zoom;
+        view.height -= (insets.top + insets.bottom) / zoom;
+      }
       this.popups.update(delta, zoom, feet, view, !!this.view?.largePlayers, obstacles);
     }
     this.contest?.update(delta, zoom, (fx, fy) => this.fieldToWorld(fx, fy), feet);

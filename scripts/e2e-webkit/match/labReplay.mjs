@@ -170,52 +170,70 @@ async function checkPhoneSpill(page, out, viewport, { inset = 0, speed = 1, hz =
 }
 
 /** The kicker can walk further from the posts than fits on a short phone (#2093). */
-async function checkCornerConversion(page, out) {
+async function checkCornerConversion(page, out, seed, tick, until) {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.goto('about:blank');
-  await page.goto(new URL('?artTrial=88#lab?seed=13&tick=7403', BASE).href);
-  await page.waitForFunction(() => window.__lab?.ctrl.tick === 7403 &&
-    window.__lab.game.scene.getScene('Lab')?.view?.drawing?.renderReason === 'trial');
-  const shot = await page.evaluate(async () => {
+  await page.goto(new URL(`?artTrial=88#lab?seed=${seed}&tick=${tick}`, BASE).href);
+  await page.waitForFunction(start => window.__lab?.ctrl.tick === start &&
+    window.__lab.game.scene.getScene('Lab')?.view?.drawing?.renderReason === 'trial', tick);
+  const shot = await page.evaluate(async stop => {
     await document.fonts.ready;
+    // Leave space for the notch on both sides and the home indicator below.
+    const style = document.getElementById('nrl-lab-styles');
+    style.textContent = style.textContent.replaceAll(/env\(safe-area-inset-left,\s*0px\)/g, '44px');
+    document.documentElement.style.setProperty('--nrl-safe-l', '44px');
+    document.documentElement.style.setProperty('--nrl-safe-r', '44px');
+    document.documentElement.style.setProperty('--nrl-safe-b', '21px');
     const { game, ctrl } = window.__lab;
     const scene = game.scene.getScene('Lab'), cam = scene.cameras.main;
     const tools = document.querySelector('.nrl-lab');
     const canvas = game.canvas.getBoundingClientRect();
     game.loop.sleep();
     let now = game.loop.time;
-    let approach = false, flight = false, decision = false;
+    let approach = false, flight = false, decision = false, call = false;
     const hidden = [];
     ctrl.setSpeed(4);
     ctrl.play();
-    for (let i = 0; i < 90 && ctrl.tick < 7608; i++) {
+    for (let i = 0; i < 90 && ctrl.tick < stop; i++) {
       game.step(now += 1000 / 30, 1000 / 30);
       const { conversion, ball } = ctrl.runner.cur;
       if (!conversion) continue;
-      const right = tools.getBoundingClientRect().right;
-      const edge = cam.getWorldPoint((right - canvas.left) * game.canvas.width / canvas.width, 0);
-      const clear = p => p.x > edge.x && cam.worldView.contains(p.x, p.y);
+      const panel = tools.getBoundingClientRect();
+      const start = cam.getWorldPoint((panel.right - canvas.left) * game.canvas.width / canvas.width, 0);
+      const end = cam.getWorldPoint((canvas.width - 44) * game.canvas.width / canvas.width,
+        (canvas.height - 21) * game.canvas.height / canvas.height);
+      const clear = p => p.x >= start.x && p.y >= start.y && p.x <= end.x && p.y <= end.y;
+      const visible = sprite => {
+        const bounds = sprite.getBounds();
+        return sprite.visible && clear(bounds) && clear({ x: bounds.right, y: bounds.bottom });
+      };
       if (conversion.decision) {
         if (ctrl.tick <= conversion.decision.tick) continue;
         decision = true;
         const focus = scene.officials.conversionFocus;
-        if (!focus?.length || !focus.every(clear)) hidden.push([ctrl.tick, 'posts or judges']);
+        if (!focus?.length || !focus.every(clear) || !scene.officials.judgeImages.every(visible)) {
+          hidden.push([ctrl.tick, 'posts or judges']);
+        }
+        const corner = cam.getWorldPoint(44 * game.canvas.width / canvas.width, panel.bottom * game.canvas.height / canvas.height);
+        for (const text of scene.popups.pool) {
+          if (!text.visible || text.alpha <= 0) continue;
+          call = true;
+          const b = text.getBounds();
+          if (b.left < corner.x || b.top < start.y || b.right > end.x || b.bottom > end.y ||
+              (b.left < start.x && b.top < corner.y)) hidden.push([ctrl.tick, text.text]);
+        }
       } else if (ball.holder) {
         approach = true;
-        const kicker = scene.players[ball.holder.side][ball.holder.slot].sprite;
-        const bounds = kicker.getBounds();
-        if (!kicker.visible || !clear(bounds) || !clear({ x: bounds.right, y: bounds.bottom })) {
-          hidden.push([ctrl.tick, 'kicker']);
-        }
+        if (!visible(scene.players[ball.holder.side][ball.holder.slot].sprite)) hidden.push([ctrl.tick, 'kicker']);
       } else {
         flight = true;
-        if (!scene.ball.sprite.visible || !clear(scene.ball.sprite)) hidden.push([ctrl.tick, 'ball']);
+        if (!visible(scene.ball.sprite)) hidden.push([ctrl.tick, 'ball']);
       }
     }
-    return { approach, flight, decision, hidden };
-  });
-  await page.screenshot({ path: join(out, 'corner-conversion.png') });
-  assert.deepEqual(shot, { approach: true, flight: true, decision: true, hidden: [] });
+    return { approach, flight, decision, call, hidden };
+  }, until);
+  await page.screenshot({ path: join(out, `corner-conversion-${tick}.png`) });
+  assert.deepEqual(shot, { approach: true, flight: true, decision: true, call: true, hidden: [] });
 }
 
 /** At ×4 a 30 Hz screen can skip the very tick the sides change ends (#2088). */
@@ -471,7 +489,9 @@ export async function runLabReplay(browser) {
     assert.equal(calls.stale, 0, 'rewind clears event words and skill lines');
     await checkPlayerArt(page, open, byTick, out);
     await checkPhoneTools(page, out);
-    await checkCornerConversion(page, out);
+    await checkCornerConversion(page, out, 13, 7403, 7608);
+    await checkCornerConversion(page, out, 2, 5398, 5617);
+    await checkCornerConversion(page, out, 2, 7916, 8133);
     await checkPhoneSpill(page, out, { width: 568, height: 320 });
     await checkPhoneRestart(page, out);
     await page.emulateMedia({ reducedMotion: 'reduce' });
