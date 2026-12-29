@@ -72,7 +72,7 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
-- **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, instead of staying lit until the event is over.
+- **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 
 - **Less to read on a decision.** An opened decision no longer starts with the season and week it arrived. The grey line goes straight to how long you have and what happens if you don't answer.
 
