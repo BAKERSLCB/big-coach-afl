@@ -111,6 +111,20 @@ export function recoveryTime(after: number, pace: ContactAnimation['pace']): num
   return after + (pace === 'quick' ? .43 : -.42) * u * (1 - u);
 }
 
+const fallSpan = (kind: ContactAnimation['kind']) => kind === 'dominant' ? .24 : kind === 'low' ? .25 : .32;
+const foldDelay = (stop: boolean) => stop ? .08 : 0;
+const ruckTicks = (state: ContactAnimation) => Math.max(1, state.contact.releaseTick! - state.resolvedTick! - 1);
+
+/** The first grounded frame in this tackle's actual fall. A quick ruck can
+ * already be over by the time the same player lands in a slow one. */
+export function landingTick(state: ContactAnimation): number | undefined {
+  const { resolvedTick, contact, kind, variant } = state;
+  if (resolvedTick === null || contact.outcome === 'held-up' || kind === 'offload' ||
+      kind === 'break' || kind === 'steal' || state.phase === 'ptb') return;
+  const span = contact.releaseTick === undefined ? 20 : ruckTicks(state) / 1.05;
+  return resolvedTick + Math.ceil((foldDelay(variant === 'stop') + fallSpan(kind)) * span);
+}
+
 /** Only the supplied participants are painted. Joins and outcomes come from snapshots. */
 export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; gather: number; carrierLeft: boolean }): ContactPose {
   const age = Math.max(0, (state.tick - state.contact.startedTick) / 20);
@@ -120,7 +134,7 @@ export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; g
   if (state.contact.releaseTick !== undefined && state.resolvedTick !== null && state.kind !== 'break' && state.kind !== 'steal') {
     // Fit the fall/release to the actual displayed ruck, including quick rucks.
     // The last shared tick is releaseTick - 1: PTB uses the individual actor from releaseTick.
-    after = Math.max(0, (state.tick - state.resolvedTick) / Math.max(1, state.contact.releaseTick - state.resolvedTick - 1)) * 1.05;
+    after = Math.max(0, (state.tick - state.resolvedTick) / ruckTicks(state)) * 1.05;
   }
   // The ball is already out. Hold the brace through the flick, then finish the contact without a ruck.
   if (offload) after = Math.max(0, offloadAge - 4) / Math.max(1, state.contact.releaseTick! - state.contact.startedTick - 5);
@@ -131,9 +145,9 @@ export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; g
   const completed = after >= 0 && !['break', 'steal'].includes(state.kind);
   const variant = heldUp && state.variant === 'ankle' ? 'drag' : state.variant;
   const stop = variant === 'stop';
-  const fallTime = state.kind === 'dominant' ? .24 : state.kind === 'low' ? .25 : .32;
+  const fallTime = fallSpan(state.kind);
   // The stop folds him over the shoulder before he goes down.
-  const fall = completed ? fallWeight((after - (stop ? .08 : 0)) / fallTime) : 0;
+  const fall = completed ? fallWeight((after - foldDelay(stop)) / fallTime) : 0;
   const low = state.kind === 'low';
   const escaped = state.kind === 'break'; const stolen = state.kind === 'steal';
   // Held from behind (or hung on from the side), his legs go and he pitches forward,
@@ -173,7 +187,7 @@ export function contactPoseAt(state: ContactAnimation, throwAt?: { aim: Point; g
   const kneel = completed ? ease((rise - beats.supportEnd) / (beats.kneeEnd - beats.supportEnd)) : 0;
   const recovery = completed ? ease((rise - beats.kneeEnd) / (beats.readyAt - beats.kneeEnd)) : 0;
   // The last fast part of the fall lands, compresses once, then rests before the palm/knee rise.
-  const landingAge = after - fallTime - (stop ? .08 : 0);
+  const landingAge = after - fallTime - foldDelay(stop);
   const settle = completed && landingAge > 0 && landingAge < .12 ? Math.sin(landingAge / .12 * Math.PI) : 0;
   c = { ...c, hip: add(c.hip, 0, settle), shoulder: add(c.shoulder, 0, settle), head: add(c.head, 0, settle) };
   const ready = ruckPoseAt('ptb', 0);

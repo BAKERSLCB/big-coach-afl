@@ -14,9 +14,15 @@ import { groundLeg, profileTuck } from './plant';
 import { ruckPose } from './ruck';
 import { standPose, type Stand } from './standing';
 import type { Signal } from './signals';
+import { reactionPose, type ReactionStyle } from './reactions';
+import { partnerPose } from './stoppages';
+import type { Gesture } from './intervals';
+import { intervalPose } from './intervalPose';
 
 export interface PitchPicture extends PlayerPicture {
+  gesture?: Gesture;
   signal?: Signal;
+  response?: ReactionStyle | 'nod';
   ruck?: 'quick' | 'slow' | 'scoop' | 'marker';
   jump?: 'receive' | 'chase';
   sole?: P;
@@ -343,7 +349,10 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
       action: e.action, frame: e.frame, strideFrame: Math.floor(e.beat / 2) }, e.beat > 0 ? e.beat % 2 : 0);
     return finishPose(a, p, moment, entry);
   }
-  if (moment) return moment;
+  if (moment) {
+    if (p.response) reactionPose(moment, p);
+    return moment;
+  }
   const ruck = ruckPose(a, p);
   if (ruck) return ruck;
   const stride = p.strideFrame ?? -1;
@@ -477,7 +486,9 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   }
   fatigue(q, p, running);
   expression(q, p);
-  if (p.signal) runningSignal(q, p, p.signal);
+  if (p.response) reactionPose(q, p);
+  else if (p.signal) runningSignal(q, p, p.signal);
+  else if (p.gesture) intervalPose(q, p.gesture);
   else standPose(q, p);
   return q;
 }
@@ -486,6 +497,18 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
  * the ball while the other arm pumps. A committed catch has its own pose. */
 function runningSignal(q: CarryPose, p: PitchPicture, signal: Signal) {
   const arm = q.free;
+  if (signal === 'saveLift' || signal === 'saveFist' || signal === 'saveDrop') {
+    const high = signal === 'saveFist';
+    const lift = signal === 'saveLift';
+    const out = p.facing === 'side' ? 37 : 30;
+    turnShoulders(q, p.facing, -2, high ? -4 : -1, -8);
+    arm.elbow = sum(arm.shoulder, out - 10, high ? -19 : lift ? 2 : 12);
+    arm.wrist = sum(arm.shoulder, out, high ? -43 : lift ? -20 : -9);
+    q.farHand = 'fist';
+    q.freeAngle = high ? 0 : 26;
+    q.mouth = 'parted';
+    return;
+  }
   if (signal === 'chase') {
     // Commit over the leading knee. Keep the existing counter-swing.
     turnShoulders(q, p.facing, 10, 5, 14);
@@ -506,7 +529,7 @@ function runningSignal(q: CarryPose, p: PitchPicture, signal: Signal) {
     q.farHand = 'signal';
     q.mouth = 'parted';
     if (signal === 'askBack') q.look = 'behind';
-  } else {
+  } else if (signal === 'point' || signal === 'pointBack') {
     // Point along the screen direction of the overlap. When it falls
     // behind the running shoulder, reach across with the near arm.
     const back = signal === 'pointBack';
@@ -520,7 +543,7 @@ function runningSignal(q: CarryPose, p: PitchPicture, signal: Signal) {
       q.freeAngle = 82;
       q.farHand = 'point';
     }
-  }
+  } else partnerPose(q, p, signal);
 }
 
 /** Lower the shoulders and relax the arm drive while keeping the ground and grip anchors. */

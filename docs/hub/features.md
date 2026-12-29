@@ -72,7 +72,31 @@ What's in the game, with the PR that added each.
 
 ## Recently added
 
+- **See the runner on a small phone.** The collapsed Match Lab controls leave room for the loose ball. A call like KNOCK-ON! can sit beside or below the controls. Tap **+** for the stats at the paused tick, team settings and Flags. [Viewing guide](../plans/watched-nines/README.md) ([#2047](https://github.com/ch-leon/nrl-sim/issues/2047), [#2088](https://github.com/ch-leon/nrl-sim/issues/2088)).
+
+- **Open a kick in mid-air.** A Match Lab link or Flag now shows the flight from the boot and gives the ball room on screen, even when the page opens a split second before the catch. [Kicking](../plans/watched-nines/07-kicking.md) ([#2044](https://github.com/ch-leon/nrl-sim/issues/2044)).
+
+- **Someone tell his boots he’s missed.** Occasionally the bloke who cops a shoulder bump stays down and his boots keep running. Watch for a few feathers or two little puffs of smoke as a high ball comes down. [Catch the boots in the act](../plans/watched-nines/16-cheek.md#the-boots-keep-going--28-december-2026).
+
+- **See where your call went.** Match Report can show one call that paid off and one that fell short, with the clock and the runner when the play identifies him. A first-use lesson names the man who caught the offload or the defender the pupil beat when the match sheets confirm it. [#2009](https://github.com/ch-leon/nrl-sim/issues/2009)
+
+- **Golden Point from your side.** If they nick it at the death, the full-time card and Match Report now say “Lost in golden point”. If you win it, both say “Won in golden point”. [#2055](https://github.com/ch-leon/nrl-sim/issues/2055)
+
+- **Know him by the way he takes it.** The pest claps and winks when a mate scores. When he spills it himself, up go the palms. Watch for the skipper tapping his badge, the show pony cupping an ear and the enforcer gritting his teeth after a save. [Seven ways to take it](../plans/watched-nines/09-personality.md) ([#2030](https://github.com/ch-leon/nrl-sim/issues/2030), [#2059](https://github.com/ch-leon/nrl-sim/issues/2059)).
+
+- **A word from the skipper.** Watch the captain offer a hand after a spill, a sub wave to his replacement and two defenders call across the posts before a conversion. At full time the winners thank the hill while a beaten player takes a knee and gets back up. [#2033](https://github.com/ch-leon/nrl-sim/issues/2033) · [#2070](https://github.com/ch-leon/nrl-sim/issues/2070)
+
+- **A replay for the bloke who stopped it.** A completed run-down, intercept, one-on-one strip or charge-down can get a replay at the next break even at nil-all. Watch the defender who held the ball up raise a fist as he gets back into position. [#2008](https://github.com/ch-leon/nrl-sim/issues/2008)
+
+- **A wet night at the footy.** Floodlights catch the wet grass. Boots kick up spray, a sliding runner leaves a skid and the hooker can wipe his hands on his shorts before a restart. By the second half the middle and both goal mouths are cut up. Golden point digs them up a bit more. The flags on the hill fly the same way as the corner flags. Reduce Motion holds them still and keeps the wear in view ([#2032](https://github.com/ch-leon/nrl-sim/issues/2032), [#2069](https://github.com/ch-leon/nrl-sim/issues/2069)).
+
+- **Watch the cover coming across.** On a clean break at ×1 or ×2 the camera makes room for the runner, the last defender and the space ahead. The front rows look up and a few reserves lean forward. Players who came off injured stay seated. The actual decision gets the cheer. [Chase and crowd](../plans/watched-nines/08-direction.md) · [#2007](https://github.com/ch-leon/nrl-sim/issues/2007).
+
+- **Follow a kick from boot to hands.** Watch a punt spiral, a grubber skip or a blocked drop kick bounce back. Follow the chasers into the corner, see where a 40/20 crossed touch and keep the posts in sight for the decision. Listen for the catch or the ball slipping free. [Kicking](../plans/watched-nines/07-kicking.md) · [#2029](https://github.com/ch-leon/nrl-sim/issues/2029) · [#2058](https://github.com/ch-leon/nrl-sim/issues/2058)
+
 - **A step, a fend and two ways to score.** The cutting runner loads the outside leg, a fend can catch the chaser on the back hip and a late escape starts with a struggle. At the [flag or under the posts](../plans/watched-nines/05-finishes.md) watch the legs as the ball goes down.
+
+- **Your club’s on the rail.** Look for the kelpie watching the barbie on the hill. As you build, the ground name moves from two posts to the stand roof and the members get their own entrance. Your first Premier League winning season goes up there next year. A bigger home gate means a longer queue for pies. On the road the hosts have their name and colours up. At a neutral final both clubs get half the rail. [#2031](https://github.com/ch-leon/nrl-sim/issues/2031) · [#2060](https://github.com/ch-leon/nrl-sim/issues/2060)
 
 - **You can see the overlap before the pass.** A support runner can lift a hand and look back as a defender points across. On a break, the inside man tips forward into the chase. Sometimes the carrier keeps it. [What to watch](../plans/watched-nines/04-support.md).
 
@@ -82,6 +106,8 @@ What's in the game, with the PR that added each.
 - **Finals under lights.** Career finals now get the floodlights from the first kick, even when the finals draw starts again at Round 1 ([#2035](https://github.com/ch-leon/nrl-sim/issues/2035)).
 
 - **Round 1 starts in Week 1.** Every new Management club plays for ladder points straight away. A standard season takes 21 weeks. The first league match includes a half-base grant, and buildings pay double in Weeks 4, 9, 14 and 19. [Calendar and balance](../specs/career-competitions.md#round-1-in-week-1) · [#1997](https://github.com/ch-leon/nrl-sim/issues/1997)
+
+- **Your call at five-eighth.** Keep Nash, compare him with Tama or go straight to the radio decision. The Reapers already have nine picked. Mick can pick out a play from the starter at full time. Squad and player screens show injury risk in words and count who’s available. [Decision #2027](https://github.com/ch-leon/nrl-sim/issues/2027)
 
 - **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Play Round 1 for free with your own club. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
@@ -637,7 +663,7 @@ What's in the game, with the PR that added each.
 - **Sponsor Board shortcuts.** In a League career with Card Week off, the grounds card opens Sponsors. If the board is missing, Sponsors opens the Club category in Build. Select **Manage sign** on a signed sponsor to reach **Take sign down**. [PR #1086](https://github.com/ch-leon/nrl-sim/pull/1086)
 - **Club grounds and stadium.** The squad trains on the pitch and visits facilities around it. Build or move a facility to one of sixteen plots, with room for future additions. Tap the home stadium to preview its next tier and buy it. Existing careers keep their best copy of each facility, including the Grandstand level. The club gets back the recorded build and upgrade spend on duplicate facilities.
 - **Build Cards.** Build opens in Cards, with List one tap away, and remembers your pick on this device. Cards show what each facility makes and which drills it opens. Pick a card, then tap **Place it** to choose a plot. [PR #1134](https://github.com/ch-leon/nrl-sim/pull/1134), Cards by default in [PR #1142](https://github.com/ch-leon/nrl-sim/pull/1142)
-- **Squad Cards.** Squad opens in Cards and remembers your choice of Pitch, Cards or List on this device. Cards show each player's fitness, place in the side and weekly fatigue in Card Week. Tap a card to open his player page. [PR #1143](https://github.com/ch-leon/nrl-sim/pull/1143)
+- **Squad Cards.** Squad opens in Cards and remembers your choice of Pitch, Cards or List on this device. Cards show each player's injury risk, place in the side and weekly fatigue in Card Week. Tap a card to open his player page. [PR #1143](https://github.com/ch-leon/nrl-sim/pull/1143)
 - **Last match after full time.** When a Card Week pick is waiting, **Pick cards** opens the last match's player stats, current fatigue, cards in play and season strikes. Open the pick from there or choose **Later** to return to the club. [PR #1132](https://github.com/ch-leon/nrl-sim/pull/1132)
 
 - **Card Week opening.** Turn the founding pack one card at a time or skip to the priced pack list. Bring up to three discoveries from your library and check the club’s salary cap before confirming. [PR #1131](https://github.com/ch-leon/nrl-sim/pull/1131)
