@@ -19,8 +19,14 @@ import type { AussieState, Contest, Man } from './state';
 /** Seconds before it lands that this ball is settled. */
 export const settleAt = (f: Flight): number => f.t0 + Math.max(1, f.ticks - ticks(AUSSIE.contest.lead));
 
-/** Metres short of the drop he will be when it lands, running flat out from now. */
-const short = (m: Man, at: Vec, left: number): number => dist(m.body.pos, at) - m.body.maxSpeed * left * 0.95;
+/** Metres short of the drop he will be when it lands: from the pace he has toward it now, up to flat out. */
+function short(m: Man, at: Vec, left: number): number {
+  const b = m.body;
+  const d = dist(b.pos, at);
+  const now = d > 0.01 ? Math.max(-2, ((at.x - b.pos.x) * b.vel.x + (at.y - b.pos.y) * b.vel.y) / d) : 0;
+  const build = Math.min(left, Math.max(0, (b.maxSpeed - now) / b.accel));
+  return d - (now * build + (b.accel * build * build) / 2 + b.maxSpeed * (left - build));
+}
 
 export function settleKick(st: AussieState, f: Flight): void {
   const at = f.to;
@@ -29,7 +35,7 @@ export function settleKick(st: AussieState, f: Flight): void {
   const c = AUSSIE.contest;
   const lands = f.t0 + f.ticks;
   const left = (lands - st.tick) * TICK_S;
-  const goers = goersTo(st, f).filter((x) => x.up && st.tick >= x.man.stunned && short(x.man, at, left) <= m.reach * 0.5).map((x) => x.man);
+  const goers = goersTo(st, f).filter((x) => x.up && st.tick >= x.man.stunned && short(x.man, at, left) <= 0.4).map((x) => x.man);
   const near = (s: Side): Man[] => {
     const own = nearest(goers.filter((x) => x.side === s), at);
     // The man it was meant for is always one of them.

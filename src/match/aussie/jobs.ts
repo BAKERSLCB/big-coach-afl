@@ -110,7 +110,7 @@ function commit(st: AussieState, c: Contest): void {
     const d = dist(m.body.pos, to);
     // He may stretch out a little past his best to be there on time.
     if (st.tick < m.stunned) brake(m.body, TICK_S);
-    else arrive(m.body, to, TICK_S, { through: d > 1.2, maxSpeed: Math.min(m.body.maxSpeed * 1.1, Math.max(0.8, d / left)) });
+    else arrive(m.body, to, TICK_S, { through: d > 1.2, maxSpeed: Math.min(m.body.maxSpeed * 1.1, Math.max(0.8, (d / left) * 1.15)) });
   });
 }
 
