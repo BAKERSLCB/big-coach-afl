@@ -548,6 +548,7 @@ ${LIST_WRAPPED_HEAD}
   html:root .nrl-squad .nrl-screen-head { column-gap: 3px; }
   html:root .nrl-squad .nrl-screen-head :is(.nrl-screen-tools, .nrl-camp-tools) { column-gap: 3px; }
   html:root .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-sort-menu]) { padding-inline: 3px; letter-spacing: 0; }
+  html:root .nrl-squad .nrl-screen-head .nrl-sq-tabs > .nrl-btn { min-width: 44px; }
 }
 @container nrl-squad (max-width: 28rem) {
   html:root .nrl-squad .nrl-screen-head :is(.nrl-sq-tabs > .nrl-btn, [data-sort-menu]) { font-size: 0.72rem; }
