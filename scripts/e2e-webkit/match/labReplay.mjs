@@ -190,13 +190,13 @@ async function checkCornerConversion(page, out, seed, tick, until) {
     const canvas = game.canvas.getBoundingClientRect();
     game.loop.sleep();
     let now = game.loop.time;
-    let approach = false, flight = false, decision = false, call = false;
+    let approach = false, strike = false, flight = false, decision = false, call = false;
     const hidden = [];
     ctrl.setSpeed(4);
     ctrl.play();
     for (let i = 0; i < 90 && ctrl.tick < stop; i++) {
       game.step(now += 1000 / 30, 1000 / 30);
-      const { conversion, ball } = ctrl.runner.cur;
+      const { conversion, ball, players } = ctrl.runner.cur;
       if (!conversion) continue;
       const panel = tools.getBoundingClientRect();
       const start = cam.getWorldPoint((panel.right - canvas.left) * game.canvas.width / canvas.width, 0);
@@ -228,12 +228,17 @@ async function checkCornerConversion(page, out, seed, tick, until) {
       } else {
         flight = true;
         if (!visible(scene.ball.sprite)) hidden.push([ctrl.tick, 'ball']);
+        const boot = players.find(p => p.goalKick && p.kick);
+        if (boot) {
+          strike = true;
+          if (!visible(scene.players[boot.side][boot.slot].sprite)) hidden.push([ctrl.tick, 'strike']);
+        }
       }
     }
-    return { approach, flight, decision, call, hidden };
+    return { approach, strike, flight, decision, call, hidden };
   }, until);
   await page.screenshot({ path: join(out, `corner-conversion-${tick}.png`) });
-  assert.deepEqual(shot, { approach: true, flight: true, decision: true, call: true, hidden: [] });
+  assert.deepEqual(shot, { approach: true, strike: true, flight: true, decision: true, call: true, hidden: [] });
 }
 
 /** At ×4 a 30 Hz screen can skip the very tick the sides change ends (#2088). */

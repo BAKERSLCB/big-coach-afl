@@ -13,6 +13,7 @@ import type { MatchSim } from '../core/engine';
 import { toMatchEvent } from '../league/events';
 import { LiveView } from '../view/liveView';
 import { toFieldPt } from '../core/field';
+import { clamp } from '../core/vec';
 import { BreakClock } from '../view/walkOff';
 import { PopupLayer } from '../view/popupLayer';
 import { ContestLayer } from '../view/contestLayer';
@@ -30,6 +31,7 @@ import { GroundMarks, SprintLayer } from '../view/sprintLayer';
 import { TRAIT_FAST_FROM, TRAIT_SLOW_FACTOR, TRAIT_SLOW_MS, TraitLayer, TraitRoster } from '../view/traitLayer';
 import { LegsLayer } from '../view/legsLayer';
 import { FATIGUE } from '../league/fatigue';
+import { LIVE } from '../league/live/knobs';
 import type { LabController } from './controller';
 import { MATCH_PREVIEW } from '../preview';
 import { blendPace, KeyMoments, playbackPace } from '../view/livePlayback';
@@ -269,8 +271,8 @@ export class LabScene extends MatchScene {
 
   /** For a wide conversion the kicker and the posts can be more than a screen apart.
    * Follow whoever has the ball, then leave room for both flags during the decision. */
-  private frameConversion(panelRight: number, insets: FrameMargin): void {
-    const { conversion, ball } = this.controller.runner.cur;
+  private frameConversion(panelRight: number, insets: FrameMargin, alpha: number): void {
+    const { conversion, ball, players, tick } = this.controller.runner.cur;
     if (!conversion) return;
     // The tools include the left inset. Leave a little turf under the boots for the drop.
     const margins = { ...insets, left: panelRight, bottom: Math.max(10, insets.bottom) };
@@ -283,6 +285,20 @@ export class LabScene extends MatchScene {
     // adjustment while the flight and both judges cannot yet fit together.
     if (this.officials?.conversionFocus) {
       for (const judge of this.officials.judgeImages) this.keepImageInFrame(judge, margins);
+    }
+    // The flight starts at the boot, before the leg has swung through. Hold
+    // the kicker through that pose, then ease over to the flags by the last
+    // quarter of the flight. Use match time so a seek or pause agrees.
+    if (!conversion.decision && ball.flight) {
+      const kicker = players.find(p => p.goalKick);
+      if (kicker) {
+        const { startedTick, arrivesTick } = ball.flight;
+        const start = startedTick + LIVE.kickLockTicks;
+        const end = startedTick + (arrivesTick - startedTick) * 0.75;
+        const u = clamp((tick - 1 + alpha - start) / Math.max(1, end - start), 0, 1);
+        const pan = u * u * (3 - 2 * u);
+        this.keepImageInFrame(this.players[kicker.side][kicker.slot]!.sprite, margins, 1 - pan);
+      }
     }
     if (this.ball.sprite.visible) this.keepImageInFrame(this.ball.sprite, margins);
   }
@@ -336,7 +352,7 @@ export class LabScene extends MatchScene {
     if (frameKick && controls) this.kickMargins.left = Math.min(controls.right + 24, window.innerWidth - 160);
     super.update(time, delta); // camera follows the ball the view just placed
     const insets = compact && (r.cur.conversion || this.popups?.active) ? screenInsets() : null;
-    if (controls && insets && r.cur.conversion) this.frameConversion(controls.right, insets);
+    if (controls && insets && r.cur.conversion) this.frameConversion(controls.right, insets, alpha);
     const feet = (side: Side, slot: number): { x: number; y: number } | null => {
       const a = this.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;

@@ -963,14 +963,14 @@ export class MatchScene extends Phaser.Scene {
   }
 
   /** Keep the whole image inside the automatic shot. A drag or manual zoom still owns the view. */
-  protected keepImageInFrame(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, margin: FrameMargin): void {
+  protected keepImageInFrame(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, margin: FrameMargin, weight = 1): void {
     if (this.autoZoom === null || this.camController?.isPanning() || !image.visible) return;
     const cam = this.cameras.main;
     const bounds = image.getBounds();
     const centre = { x: cam.scrollX + cam.width / 2, y: cam.scrollY + cam.height / 2 };
     const topLeft = keepBallInFrame(centre, bounds, cam, cam.zoom, margin);
     const safe = keepBallInFrame(topLeft, { x: bounds.right, y: bounds.bottom }, cam, cam.zoom, margin);
-    cam.setScroll(safe.x - cam.width / 2, safe.y - cam.height / 2);
+    cam.setScroll(cam.scrollX + (safe.x - centre.x) * weight, cam.scrollY + (safe.y - centre.y) * weight);
   }
 
   /** A paused bookmark already has a chosen shot. Fit it before applying the ball's safe margins. */
