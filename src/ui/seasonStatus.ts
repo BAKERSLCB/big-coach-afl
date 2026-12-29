@@ -3,7 +3,7 @@
 // - finals / minor premiers: the top of SEASON ▸ Fixtures (the fixtures column);
 // - the board's objectives and, in Roguelite, the academy goal: "The board wants" block
 //   (boardGoals.ts, #1379) at the top of SEASON ▸ Ladder and in CLUB ▸ Staff & Board;
-// - SEASON's dot: an event or mission on offer, a mini mission on the go, or finals on.
+// - SEASON's dot: an event or mission on offer (not one already booked or entered), a mini mission on the go, or finals on.
 // The board chip's words (boardObjectiveLine, boardChip) live here so the week summary,
 // the goals block and the Staff & Board tile share them.
 // No Phaser.
@@ -101,13 +101,15 @@ export function clubFinalsStatus(state: GameState): { title: string; detail: str
 
 /**
  * SEASON's dot (club-dock.md: "SEASON when an event or mission is on offer or finals start"):
- * what it reads out, or null for no dot. `miniMission` says a mini mission is on the go
+ * what it reads out, or null for no dot. An entry already made stays listed on Events but
+ * isn't on offer, so it lights nothing; nor does one declined or still locked. A contest due
+ * this week is PLAY WEEK's and the inbox's to flag (decisions.ts). `miniMission` says a mini mission is on the go
  * (the HUD's tracked one; the caller knows, this stays pure). Pure.
  */
 export function seasonDotLabel(state: GameState, miniMission = false): string | null {
   if (state.sacked) return null;
   const parts: string[] = [];
-  const events = eventOpportunities(state).length;
+  const events = eventOpportunities(state).filter(e => e.status === 'available').length;
   const missions = openMissionOffers(state).length;
   if (events) parts.push(events === 1 ? '1 event open' : `${events} events open`);
   if (missions) parts.push(missions === 1 ? '1 mission on offer' : `${missions} missions on offer`);
