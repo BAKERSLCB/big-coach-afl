@@ -8,7 +8,7 @@ import { __setStorage, __unlockSaves, setActiveSlot } from '../../src/core/save'
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { currentOffer, offerBuild, UNDO_MS } from '../../src/systems/undo';
 import { closeModal, dialogOpen } from '../../src/ui/dom';
-import { buildingOpened, openedMoments } from '../../src/ui/nowOpen';
+import { buildingOpened, buildingUpgraded, nextOpening, openingsBaseline } from '../../src/ui/nowOpen';
 import { initRewardMoments, openRewardMoments } from '../../src/ui/rewardMoment';
 import { leagueCareer } from '../helpers/clubLoopCareer';
 import { stubDocument } from './stubDom';
@@ -49,22 +49,98 @@ describe('a new building', () => {
   });
 });
 
+describe('an upgraded building', () => {
+  it('names the calls a Coach’s Office opens at each level, and stays quiet for the rest', () => {
+    const at = (level: 2 | 3) => buildingUpgraded(getState(), { ...placed('coachsOffice'), level });
+    expect(at(2)).toMatchObject({ title: 'Coach’s Office level 2', go: { screen: 'calls' } });
+    expect(at(2)!.prizes).toHaveLength(5);
+    expect(at(3)!.prizes).toHaveLength(3);
+    expect(buildingUpgraded(getState(), { ...placed('canteen'), level: 2 })).toBeNull();
+    setState({ settings: { ...getState().settings, coachCalls: false } });
+    expect(at(2)).toBeNull();
+  });
+});
+
 describe('a settled week', () => {
-  const locked = (facilities: FacilityDefId[], screens: string[]): GameState => ({ ...getState(), unlocks: { facilities, screens } });
+  /** A career in `week` with these open, no star in the nine and no Protein for a camp. */
+  const career = (facilities: FacilityDefId[], screens: string[], more: Partial<GameState> = {}): GameState => {
+    const s = getState();
+    return { ...s, week: 2, squad: s.squad.map(p => ({ ...p, traits: [] })), clubLoop: { ...s.clubLoop, electrolytes: 0 }, unlocks: { facilities, screens }, ...more };
+  };
+  const star = (s: GameState): GameState => ({ ...s, squad: s.squad.map(p => p.id === s.lineup.starters[0] ? { ...p, traits: [{ id: 'jets', level: 2 }] } : p) });
+
   it('lists the buildings it opened with their prices, and nothing on a quiet week', () => {
-    const before = locked(['trainingPaddock'], []);
-    const [moment, ...rest] = openedMoments(before, locked(['trainingPaddock', 'videoRoom', 'physioCentre'], []));
-    expect(rest).toEqual([]);
+    const { moment, seen } = nextOpening(career(['videoRoom', 'physioCentre'], []), []);
     expect(moment).toMatchObject({ title: '2 new buildings', go: { screen: 'build' } });
-    expect(moment!.prizes.map(p => `${p.value} ${p.label}`)).toEqual(['Video Room $18,000', 'Physio Centre $22,000']);
-    expect(openedMoments(before, before)).toEqual([]);
+    expect(moment!.prizes.map(p => p.value)).toEqual(['Video Room', 'Physio Centre']);
+    expect(nextOpening(career(['videoRoom', 'physioCentre'], []), seen)).toEqual({ moment: null, seen });
   });
 
-  it('says set plays are open the week staff can be hired, and not for an old save', () => {
-    const before = locked([], []);
-    expect(openedMoments(before, locked([], ['staff']))).toMatchObject([{ title: 'Set plays', go: { screen: 'plays' },
-      prizes: [{ value: 'Attack coach', label: 'from $16,000' }, { value: '10 plays' }, { value: '3 more staff', label: 'in Squad' }] }]);
-    expect(openedMoments({ ...before, unlocks: undefined }, { ...before, unlocks: undefined })).toEqual([]);
+  it('says set plays are open once staff can be hired', () => {
+    expect(nextOpening(career([], ['staff']), []).moment).toMatchObject({ title: 'Set plays', go: { screen: 'plays' },
+      prizes: [{ value: 'Attack coach', label: 'from $16,000' }, { value: '10 plays' }, { value: '3 more staff', label: 'in Squad' }] });
+  });
+
+  it('brings one card a week, events first, and the rest wait their turn', () => {
+    let seen: string[] = [];
+    const titles: (string | undefined)[] = [];
+    for (let week = 4; week <= 8; week++) {
+      const next = nextOpening(star(career(['scoutOffice'], ['staff'], { week })), seen);
+      titles.push(next.moment?.title);
+      seen = next.seen;
+    }
+    expect(titles).toEqual(['Events', 'Set plays', 'Scout Office', 'Star move', undefined]);
+  });
+
+  it('names only the events still to be entered', () => {
+    const at = (week: number) => nextOpening(career([], [], { week }), []).moment;
+    expect(at(3)).toBeNull();
+    expect(at(4)!.prizes.map(p => p.label)).toEqual(['enter in Week 4', 'enter in Week 5', 'enter in Week 6', 'from Week 5']);
+    expect(at(6)!.prizes.map(p => p.label)).toEqual(['enter in Week 6', 'from Week 5']);
+    expect(at(7)).toBeNull();
+  });
+
+  it('names the star move and who has it', () => {
+    const s = star(career([], []));
+    const man = s.squad.find(p => p.id === s.lineup.starters[0])!;
+    expect(nextOpening(s, []).moment).toMatchObject({ title: 'Star move', prizes: [{ value: 'Flat chat', label: man.name }, { label: 'once a half' }], go: { screen: 'lineup' } });
+    expect(nextOpening({ ...s, settings: { ...s.settings, coachCalls: false } }, []).moment).toBeNull();
+  });
+
+  it('names the first sponsor who comes round, once there is a board for the sign', () => {
+    const s = career([], []);
+    const ready = { ...s, clubLoop: { ...s.clubLoop, supporters: { ...s.clubLoop.supporters, reached: ['gotASong'] } } } as GameState;
+    expect(nextOpening(ready, []).moment).toBeNull();
+    const board = { ...ready, facilities: [placed('sponsorBoard')] };
+    expect(nextOpening(board, []).moment).toMatchObject({ kicker: 'New sponsor', title: 'Studs & Duds Sports', go: { screen: 'sponsors' } });
+  });
+
+  it('says Camp Week is there the first time the club can pay for it', () => {
+    const s = career([], []);
+    expect(nextOpening({ ...s, clubLoop: { ...s.clubLoop, electrolytes: 119 } }, []).moment).toBeNull();
+    expect(nextOpening({ ...s, clubLoop: { ...s.clubLoop, electrolytes: 120 } }, []).moment).toMatchObject({ title: 'Camp Week', go: { screen: 'squad' } });
+  });
+
+  it('says the salary cap can go up once the club reaches the Championship', () => {
+    const s = career([], []);
+    const up = { ...s, capAccount: { ...s.capAccount, tier: 'championship' as const } };
+    expect(nextOpening(up, []).moment).toMatchObject({ title: 'Raise your salary cap', prizes: [{ label: 'cap room' }, { value: '$60,000' }], go: { screen: 'finance' } });
+    expect(nextOpening({ ...up, capAccount: { ...up.capAccount, purchasedLevel: 1 as const } }, [])).toEqual({ moment: null, seen: ['cap'] });
+  });
+
+  it('says nothing about what the coach already uses, or in Card Week', () => {
+    const s = career(['scoutOffice'], []);
+    expect(nextOpening({ ...s, facilities: [placed('scoutOffice')] }, [])).toEqual({ moment: null, seen: ['build:scoutOffice'] });
+    expect(nextOpening({ ...s, cardWeek: {} as never }, []).moment).toBeNull();
+  });
+
+  it('counts what a career under way already has as shown, and nothing on a new one', () => {
+    const s = star(career(['scoutOffice'], ['staff'], { week: 8 }));
+    const seen = openingsBaseline(s);
+    expect(nextOpening({ ...s, week: 9 }, seen).moment).toBeNull();
+    expect(seen).toContain('events');
+    expect(openingsBaseline({ ...s, week: 1 })).toEqual([]);
+    expect(openingsBaseline({ ...s, week: 2 })).not.toContain('events');
   });
 });
 
@@ -129,6 +205,33 @@ describe('the card', () => {
     setState({ facilities: [] });
     vi.advanceTimersByTime(1000);
     expect(dialogOpen()).toBe(false);
+    off();
+  });
+
+  it('opens one card after a settled week, keeps the record, and never replays it', () => {
+    vi.useFakeTimers();
+    const before = { ...getState(), week: 1 };
+    setState({ week: 2, squad: getState().squad.map(p => ({ ...p, traits: [] })), unlocks: { facilities: ['videoRoom'], screens: ['staff'] } });
+    const off = initRewardMoments();
+    const titles: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      bus.emit('league:fixtures-settled', { before, after: getState() });
+      vi.advanceTimersByTime(500);
+      titles.push(document.querySelector('[data-reward-moment]')?.getAttribute('data-reward-moment') ?? '');
+      closeModal();
+    }
+    expect(titles).toEqual(['screen:staff', 'buildings:videoRoom', '']);
+    expect(getState().settings.openingsSeen).toEqual(['plays', 'build:videoRoom']);
+    off();
+  });
+
+  it('opens the salary cap card as the club goes up a league', () => {
+    vi.useFakeTimers();
+    setState({ settings: { ...getState().settings, openingsSeen: [] }, squad: getState().squad.map(p => ({ ...p, traits: [] })), unlocks: { facilities: [], screens: [] } });
+    const off = initRewardMoments();
+    setState({ capAccount: { ...getState().capAccount, tier: 'championship' } });
+    vi.advanceTimersByTime(500);
+    expect(document.querySelector('[data-reward-moment]')?.getAttribute('data-reward-moment')).toBe('cap');
     off();
   });
 });

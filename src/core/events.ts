@@ -73,6 +73,7 @@ export interface Events {
   'money:changed': { delta: number; reason: string; balance: number; booked?: boolean; stamp?: { season: number; week: number } };
   'facility:placed': PlacedFacility;
   'facility:built': PlacedFacility;
+  'facility:upgraded': PlacedFacility;
   'lineup:starters-edited': undefined;
   /** Settled player fixtures, including walkovers and fast-forward. The final week uses its pre-rollover calendar. */
   'league:fixtures-settled': { before: GameState; after: GameState };
