@@ -101,6 +101,8 @@ What's in the game, with the PR that added each.
 
 - **Know him by the way he takes it.** The pest claps and winks when a mate scores. When he spills it himself, up go the palms. Watch for the skipper tapping his badge, the show pony cupping an ear and the enforcer gritting his teeth after a save. [Seven ways to take it](../plans/watched-nines/09-personality.md) ([#2030](https://github.com/ch-leon/nrl-sim/issues/2030), [#2059](https://github.com/ch-leon/nrl-sim/issues/2059)).
 
+- **Remember me?** Bundle a winger into touch and he might have a word when he scores. Watch him point and cup an ear at the defender who stopped him. If his rival has gone off or is too far away, he keeps his usual celebration. [Match rivalries](../plans/watched-nines/09-personality.md) · [#2112](https://github.com/ch-leon/nrl-sim/issues/2112)
+
 - **A word from the skipper.** Watch the captain offer a hand after a spill, a sub wave to his replacement and two defenders call across the posts before a conversion. At full time the winners thank the hill while a beaten player takes a knee and gets back up. [#2033](https://github.com/ch-leon/nrl-sim/issues/2033) · [#2070](https://github.com/ch-leon/nrl-sim/issues/2070)
 
 - **That set took it out of him.** A tired runner takes longer to straighten up each step. Give him a breather and he puts a hand on his hip. When he’s spent, both hands go to his knees. [#2113](https://github.com/ch-leon/nrl-sim/issues/2113)
