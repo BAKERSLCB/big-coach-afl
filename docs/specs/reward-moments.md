@@ -55,7 +55,7 @@ The second table was picked on 29 December 2026: the first cards were liked, and
 - **One a week.** The first in the list that is ready shows; the rest wait for later weeks. Events leads because its entries close. A prize card and one of these can share a week. A building or an upgrade the coach has just paid for always gets its card.
 - **Only what is news.** Something the coach has started using while its card waited gets none. A career already under way when these arrived counts everything open then as shown.
 - What has shown is kept in the save, in `settings.openingsSeen`, so a reload never replays a card.
-- The card takes the place of the toast for the first sponsor and for the office's upgrade. News keeps the sponsor's line.
+- The card takes the place of the office upgrade's toast, and of the toast of the one sponsor it names. Any other sponsor who turns up, or one whose card has to wait its turn, still gets a toast at once. News keeps every sponsor's line.
 
 - The Academy and the Medical Bay open nothing to tap, so they keep the plain toast.
 - A new building's card comes up as the building lands. It carries **Undo build**, and the five seconds wait while the card is up.

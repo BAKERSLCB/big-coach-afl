@@ -6,6 +6,8 @@ import { getState, setState, type GameState } from '../../src/core/state';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
 import { __setStorage, __unlockSaves, setActiveSlot } from '../../src/core/save';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
+import { noticeSettled } from '../../src/systems/noticeSubjects';
+import { sponsorUnlockNotices } from '../../src/systems/sponsors';
 import { currentOffer, offerBuild, UNDO_MS } from '../../src/systems/undo';
 import { closeModal, dialogOpen } from '../../src/ui/dom';
 import { buildingOpened, buildingUpgraded, nextOpening, openingsBaseline } from '../../src/ui/nowOpen';
@@ -113,6 +115,24 @@ describe('a settled week', () => {
     expect(nextOpening(ready, []).moment).toBeNull();
     const board = { ...ready, facilities: [placed('sponsorBoard')] };
     expect(nextOpening(board, []).moment).toMatchObject({ kicker: 'New sponsor', title: 'Studs & Duds Sports', go: { screen: 'sponsors' } });
+  });
+
+  it('takes only the toast of the sponsor its card names, once the card is up', () => {
+    const s = career([], []);
+    const base = { ...s, facilities: [placed('sponsorBoard')] };
+    const came = { ...base, clubLoop: { ...s.clubLoop, supporters: { ...s.clubLoop.supporters, reached: ['regulars', 'gotASong'] } } } as GameState;
+    const notices = sponsorUnlockNotices(base, came);
+    expect(notices.map(n => n.about)).toEqual([{ sponsor: 'wanderingDimSim' }, { sponsor: 'studsAndDuds' }]);
+    expect(notices.some(n => n.quiet)).toBe(false);
+    const left = (at: GameState) => notices.filter(n => !noticeSettled(at, n.about!)).map(n => n.about);
+    // Something ahead of it in the order has the week's card: both toasts show.
+    const busy = nextOpening({ ...came, week: 4 }, []);
+    expect(busy.moment!.title).toBe('Events');
+    expect(left({ ...came, settings: { ...came.settings, openingsSeen: busy.seen } })).toHaveLength(2);
+    // Its own week: the one it names goes, the other stays.
+    const { moment, seen } = nextOpening(came, []);
+    expect(left({ ...came, settings: { ...came.settings, openingsSeen: seen } })).toEqual([{ sponsor: moment!.title === 'Studs & Duds Sports' ? 'wanderingDimSim' : 'studsAndDuds' }]);
+    expect(nextOpening(came, seen).moment).toBeNull();
   });
 
   it('says Camp Week is there the first time the club can pay for it', () => {

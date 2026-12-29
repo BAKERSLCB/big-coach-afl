@@ -17,6 +17,7 @@ import { previewCamp } from '../systems/campWeek';
 import { publishedCap } from '../systems/cap';
 import { clubLoopOn } from '../systems/clubLoop';
 import { matchIncomeTier } from '../systems/matchIncomeTier';
+import { sponsorCardShown } from '../systems/noticeSubjects';
 import { refreshNewFaces } from '../systems/recruitRefresh';
 import type { RewardMoment, RewardPrize } from '../systems/rewardMoments';
 import { sponsorBoardLevel, sponsorSigned, sponsorUnlocked } from '../systems/sponsors';
@@ -83,6 +84,8 @@ interface Opening {
   id: string;
   /** The coach is already using it, so it needs no card. */
   used?: boolean;
+  /** Kept beside `id`: what the card named, so only that one's toast goes. */
+  named?: string;
   moment: () => RewardMoment;
 }
 
@@ -130,7 +133,7 @@ function sponsorOpening(state: GameState): Opening | null {
   const keen = came.find(id => !sponsorSigned(state, id));
   const used = came.some(id => sponsorSigned(state, id));
   if (!clubLoopOn(state) || !came.length || (!used && !sponsorBoardLevel(state))) return null;
-  return { id: 'sponsor', used, moment: () => {
+  return { id: 'sponsor', used, ...(keen ? { named: sponsorCardShown(keen) } : {}), moment: () => {
     const def = SPONSORS[keen!];
     return open('sponsor', def.name, [
       { art: { kind: 'sponsor' }, value: 'Ready to sit down', label: `${def.sitDowns} sit-downs to sign` },
@@ -210,7 +213,7 @@ export function nextOpening(state: GameState, seen: readonly string[]): { moment
   const used = all.filter(o => o.used && !seen.includes(o.id)).map(o => o.id);
   const first = all.find(o => !o.used && !seen.includes(o.id));
   if (!first) return { moment: null, seen: [...seen, ...used] };
-  if (!first.id.startsWith('build:')) return { moment: first.moment(), seen: [...seen, ...used, first.id] };
+  if (!first.id.startsWith('build:')) return { moment: first.moment(), seen: [...seen, ...used, first.id, ...(first.named ? [first.named] : [])] };
   const ids = buildingOpenings(state).filter(o => !o.used && !seen.includes(o.id)).map(o => o.id);
   return { moment: buildMoment(state, ids.map(id => id.slice('build:'.length) as FacilityDefId)), seen: [...seen, ...used, ...ids] };
 }

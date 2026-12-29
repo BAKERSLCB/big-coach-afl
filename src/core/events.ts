@@ -164,11 +164,11 @@ export interface Events {
 }
 
 /**
- * What a notice is about (#1645): a decision card (its pending id) or a player's ban
- * (his id). Plain data, so it rides in a system's news; the toast lane asks whether
- * it is settled (answered or gone, ban served) before it shows the toast.
+ * What a notice is about (#1645): a decision card (its pending id) a player's ban
+ * (his id) or a sponsor ready to sit down. Plain data, so it rides in a system's news; the toast lane asks whether
+ * it is settled (answered or gone, ban served, sponsor signed or on his card) before it shows the toast.
  */
-export type NoticeSubject = { decision: string } | { ban: string };
+export type NoticeSubject = { decision: string } | { ban: string } | { sponsor: string };
 
 export type EventName = keyof Events;
 
