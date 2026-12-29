@@ -166,14 +166,15 @@ export function initRewardMoments(): () => void {
     openingDue = true;
     queue([], 0);
   };
-  let last = getState();
+  // No career is loaded yet when the game starts.
+  let last: GameState | undefined;
   const offs = [
     bus.on('league:fixtures-settled', ({ before }) => queueOpening(before, settledMoments(before, getState()))),
     // A new league can open something before its first week is played (the salary cap).
     bus.on('state:changed', now => {
       const before = last;
       last = now;
-      if (before.capAccount.tier !== now.capAccount.tier && careerOf(before) === careerOf(now)) queueOpening(before, []);
+      if (before && before.capAccount.tier !== now.capAccount.tier && careerOf(before) === careerOf(now)) queueOpening(before, []);
     }),
     bus.on('facility:upgraded', f => { const moment = buildingUpgraded(getState(), f); if (moment) queue([moment], BUILD_LANDS_MS); }),
     // The building lands first, then its card.

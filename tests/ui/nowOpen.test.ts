@@ -89,7 +89,7 @@ describe('a settled week', () => {
       titles.push(next.moment?.title);
       seen = next.seen;
     }
-    expect(titles).toEqual(['Events', 'Set plays', 'Scout Office', 'Star move', undefined]);
+    expect(titles).toEqual(['Events', 'Set plays', 'Scout Office', 'Flat chat', undefined]);
   });
 
   it('names only the events still to be entered', () => {
@@ -103,7 +103,7 @@ describe('a settled week', () => {
   it('names the star move and who has it', () => {
     const s = star(career([], []));
     const man = s.squad.find(p => p.id === s.lineup.starters[0])!;
-    expect(nextOpening(s, []).moment).toMatchObject({ title: 'Star move', prizes: [{ value: 'Flat chat', label: man.name }, { label: 'once a half' }], go: { screen: 'lineup' } });
+    expect(nextOpening(s, []).moment).toMatchObject({ title: 'Flat chat', prizes: [{ value: man.name, label: 'his special' }, { label: 'once a half' }], go: { screen: 'lineup' } });
     expect(nextOpening({ ...s, settings: { ...s.settings, coachCalls: false } }, []).moment).toBeNull();
   });
 
@@ -229,6 +229,7 @@ describe('the card', () => {
     vi.useFakeTimers();
     setState({ settings: { ...getState().settings, openingsSeen: [] }, squad: getState().squad.map(p => ({ ...p, traits: [] })), unlocks: { facilities: [], screens: [] } });
     const off = initRewardMoments();
+    setState({ money: getState().money });
     setState({ capAccount: { ...getState().capAccount, tier: 'championship' } });
     vi.advanceTimersByTime(500);
     expect(document.querySelector('[data-reward-moment]')?.getAttribute('data-reward-moment')).toBe('cap');

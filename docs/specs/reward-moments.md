@@ -46,7 +46,7 @@ These come when a week settles, one a week at most, in this order:
 | Set plays | League round 4 | Open Plays |
 | New buildings the club may put up | When they open; several share a card | Open Build |
 | Raising the salary cap | The first week in the Championship, before it is played | Open Finance |
-| A star move (a [special](specials.md)) | A man in the nine has one | Open Lineup |
+| A player's [special](specials.md), by name | A man in the nine has one | Open Lineup |
 | The first sponsor who comes to the club | Ready to sit down, with a Sponsor Board up | Open Sponsors |
 | Camp Week | The club can pay for one | Open Squad |
 

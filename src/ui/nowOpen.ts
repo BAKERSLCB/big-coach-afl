@@ -119,8 +119,8 @@ function starMoveOpening(state: GameState): Opening | null {
   const nine = new Set(state.squad.filter(p => state.lineup.starters.includes(p.id)).map(p => p.name));
   const row = lineupSpecials(state).own.find(r => nine.has(r.name));
   if (!row) return null;
-  return { id: 'star-move', moment: () => open('star-move', 'Star move', [
-    { art: { kind: 'player' }, value: row.special, label: row.name },
+  return { id: 'star-move', moment: () => open('star-move', row.special, [
+    { art: { kind: 'player' }, value: row.name, label: 'his special' },
     { art: { kind: 'skill' }, value: 'Call it in a match', label: 'once a half' },
   ], { label: 'Open Lineup', screen: 'lineup' }) };
 }
