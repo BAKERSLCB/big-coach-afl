@@ -308,6 +308,14 @@ export class LabScene extends MatchScene {
     const controls = frameKick || compact ? panel?.getBoundingClientRect() : undefined;
     if (frameKick && controls) this.kickMargins.left = Math.min(controls.right + 24, window.innerWidth - 160);
     super.update(time, delta); // camera follows the ball the view just placed
+    // A wide conversion can put the spot and the posts more than a screen apart.
+    // Follow the kicker walking there until the ball leaves his hands. Leave a
+    // little extra turf below his boots for the drop into the kick.
+    const { conversion, ball } = r.cur;
+    if (compact && controls && conversion && !conversion.decision && ball.holder) {
+      const kicker = this.players[ball.holder.side][ball.holder.slot];
+      if (kicker) this.keepPlayerInFrame(kicker, { left: controls.right, right: 0, top: 0, bottom: 10 });
+    }
     const feet = (side: Side, slot: number): { x: number; y: number } | null => {
       const a = this.players[side][slot];
       return a ? { x: a.sprite.x, y: a.sprite.y } : null;

@@ -169,6 +169,55 @@ async function checkPhoneSpill(page, out, viewport, { inset = 0, speed = 1, hz =
   assert.ok(spill.targets.every(size => size >= 44), 'all nine compact controls have a full phone target');
 }
 
+/** The kicker can walk further from the posts than fits on a short phone (#2093). */
+async function checkCornerConversion(page, out) {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('about:blank');
+  await page.goto(new URL('?artTrial=88#lab?seed=13&tick=7403', BASE).href);
+  await page.waitForFunction(() => window.__lab?.ctrl.tick === 7403 &&
+    window.__lab.game.scene.getScene('Lab')?.view?.drawing?.renderReason === 'trial');
+  const shot = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const { game, ctrl } = window.__lab;
+    const scene = game.scene.getScene('Lab'), cam = scene.cameras.main;
+    const tools = document.querySelector('.nrl-lab');
+    const canvas = game.canvas.getBoundingClientRect();
+    game.loop.sleep();
+    let now = game.loop.time;
+    let approach = false, flight = false, decision = false;
+    const hidden = [];
+    ctrl.setSpeed(4);
+    ctrl.play();
+    for (let i = 0; i < 90 && ctrl.tick < 7608; i++) {
+      game.step(now += 1000 / 30, 1000 / 30);
+      const { conversion, ball } = ctrl.runner.cur;
+      if (!conversion) continue;
+      const right = tools.getBoundingClientRect().right;
+      const edge = cam.getWorldPoint((right - canvas.left) * game.canvas.width / canvas.width, 0);
+      const clear = p => p.x > edge.x && cam.worldView.contains(p.x, p.y);
+      if (conversion.decision) {
+        if (ctrl.tick <= conversion.decision.tick) continue;
+        decision = true;
+        const focus = scene.officials.conversionFocus;
+        if (!focus?.length || !focus.every(clear)) hidden.push([ctrl.tick, 'posts or judges']);
+      } else if (ball.holder) {
+        approach = true;
+        const kicker = scene.players[ball.holder.side][ball.holder.slot].sprite;
+        const bounds = kicker.getBounds();
+        if (!kicker.visible || !clear(bounds) || !clear({ x: bounds.right, y: bounds.bottom })) {
+          hidden.push([ctrl.tick, 'kicker']);
+        }
+      } else {
+        flight = true;
+        if (!scene.ball.sprite.visible || !clear(scene.ball.sprite)) hidden.push([ctrl.tick, 'ball']);
+      }
+    }
+    return { approach, flight, decision, hidden };
+  });
+  await page.screenshot({ path: join(out, 'corner-conversion.png') });
+  assert.deepEqual(shot, { approach: true, flight: true, decision: true, hidden: [] });
+}
+
 /** At ×4 a 30 Hz screen can skip the very tick the sides change ends (#2088). */
 async function checkPhoneRestart(page, out) {
   await page.setViewportSize({ width: 568, height: 320 });
@@ -422,6 +471,7 @@ export async function runLabReplay(browser) {
     assert.equal(calls.stale, 0, 'rewind clears event words and skill lines');
     await checkPlayerArt(page, open, byTick, out);
     await checkPhoneTools(page, out);
+    await checkCornerConversion(page, out);
     await checkPhoneSpill(page, out, { width: 568, height: 320 });
     await checkPhoneRestart(page, out);
     await page.emulateMedia({ reducedMotion: 'reduce' });
