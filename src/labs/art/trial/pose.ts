@@ -32,6 +32,8 @@ export interface PitchPicture extends PlayerPicture {
   kickLanding?: true;
   runUp?: 1 | 2;
   scoreAge?: number;
+  /** The original slide direction if he turns to a defender after grounding. */
+  slideLeft?: boolean;
   finish?: TryFinish;
   reducedDive?: true;
   showBall?: 1 | 2;
@@ -490,6 +492,7 @@ export function matchPose(a: ChibiLook, p: PitchPicture, half: number): CarryPos
   else if (p.signal) runningSignal(q, p, p.signal);
   else if (p.gesture) intervalPose(q, p.gesture);
   else standPose(q, p);
+  if (p.glance) q.look = p.glance;
   return q;
 }
 
