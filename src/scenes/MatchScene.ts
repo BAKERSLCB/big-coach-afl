@@ -37,6 +37,7 @@ import { button, getRoot, mount } from '../ui/dom';
 import { haptic } from '../ui/haptics';
 import { MATCH_NOT_SAVED_TEXT, MATCH_SAVED_TEXT, SKIPPING_EXIT_TEXT } from '../ui/hud';
 import type { TeamSheet, MatchEvent, WeatherKind } from '../sim/events';
+import { careerMoments } from '../ui/careerMoments';
 import { getState, hasCareer, type Fixture } from '../core/state';
 import { setMatchBack } from '../ui/back';
 import { SKIP_ARMED_LABEL, SKIP_ARMED_SAY, SKIP_ARM_MS, SKIP_LABEL, TRAY_CALLED_MS, anchoredTrayCells, callForRole, callsUnlockLine, coachBadge, cssHex, lockedNote, matchSettingsOpener, mountMatchOverlay, renderCoachBadge, scrumChoiceTray, showMatchSheet, showPlanCard, showRestartKickCard, skipTap, trayCallsOn, trayHidden, trayPlayEls, trayPlays, trayPlaysKey, trayPlaysOn, trayTap, TRAY_CAP, TRAY_CAP_WITH_PLAYS, trayRowEls, trayRows, trayWithLocked, type MatchOverlayHandle, type PlanCardHandle, type TrayButton, type TrayPlay } from '../ui/screens/matchOverlay';
@@ -707,7 +708,10 @@ export class MatchScene extends Phaser.Scene {
   }
 
   private makeOverlay(weather: WeatherKind, mine?: TeamSide, knockout?: boolean) {
+    const career = this.live && hasCareer()
+      ? careerMoments(getState(), this.fixture, this.live, { home: this.home, away: this.away }) : undefined;
     return mountMatchOverlay({
+      ...(career ? { career } : {}),
       home: this.home, away: this.away, weather, halfMinutes: NINES.halfMinutes,
       worn: { home: cssHex(this.markerColors.home), away: cssHex(this.markerColors.away) },
       ...(mine ? { mine } : {}),
