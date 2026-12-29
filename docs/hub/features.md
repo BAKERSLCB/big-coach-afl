@@ -75,6 +75,8 @@ What's in the game, with the PR that added each.
 - **Know what just opened.** Put up a building and a card says what you can now do, such as the Coach's Office's four match calls and its kicking drill, with one button that takes you there. **Undo build** sits on the same card. Cards also say when new buildings can go up and when set plays open. [Now open cards](../specs/reward-moments.md#now-open)
 - **Hire a coach and buy his plays in one place.** MATCHDAY ▸ Plays shows the four attack coaches, then the plays your coach teaches, with the ones you own at the top. A play you buy goes straight into the match if one of your three places is free. **Change coach** lets him go and keeps the plays.
 - **Staff is a tab in Squad**, beside Recruit. The board's goals are at the top of SEASON ▸ Ladder. The Staff & Board tile and the separate Playbook screen are gone.
+- **Your crowd gets behind you at home.** In Management careers, playing at home now lifts each of your starters' four main stats: +1 to start, +2 from 1,800 supporters and +3 from 3,000. Rivals get +1 at their ground. The next-match card shows it on the home side's line. Between level sides, +1 is worth about 5 more wins in 100. [How it works](../specs/BAK-208-tuning.md#the-home-crowds-lift)
+
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 
 - **Sponsor cards stop covering each other.** On a phone, a sponsor with a longer card had its price hidden under the row below. Each row now grows to fit its tallest card, and picking a card on a part-scrolled list brings its top edge back into view.
@@ -140,6 +142,8 @@ What's in the game, with the PR that added each.
 - **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Play Round 1 for free with your own club. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
+
+- **“Another knock-on! Who brought the soap?”** On [dev](https://nrl-sim-dev.pages.dev/), Caller C can crack up to three jokes per half. [Eight new lines](../specs/caller-c-commentary.md#situational-banter) cover repeat knock-ons, a runaway score, missed sitters and three penalties on the trot.
 
 - **“Lovely offload! Gift wrapped, too!”** On [dev](https://nrl-sim-dev.pages.dev/), Caller C picks up big hits, offloads that find a teammate and pressure inside the ten. Listen at 1× or 2× for [21 new readings](../specs/caller-c-commentary.md#contact-and-pressure).
 

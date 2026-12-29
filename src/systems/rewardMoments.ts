@@ -16,6 +16,7 @@ import type { SupporterMilestoneId } from '../data/supporters';
 import { traitLabel } from '../data/traits';
 import { fmtMoney } from '../utils/money';
 import { clubLoopOn, milestonesNewlyReached } from './clubLoop';
+import { HOME_CROWD_STEPS, homeCrowdPoints } from './homeCrowd';
 import { CHALLENGE_GEAR } from './individualChallenges';
 import { fixtureMatchBase } from './matchIncome';
 import { curfewLabels } from './miniMissions/curfew';
@@ -252,7 +253,9 @@ function milestoneOpens(id: SupporterMilestoneId): RewardPrize[] {
 function milestoneMoments(before: GameState, after: GameState): RewardMoment[] {
   return milestonesNewlyReached(before, after).map(m => ({ id: `milestone:${m.id}`, outcome: 'won', kicker: `${fmtSupporters(m.supporters)} supporters`,
     title: m.name, why: `The club reached ${fmtSupporters(m.supporters)} supporters, so the supporters’ club passed the hat.`,
-    prizes: [{ art: { kind: 'currency', currency: 'snags' }, value: `+${m.giftSnags}`, label: 'Snags' }, ...milestoneOpens(m.id)] }));
+    prizes: [{ art: { kind: 'currency', currency: 'snags' }, value: `+${m.giftSnags}`, label: 'Snags' }, ...milestoneOpens(m.id)],
+    // Two milestones are also where the home crowd's lift steps up (homeCrowd.ts).
+    ...(HOME_CROWD_STEPS.some(step => step.supporters === m.supporters) ? { next: `At home, the crowd now lifts your starters by +${homeCrowdPoints(m.supporters)}.` } : {}) }));
 }
 
 const xpPrize = (xp: number, name: string): RewardPrize => ({ art: { kind: 'skill' }, value: `+${xpText(xp)} XP`, label: `for ${name}` });
