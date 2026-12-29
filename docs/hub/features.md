@@ -74,6 +74,7 @@ What's in the game, with the PR that added each.
 
 - **Season's red dot means something's on offer.** It goes out once you've booked or entered an event, and no longer stays lit for a goal on the go or for finals.
 
+- **Sponsor cards stop covering each other.** On a phone, a sponsor with a longer card had its price hidden under the row below. Each row now grows to fit its tallest card, and picking a card on a part-scrolled list brings its top edge back into view.
 - **Pick who trains on the pitch.** Choose a drill and tap **Run drill**, then tap up to three faces on the matchday field, bench or reserves. Each card shows the stat now and what he’d gain. Got enough Protein left? **Run again** sends the same blokes back out. [How drills work](../specs/club-loop-stage-1.md#on-screen-965)
 
 - **Less to read on a decision.** An opened decision no longer starts with the season and week it arrived. The grey line goes straight to how long you have and what happens if you don't answer.
@@ -124,6 +125,8 @@ What's in the game, with the PR that added each.
 - **Your first week is free.** Lose the semi and **Start My Own Club** takes you to Kev and Mick. Play Round 1 for free with your own club. The [demo](../specs/demo-prologue.md) saves the result before offering the full game on your next Play Week.
 - **One screen to start a club.** Name your club, coach and ground, choose your colours and tap **Start career**. New clubs use Normal Management. Buildings and Club tiles open through play. [Developer Settings](../specs/1313-roguelite-start.md) holds the optional Roguelite switch, unlock shortcuts and legacy difficulties.
 - **One test purchase per storefront.** Both offers show a single full-game unlock for the current platform. Testing remains free. [Launch conditions](marketing.md#pricing).
+
+- **“Lovely offload! Gift wrapped, too!”** On [dev](https://nrl-sim-dev.pages.dev/), Caller C picks up big hits, offloads that find a teammate and pressure inside the ten. Listen at 1× or 2× for [21 new readings](../specs/caller-c-commentary.md#contact-and-pressure).
 
 - **“What a stop! Save that bloke a pie.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C sometimes tips his hat to a cover tackle, a sidestep or a coach whose set play came off. [Hear when he chips in](../specs/caller-c-commentary.md#match-banter).
 - **“No extras. I might move the ute.”** On [dev](https://nrl-sim-dev.pages.dev/) at 1× or 2×, Caller C occasionally has a word about the goal kicking. [Nine new recordings](../specs/caller-c-commentary.md#conversion-banter) call the result first. He keeps it straight when the finish is tight.
