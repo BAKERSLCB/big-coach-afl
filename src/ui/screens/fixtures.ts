@@ -413,7 +413,7 @@ function openLeagueScreen(key: 'fixtures' | 'ladder', opts: LeagueScreenOptions)
       }
     }
     // "The board wants" (#1379) behind the strip's first chip; the finals atop the fixtures (#1378).
-    const board = boardWantsBlock(state, 'ladder');
+    const board = boardWantsBlock(state);
     const strip = leagueStrip(view?.division.name ?? null, [
       ...(board ? [{ id: 'board' as const, label: 'Board', sub: boardSummary(state), body: [board] }] : []),
       ...(about ? [{ id: 'about' as const, label: aboutLabel, body: [about] }] : []),
