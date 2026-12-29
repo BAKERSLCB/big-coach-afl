@@ -6,7 +6,7 @@ import { makeBody, maxSpeedFor } from '../core/body';
 import { makeRng } from '../../utils/rng';
 import { attackDir, type Side } from './ground';
 import { SPOTS, ratingsAt, type TeamSheet } from './sheets';
-import { queueSwap } from './board';
+import { commitSwaps, queueSwap } from './board';
 import { bounceSpot, ballSpot, moveOthers, settle } from './jobs';
 import { startPassage, stepPlay } from './play';
 import type { AussieSnapshot, AussieState, Ball, Man, SwapInput } from './state';
@@ -40,8 +40,11 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
       score: { home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } },
       passage: 0, passageStart: 0, pending: { home: null, away: null }, events: [], finished: false,
     };
-    // A swap made before the first bounce is the starting board.
-    for (const s of swaps) if (s.tick === 0) queueSwap(this.state, s);
+    // Swaps made before the first bounce are the starting board, one after another.
+    for (const s of swaps) if (s.tick === 0) {
+      queueSwap(this.state, s);
+      commitSwaps(this.state);
+    }
     startPassage(this.state);
     for (const m of men) m.body.pos = bounceSpot(m);
   }

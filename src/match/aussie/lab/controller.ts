@@ -73,10 +73,10 @@ export class AussieLab extends RunControl<AussieSnapshot> {
     return previewSwap(this.sheets.home, this.board('home'), this.sheets.away, this.board('away'), a, b);
   }
 
-  /** Anything after now belonged to a future that has been rewound past. */
+  /** Anything after now belonged to a future that has been rewound past. Before the first bounce each swap builds on the last. */
   private write(input: Omit<SwapInput, 'tick' | 'side'>): void {
     const tick = this.tick;
-    for (let i = this.swaps.length - 1; i >= 0; i--) if (this.swaps[i]!.tick >= tick) this.swaps.splice(i, 1);
+    for (let i = this.swaps.length - 1; i >= 0; i--) if (this.swaps[i]!.tick >= Math.max(1, tick)) this.swaps.splice(i, 1);
     this.swaps.push({ tick, side: 'home', ...input });
     // Before the first bounce the board is still the starting one, so build it in.
     if (tick === 0) this.seek(0);

@@ -118,6 +118,15 @@ describe('the lab', () => {
     expect(lab.log).toHaveLength(2);
   });
 
+  it('builds a starting board from several swaps', () => {
+    const lab = new AussieLab(base);
+    lab.swap(0, 11);
+    lab.swap(1, 10);
+    lab.swap(0, 11);
+    expect(lab.board('home')).toEqual([0, 10, 2, 3, 4, 5, 6, 7, 8, 9, 1, 11]);
+    expect(new AussieLab(parseAussieHash(lab.hash())).board('home')).toEqual(lab.board('home'));
+  });
+
   it('forgets swaps from a future that has been rewound past', () => {
     const lab = new AussieLab(base);
     for (let i = 0; i < 400; i++) lab.step();
