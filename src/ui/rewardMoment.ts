@@ -5,7 +5,7 @@
 import { advanceInProgress } from '../core/advance';
 import { bus } from '../core/events';
 import { getActiveSlot } from '../core/save';
-import { getState, stateInstallation, type GameState } from '../core/state';
+import { getState, setState, stateInstallation, type GameState } from '../core/state';
 import { careerNamespace } from '../core/storage/local';
 import { settledMoments, type RewardArt, type RewardMoment, type RewardPrize } from '../systems/rewardMoments';
 import { currentOffer, holdUndo, undoNow } from '../systems/undo';
@@ -13,7 +13,7 @@ import { facilityPicture } from './cards/clubPictures';
 import { pictureCanvas } from './cards/picture';
 import { currencyIcon, gearIcon, pixelIcon } from './clubLoop';
 import { activeScreen, button, closeModal, dialogOpen, el, openModal } from './dom';
-import { buildingOpened, openedMoments } from './nowOpen';
+import { buildingOpened, buildingUpgraded, nextOpening, openingsBaseline } from './nowOpen';
 import { honourIcon, honourStage } from './honoursArt';
 import { MATCH_ACTIVE_CLASS } from './updatePrompt';
 import './rewardMoment.css';
@@ -77,6 +77,12 @@ let waiting: RewardMoment[] = [];
 let owner: string | undefined;
 let card: HTMLElement | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** A settled week, or a new league, may bring one card for something that opened. */
+let openingDue = false;
+/** What this career had open before its first settled week, until the save keeps it. */
+let baseline: string[] | undefined;
+
+const openingsSeen = (s: GameState): readonly string[] => s.settings.openingsSeen ?? baseline ?? openingsBaseline(s);
 
 /** Whose cards are waiting. Choosing next season's league and other saved choices install
  * a new state for the same career, so its cards must outlive the installation. */
@@ -87,7 +93,8 @@ function careerOf(s: GameState): string {
 
 /** A card is about to open: the week's payout lets it go first. */
 export function rewardMomentsWaiting(): boolean {
-  return waiting.length > 0 && owner === careerOf(getState());
+  const s = getState();
+  return owner === careerOf(s) && (waiting.length > 0 || (openingDue && nextOpening(s, openingsSeen(s)).moment !== null));
 }
 
 /** A card is on screen. Nothing is bought on it, so the top strip can hold the week's credit behind it. */
@@ -95,17 +102,31 @@ export function rewardMomentsOpen(): boolean {
   return dialogOpen() && !!card?.isConnected;
 }
 
+/** The ⚙ menu or the More sheet is open: a card would shut it under the coach's thumb. */
+function menuOpen(): boolean {
+  return ['.nrl-gear-menu', '.nrl-nav-sheet'].some(sel => document.querySelector<HTMLElement>(sel)?.hidden === false);
+}
+
 function look(): void {
   timer = undefined;
-  if (!rewardMomentsWaiting() || getState().sacked) { waiting = []; return; }
+  if (owner !== careerOf(getState()) || getState().sacked) { waiting = []; openingDue = false; return; }
+  if (!waiting.length && !openingDue) return;
   // A test build's multi-week skip runs on; what settled off the field opens on one card at the end.
-  if (advanceInProgress() || document.body.classList.contains(MATCH_ACTIVE_CLASS) || dialogOpen() || activeScreen() !== null) {
+  if (advanceInProgress() || document.body.classList.contains(MATCH_ACTIVE_CLASS) || dialogOpen() || activeScreen() !== null || menuOpen()) {
     timer = setTimeout(look, LOOK_AGAIN_MS);
     return;
   }
   // A building taken back, or knocked down, before its card opened has nothing to say.
   const moments = waiting.filter(m => !m.facilityId || getState().facilities.some(f => f.id === m.facilityId));
   waiting = [];
+  if (openingDue) {
+    openingDue = false;
+    const s = getState();
+    const { moment, seen } = nextOpening(s, openingsSeen(s));
+    baseline = undefined;
+    if (seen.length !== s.settings.openingsSeen?.length) setState({ settings: { ...s.settings, openingsSeen: seen } });
+    if (moment) moments.push(moment);
+  }
   if (moments.length) openRewardMoments(moments);
 }
 
@@ -139,15 +160,30 @@ export function initRewardMoments(): () => void {
   if (typeof document === 'undefined') return () => {};
   const queue = (moments: readonly RewardMoment[], delay: number): void => {
     const career = careerOf(getState());
-    if (owner !== career) waiting = [];
+    if (owner !== career) { waiting = []; openingDue = false; baseline = undefined; }
     owner = career;
     waiting.push(...moments);
-    if (waiting.length) timer ??= setTimeout(look, delay);
+    if (waiting.length || openingDue) timer ??= setTimeout(look, delay);
   };
+  const queueOpening = (before: GameState, moments: readonly RewardMoment[]): void => {
+    queue(moments, 0);
+    if (!before.settings.openingsSeen) baseline ??= openingsBaseline(before);
+    openingDue = true;
+    queue([], 0);
+  };
+  // No career is loaded yet when the game starts.
+  let last: GameState | undefined;
   const offs = [
-    bus.on('league:fixtures-settled', ({ before }) => { const now = getState(); queue([...settledMoments(before, now), ...openedMoments(before, now)], 0); }),
+    bus.on('league:fixtures-settled', ({ before }) => queueOpening(before, settledMoments(before, getState()))),
+    // A new league can open something before its first week is played (the salary cap).
+    bus.on('state:changed', now => {
+      const before = last;
+      last = now;
+      if (before && before.capAccount.tier !== now.capAccount.tier && careerOf(before) === careerOf(now)) queueOpening(before, []);
+    }),
+    bus.on('facility:upgraded', f => { const moment = buildingUpgraded(getState(), f); if (moment) queue([moment], BUILD_LANDS_MS); }),
     // The building lands first, then its card.
     bus.on('facility:built', f => { const moment = buildingOpened(getState(), f); if (moment) queue([moment], BUILD_LANDS_MS); }),
   ];
-  return () => { offs.forEach(off => off()); clearTimeout(timer); timer = undefined; waiting = []; };
+  return () => { offs.forEach(off => off()); clearTimeout(timer); timer = undefined; waiting = []; openingDue = false; baseline = undefined; };
 }
