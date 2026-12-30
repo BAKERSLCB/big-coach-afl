@@ -89,7 +89,7 @@ export class BallPath {
     }
     if (b.kind === 'loose') {
       if (p.kind === 'loose' && dist(p.at, b.at) < 0.4) return false;
-      if (snap.phase === 'dead' && snap.reason !== 'held') {
+      if (snap.phase === 'dead' && snap.reason !== 'held' && snap.reason !== 'foul') {
         // Through the posts, or over the line: the sim has finished with it, and it has not finished bouncing.
         const f = p.kind === 'air' ? p : null;
         const secs = f ? f.ticks * TICK_S : 1;

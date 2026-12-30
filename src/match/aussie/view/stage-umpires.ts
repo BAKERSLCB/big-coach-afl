@@ -26,8 +26,8 @@ export const UMP = {
   outside: 1.5, behind: 1.2, tight: 9, along: 4.5,
   /** He starts walking in again this far from the middle when the picture has cut there. */
   walkIn: 5,
-  /** With no more than this many men still running, the ball goes up over his head. */
-  running: 4,
+  /** With no more than this many men still running, the ball goes up over his head; and not until it has been thrown back to him from as far as it ever is, ticks. */
+  running: 4, caught: 24,
   /** Ticks after it goes through: he has seen it, he signals, he gets his flags; and the man at the far end answers. */
   signal: 14, flags: 32, flagsTo: 92, answer: 46,
   /** Ticks a whistle is at his lips, and an arm is up. */
@@ -57,7 +57,7 @@ export interface UmpTrack {
   /** Where he is getting to out of the road of a bounce. */
   out: Vec | null;
   /** The last thing he had to tell everybody, and when. */
-  said: { what: 'whistle' | 'mark' | 'goal' | 'behind' | 'out' | 'full'; at: number; ours: boolean } | null;
+  said: { what: 'whistle' | 'mark' | 'free' | 'goal' | 'behind' | 'out' | 'full'; at: number; ours: boolean } | null;
   /** The tick the ball went up over his head, ready to bounce it; or he started his swing to throw it in. */
   raised: number;
   /** The ball is his: to bounce, to throw in, or to look after if the siren beat him to it. */
@@ -98,7 +98,7 @@ export function stepUmpires(was: readonly UmpTrack[], s: AussieSnapshot, reads: 
   return was.map((u, i) => {
     const t: UmpTrack = { ...u };
     listen(t, i, s);
-    t.has = keeperOf(s) === i || (u.has && (s.phase === 'over' || (s.phase === 'dead' && s.reason === 'time')) && s.ball.kind === 'loose');
+    t.has = keeperOf(s) === i || (u.has && (s.phase === 'over' || s.phase === 'interval' || (s.phase === 'dead' && s.reason === 'time')) && s.ball.kind === 'loose');
     if (i === 0) field(t, s, reads, cut);
     else if (i < 3) boundary(t, i, s, reads);
     else goal(t, i, s, reads);
@@ -114,6 +114,7 @@ function listen(t: UmpTrack, i: number, s: AussieSnapshot): void {
   for (const e of s.events) {
     if (i === 0) {
       if (e.kind === 'set-shot') t.said = { what: 'mark', at: s.tick, ours: true };
+      else if (e.kind === 'foul') t.said = { what: 'free', at: s.tick, ours: true };
       else if (e.kind === 'mark' || e.kind === 'out' || e.kind === 'time' || e.kind === 'goal' || e.kind === 'behind' || e.trapped) t.said = { what: 'whistle', at: s.tick, ours: true };
     } else if (i < 3 && e.kind === 'out') {
       if ((e.at.y < CENTRE.y) === (i === 1)) t.said = { what: e.full ? 'full' : 'out', at: s.tick, ours: true };
@@ -137,7 +138,7 @@ function field(t: UmpTrack, s: AussieSnapshot, reads: Reads, cut: boolean): void
     if (cut && dist(t.at, to) > UMP.walkIn) t.at = { x: to.x - 3, y: to.y - UMP.walkIn };
     steer(t, to, cut ? 0 : 5);
     const there = dist(t.at, to) < 0.35;
-    if (s.phase !== 'interval' && there && since > 12 && t.raised > s.tick && s.men.filter((m) => m.speed > 3).length <= UMP.running) t.raised = s.tick;
+    if (s.phase !== 'interval' && there && since > UMP.caught && t.raised > s.tick && s.men.filter((m) => m.speed > 3).length <= UMP.running) t.raised = s.tick;
     t.at = add(t.at, scale(t.v, TICK_S));
     return keepOff(t, s, 0.8);
   }
@@ -154,8 +155,9 @@ function field(t: UmpTrack, s: AussieSnapshot, reads: Reads, cut: boolean): void
     steer(t, t.out, UMP.backing, UMP.away);
   } else {
     t.raised = Infinity;
-    const talking = t.said !== null && s.tick - t.said.at < (t.said.what === 'mark' ? UMP.arm : UMP.blow);
-    if (talking) stop(t);
+    const talking = t.said !== null && s.tick - t.said.at < (t.said.what === 'mark' || t.said.what === 'free' ? UMP.arm : UMP.blow);
+    // A free is taken right there: he stays where he paid it.
+    if (talking || s.reason === 'foul') stop(t);
     else if (s.phase === 'dead') steer(t, s.reason === 'held' ? to : { x: to.x, y: to.y - 2 }, 5);
     else if (s.phase === 'play' && t.out && dist(t.at, t.out) > 1.5 && dist(t.at, reads.ball) < UMP.far) steer(t, t.out, UMP.backing);
     else if (s.phase === 'play') {
@@ -349,7 +351,7 @@ export function pickUmpire(t: UmpTrack, i: number, s: AussieSnapshot, reads: Rea
     const e = time - said.at;
     if (i === 0 && t.gait === 0) {
       if (e < UMP.blow) return show('whistle', Math.min(FRAMES.whistle - 1, Math.floor(e / 1.6)));
-      if (said.what === 'mark' && e < UMP.arm) return show('markSignal', Math.min(FRAMES.markSignal - 1, Math.floor((e - UMP.blow) / 1.7)));
+      if ((said.what === 'mark' || said.what === 'free') && e < UMP.arm) return show('markSignal', Math.min(FRAMES.markSignal - 1, Math.floor((e - UMP.blow) / 1.7)));
     } else if (i > 0 && i < 3) {
       const signal = said.what === 'full' ? 'fullSignal' : 'markSignal';
       if (t.gait < 2 && e < UMP.out) return show(signal, Math.min(FRAMES[signal] - 1, Math.floor(e / 1.8)));

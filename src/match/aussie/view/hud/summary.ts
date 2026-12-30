@@ -43,7 +43,7 @@ export function summaryModel(s: AussieSnapshot, events: readonly AussieEvent[], 
     kicker: winner === null ? 'Full time, all square' : 'Full time', sides: [winner ?? 'home', otherSide(winner ?? 'home')], winner, best,
     rows: [
       row('Shots', (d) => d.shots), row('Inside 50s', (d) => d.inside), row('Marks inside 50', (d) => d.marksInside), row('Marks', (d) => d.marks),
-      row('Contested marks', (d) => d.contested), row('Intercepts', (d) => d.intercepts), row('First hands', (d) => d.firstHands), row('Tackles', (d) => d.tackles), row('Disposals', (d) => d.disposals),
+      row('Contested marks', (d) => d.contested), row('Intercepts', (d) => d.intercepts), row('First hands', (d) => d.firstHands), row('Tackles', (d) => d.tackles), row('Disposals', (d) => d.disposals), row('Free kicks', (d) => d.frees),
     ],
     moves: [
       ...all.map((m) => ({ at: m.tick, ...receiptFor(m, events, teams, s.tick, (id) => movedOn(m, id, all)), over: m.men.every((x) => movedOn(m, x.id, all) <= s.tick) })),

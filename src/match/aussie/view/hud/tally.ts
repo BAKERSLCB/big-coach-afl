@@ -57,9 +57,9 @@ export function daySentence(d: Day, most = 4): string {
 /** How much of the match was his, for picking the best on ground. */
 export const worth = (d: Day): number => d.goals * 6 + d.grabs * 3 + d.contested * 2 + d.marks * 1.2 + d.intercepts * 2 + d.spoils * 2 + d.tackles * 1.2 + d.behinds + d.taps * 0.8 + (d.kicks + d.handballs) * 0.6 + d.gathers * 0.4;
 
-export interface TeamDay { shots: number; inside: number; marksInside: number; marks: number; contested: number; firstHands: number; tackles: number; spoils: number; intercepts: number; disposals: number }
+export interface TeamDay { shots: number; inside: number; marksInside: number; marks: number; contested: number; firstHands: number; tackles: number; spoils: number; intercepts: number; disposals: number; /** Free kicks for. */ frees: number }
 export function teamDays(events: readonly AussieEvent[]): Record<Side, TeamDay> {
-  const zero = (): TeamDay => ({ shots: 0, inside: 0, marksInside: 0, marks: 0, contested: 0, firstHands: 0, tackles: 0, spoils: 0, intercepts: 0, disposals: 0 });
+  const zero = (): TeamDay => ({ shots: 0, inside: 0, marksInside: 0, marks: 0, contested: 0, firstHands: 0, tackles: 0, spoils: 0, intercepts: 0, disposals: 0, frees: 0 });
   const t = { home: zero(), away: zero() };
   let bounced = false;
   for (const e of events) {
@@ -85,6 +85,7 @@ export function teamDays(events: readonly AussieEvent[]): Record<Side, TeamDay> 
       s.disposals++;
     } else if (e.kind === 'tackle') s.tackles++;
     else if (e.kind === 'spoil') s.spoils++;
+    else if (e.kind === 'free') s.frees++;
   }
   return t;
 }
