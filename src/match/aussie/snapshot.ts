@@ -131,10 +131,25 @@ export type RestartView =
  * `clearance` comes with the kick, the handball or the run that first gets it clear of a bounce or a
  * throw-in, just before that event on the same tick. `free` is a man given it on the line; `other` kicked it there.
  */
+/** What the coach is asking his whole side for. One at a time, from the moment he asks (spec §7). */
+export type CallKind = 'long' | 'slow' | 'extra';
+/** The one a side is playing to now. */
+export interface CallView {
+  kind: CallKind;
+  /** The tick he asked for it. */
+  since: number;
+  /** `long`: kicks into the 50 still to go to the key forwards, 3 down to 1. Null for the others: they stay on until he drops them. */
+  left: number | null;
+  /** `extra`: the small forward who has gone behind the ball, by ManView id. */
+  man: number | null;
+}
+
 export type EventKind =
   | 'passage' | 'bounce' | 'tap' | 'clearance' | 'gather' | 'kick' | 'handball' | 'run-bounce' | 'mark' | 'spoil' | 'drop' | 'tackle'
   | 'rebound' | 'set-shot' | 'shot' | 'goal' | 'behind' | 'out' | 'time' | 'swap' | 'end'
-  | 'quarter-start' | 'quarter-end' | 'throw-in' | 'ball-up' | 'kick-in' | 'free';
+  | 'quarter-start' | 'quarter-end' | 'throw-in' | 'ball-up' | 'kick-in' | 'free'
+  // A call starts, and is over: `side`, `call`, `why` for the end of it, and `man` when it is about one.
+  | 'call' | 'call-off';
 export interface AussieEvent {
   kind: EventKind;
   tick: number;
@@ -168,6 +183,10 @@ export interface AussieEvent {
   toSpot?: number;
   /** The two spots of a swap. */
   spots?: readonly [number, number];
+  /** call, call-off: which one. */
+  call?: CallKind;
+  /** call-off: the three entries are done, the coach dropped it, he asked for another one, or the siren. */
+  why?: 'done' | 'dropped' | 'changed' | 'siren';
   /** goal, behind, end: the score after it. */
   score?: Record<Side, Line>;
 }
@@ -196,6 +215,8 @@ export interface AussieSnapshot {
   score: Record<Side, Line>;
   /** The swap waiting for the next stoppage, as team sheet places. */
   pending: Record<Side, readonly [number, number] | null>;
+  /** What each side has been asked for; null when it is playing its own game. Always there from the sim. */
+  calls?: Record<Side, CallView | null>;
   finished: boolean;
 }
 

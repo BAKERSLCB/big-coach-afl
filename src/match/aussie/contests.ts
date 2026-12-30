@@ -75,13 +75,15 @@ export interface MarkContest {
   runUp?: number;
   extraAttackers?: number;
   extraDefenders?: number;
+  /** How many times over their marking counts, when everybody knows it is coming to him. */
+  tell?: number;
 }
 /** §5.2. The two competitors trade with each other; bodies in the pack move the attacker's own row. */
 export function markTable(c: MarkContest): Table<MarkResult> {
   const m = AUSSIE.mark;
   let t = normal<MarkResult>({ attacker: m.attacker, defender: m.defender, spoil: m.spoil, drop: m.drop, free: m.free });
   t = shift<MarkResult>(t, 'attacker', (c.extraAttackers ?? 0) * m.extraAttacker - (c.extraDefenders ?? 0) * m.extraDefender);
-  const by = (c.front ?? 0) * m.front + (c.runUp ?? 0) * m.runUp + capped(c.edge * m.perPoint, m.most);
+  const by = (c.front ?? 0) * m.front + (c.runUp ?? 0) * m.runUp + capped(c.edge * m.perPoint, m.most) * (c.tell ?? 1);
   return transfer<MarkResult>(t, 'defender', 'attacker', by);
 }
 

@@ -3,12 +3,15 @@
 //   npm run aussie                         even sides, 400 runs
 //   npm run aussie -- --home local --away mallee --seeds 400
 //   npm run aussie -- --home local --away mallee --swap 0,11    paired: with and without
+//   npm run aussie -- --call slow                          paired: a call on all match (long, slow or extra)
+//   npm run aussie -- --call slow --lead 1,12 --left 120   ... or made late with a lead like that
 //   npm run aussie -- --knobs kick.long:55,mark.attacker:34
 //   npm run aussie -- --from 1001 --seeds 100     another block of seeds, to run in parallel
 //   npm run aussie -- --list               every knob and its value
 import { applyAussie, listAussie } from '../src/match/aussie/knobs';
-import { compareSwap, looks, measure } from '../src/match/aussie/measure';
+import { compareCall, compareSwap, looks, measure } from '../src/match/aussie/measure';
 import { ALL_IDS, club, isClub } from '../src/match/aussie/lab/clubs';
+import { CALLS } from '../src/match/aussie/inputs';
 import { parseKnobs } from '../src/match/lab/runControl';
 
 const args = process.argv.slice(2);
@@ -62,4 +65,13 @@ if (swap.length === 2) {
   row('points for', s.for);
   row('points against', s.against);
   row('margin', s.margin);
+}
+
+const call = CALLS.find((c) => c === opt('call', ''));
+if (call) {
+  const [least, most] = opt('lead', '').split(',').map(Number);
+  const when = most === undefined ? null : { least: least!, most, left: Number(opt('left', '150')) };
+  const s = compareCall(home, away, seeds, call, when);
+  console.log(`\nCall "${call}" ${when ? `${when.left} s or less to go and between ${least} and ${most} up` : 'all match'}, ${s.runs} matches, same seeds:`);
+  for (const [label, r] of [['points for', s.for], ['points against', s.against], ['margin', s.margin], ['won, %', s.won]] as const) console.log(`  ${label.padEnd(30)} ${f(r.before)} to ${f(r.after)}  (${r.change >= 0 ? '+' : ''}${f(r.change)} ± ${f(r.within)})`);
 }

@@ -69,8 +69,19 @@ export interface TeamSheet {
   kit: Kit;
   /** One line for the menu: what they are like. */
   about: string;
-  /** Twelve men, each starting on the spot with his index. */
+  /** Twelve men, listed on the spots they are cut out for. */
   men: readonly Footballer[];
+  /** Pairs of them (by place) who run out on each other's magnets: somebody picked the side in a hurry, and it is there for a coach to see. */
+  starts?: readonly (readonly [number, number])[];
+}
+/** The board a side runs out with: the man (place) on each spot. */
+export function startBoard(t: TeamSheet): number[] {
+  const board = t.men.map((_, i) => i);
+  for (const [a, b] of t.starts ?? []) {
+    const [x, y] = [board.indexOf(a), board.indexOf(b)];
+    [board[x], board[y]] = [b, a];
+  }
+  return board;
 }
 
 const man = (num: number, name: string, position: Position, cm: number, speed: number, strength: number, stamina: number, handling: number, kicking: number, footyIQ: number): Footballer =>
@@ -87,7 +98,7 @@ export const TEAMS: Record<string, TeamSheet> = {
     kit: { design: 'sash', main: 0xf2c230, trim: 0x1d2a57, ink: 0x1d2a57, shorts: 0x1d2a57, socks: 0x1d2a57, sockTrim: 0xf2c230 },
     men: [
       man(5, 'Walsh', 'key-defender', 198, 57, 80, 62, 84, 66, 68),
-      man(12, 'Doolan', 'key-defender', 193, 54, 63, 60, 58, 55, 60),
+      man(12, 'Doolan', 'key-defender', 193, 54, 64, 60, 61, 55, 60),
       man(17, 'Pike', 'small-defender', 180, 66, 50, 64, 60, 58, 60),
       man(24, 'Rahimi', 'small-defender', 183, 68, 48, 66, 61, 64, 62),
       man(20, 'Osborne', 'ruck', 202, 48, 68, 60, 57, 50, 60),
@@ -99,24 +110,26 @@ export const TEAMS: Record<string, TeamSheet> = {
       man(9, 'Mercer', 'key-forward', 192, 57, 60, 58, 60, 62, 58),
       man(31, 'Hogan', 'key-forward', 194, 52, 57, 56, 47, 54, 54),
     ],
+    starts: [[1, 10], [7, 8]],
   },
   mallee: {
     id: 'mallee', name: 'Mallee Towers', short: 'MAL', about: 'Long kicks to tall men, and a pest at their feet.',
     kit: { design: 'vee', main: 0x8e1f3b, trim: 0xf4f1e6, ink: 0xf4f1e6, shorts: 0xf4f1e6, socks: 0x8e1f3b, sockTrim: 0xf4f1e6 },
     men: [
-      man(2, 'Grange', 'key-defender', 195, 53, 64, 60, 60, 56, 60),
-      man(16, 'Sutter', 'key-defender', 192, 56, 62, 60, 59, 57, 60),
+      man(2, 'Grange', 'key-defender', 195, 55, 65, 60, 62, 58, 61),
+      man(16, 'Sutter', 'key-defender', 192, 56, 60, 60, 50, 57, 60),
       man(29, 'Lyle', 'small-defender', 181, 66, 50, 64, 59, 58, 59),
-      man(11, 'Amato', 'small-defender', 180, 67, 49, 64, 60, 60, 60),
-      man(22, 'Whelan', 'ruck', 204, 47, 67, 60, 56, 52, 60),
-      man(7, 'Dunne', 'midfielder', 183, 64, 58, 68, 62, 61, 63),
-      man(4, 'Sato', 'midfielder', 179, 68, 50, 70, 64, 62, 64),
+      man(11, 'Amato', 'small-defender', 180, 67, 50, 64, 61, 60, 60),
+      man(22, 'Whelan', 'ruck', 204, 49, 68, 60, 58, 54, 62),
+      man(7, 'Dunne', 'midfielder', 183, 66, 58, 68, 64, 63, 64),
+      man(4, 'Sato', 'midfielder', 179, 69, 51, 70, 66, 63, 65),
       man(18, 'Craig', 'wing', 184, 70, 48, 72, 59, 62, 58),
       man(1, 'Vella', 'small-forward', 174, 78, 46, 66, 76, 64, 68),
-      man(25, 'Boyd', 'small-forward', 180, 66, 48, 60, 59, 61, 59),
-      man(10, 'Rourke', 'key-forward', 191, 58, 58, 58, 57, 60, 57),
+      man(25, 'Boyd', 'small-forward', 181, 66, 49, 60, 60, 61, 59),
+      man(10, 'Rourke', 'key-forward', 191, 60, 53, 60, 53, 60, 57),
       man(23, 'Stamatis', 'key-forward', 200, 54, 74, 58, 74, 64, 62),
     ],
+    starts: [[10, 11], [5, 8], [7, 9], [3, 6]],
   },
   even: {
     id: 'even', name: 'Level Sixties', short: 'LVL', about: 'Sixty at everything. For testing.',

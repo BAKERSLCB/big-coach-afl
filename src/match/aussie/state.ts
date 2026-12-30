@@ -7,7 +7,7 @@ import type { Vec } from '../core/vec';
 import type { ShotKind } from './contests';
 import type { Side } from './ground';
 import type { Ratings, TeamSheet } from './sheets';
-import type { Act, AussieEvent, DeadReason, FlightKind, Line } from './snapshot';
+import type { Act, AussieEvent, CallView, DeadReason, FlightKind, Line } from './snapshot';
 
 export interface Man {
   id: number;
@@ -28,7 +28,7 @@ export interface Man {
   hold: Vec | null;
   /** Where he thinks his opponent is: a moment behind where he is. */
   seen: Vec | null;
-  /** What he is doing off the ball. For the harness and for looking at: nothing in the sim reads it. */
+  /** What he is doing off the ball, as of the last tick. */
   job: Job;
   /** His pace a moment ago, so a run-up still counts on the tick he leaves the ground. */
   runUp: number;
@@ -158,6 +158,8 @@ export interface AussieState {
   /** The tick it was all over, for the few seconds before they go in. */
   overAt: number | null;
   pending: Record<Side, readonly [number, number] | null>;
+  /** What each coach is asking for (calls.ts). */
+  calls: Record<Side, CallView | null>;
   events: AussieEvent[];
   finished: boolean;
 }

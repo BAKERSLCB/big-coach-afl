@@ -20,22 +20,23 @@ const bay: TeamSheet = {
     man(28, 'Lim', 'small-defender', 176, [74, 45, 70, 64, 61, 62]),
     man(13, 'Harlow', 'small-defender', 179, [73, 46, 70, 63, 63, 62]),
     man(35, 'Bauer', 'ruck', 197, [58, 60, 70, 60, 54, 62]),
-    man(2, 'Petrakis', 'midfielder', 177, [75, 48, 78, 72, 62, 68]),
-    man(15, 'Moss', 'midfielder', 180, [73, 50, 76, 69, 60, 65]),
-    man(10, 'Adeyemi', 'wing', 181, [81, 45, 80, 65, 63, 61]),
+    man(2, 'Petrakis', 'midfielder', 177, [73, 48, 72, 69, 60, 67]),
+    man(15, 'Moss', 'midfielder', 180, [70, 50, 76, 65, 58, 64]),
+    man(10, 'Adeyemi', 'wing', 181, [84, 45, 80, 68, 63, 62]),
     man(4, 'Quill', 'small-forward', 172, [79, 42, 70, 71, 63, 66]),
-    man(21, 'Santos', 'small-forward', 175, [76, 43, 68, 67, 62, 63]),
+    man(21, 'Santos', 'small-forward', 175, [76, 46, 68, 71, 62, 63]),
     man(17, 'Byrne', 'key-forward', 188, [67, 51, 66, 61, 63, 60]),
-    man(40, 'Fitch', 'key-forward', 189, [65, 53, 64, 60, 62, 59]),
+    man(40, 'Fitch', 'key-forward', 190, [74, 41, 70, 47, 62, 62]),
   ],
+  starts: [[1, 10], [7, 9], [2, 5]],
 };
 
 const foundry: TeamSheet = {
   id: 'foundry', name: 'Foundry West', short: 'FWT', about: 'Hard to get past, and harder to watch in front of goal.',
   kit: { design: 'yoke', main: 0x4a3f86, trim: 0xd5d9e2, ink: 0xd5d9e2, shorts: 0x23203a, socks: 0x4a3f86, sockTrim: 0xd5d9e2 },
   men: [
-    man(1, 'Marchetti', 'key-defender', 197, [53, 74, 64, 68, 54, 70]),
     man(25, 'Vaughan', 'key-defender', 195, [54, 71, 64, 66, 53, 68]),
+    man(1, 'Marchetti', 'key-defender', 197, [53, 74, 64, 68, 54, 70]),
     man(30, 'Lowe', 'small-defender', 183, [66, 60, 68, 63, 54, 68]),
     man(7, 'Siddiqui', 'small-defender', 184, [67, 58, 68, 64, 56, 68]),
     man(18, 'Stubbings', 'ruck', 205, [45, 76, 62, 55, 46, 60]),
@@ -44,9 +45,10 @@ const foundry: TeamSheet = {
     man(9, 'Pham', 'wing', 180, [69, 50, 72, 61, 59, 62]),
     man(5, 'Dewar', 'small-forward', 178, [67, 52, 64, 60, 55, 58]),
     man(33, 'Ferro', 'small-forward', 181, [64, 54, 62, 58, 56, 58]),
-    man(12, 'Bligh', 'key-forward', 193, [52, 66, 58, 58, 53, 56]),
     man(44, 'Tamati', 'key-forward', 196, [50, 70, 58, 60, 52, 56]),
+    man(12, 'Bligh', 'key-forward', 193, [54, 54, 58, 50, 56, 56]),
   ],
+  starts: [[1, 10], [2, 6], [7, 9]],
 };
 
 const CLUBS: Readonly<Record<string, TeamSheet>> = { local: TEAMS.local!, mallee: TEAMS.mallee!, bay, foundry, even: TEAMS.even!, even2: TEAMS.even2! };

@@ -4,10 +4,10 @@
 import type { PixelBuffer } from '../../../art/pixel';
 import type { Runner } from '../../core/engine';
 import type { SwapInput } from '../inputs';
-import type { SwapPreview } from '../board';
+import type { CallPreview, SwapPreview } from '../board';
 import type { Side } from '../ground';
 import type { TeamSheet } from '../sheets';
-import type { AussieEvent, AussieSnapshot } from '../snapshot';
+import type { AussieEvent, AussieSnapshot, CallKind } from '../snapshot';
 import type { FootPicture, View } from './art/footballer/picture';
 import type { AussieLayout, Point, Rect } from './layout';
 
@@ -158,6 +158,11 @@ export interface CoachHost {
   /** The man (team sheet place) on each spot. */
   board(side: Side): number[];
   preview(a: number, b: number): SwapPreview;
+  /** Ask his whole side for something from now on, or null for their own game again. Says why not when it cannot be. */
+  call(kind: CallKind | null): string | null;
+  /** The call that is on, counting one just made on a paused screen. */
+  calling(): CallKind | null;
+  previewCall(kind: CallKind): CallPreview;
 }
 /** A line from the box. `weight`: 0 filler to 4 stop everything. `who`: the caller, or the expert beside him. */
 export interface Called { tick: number; text: string; weight: 0 | 1 | 2 | 3 | 4; who: 'call' | 'colour' }

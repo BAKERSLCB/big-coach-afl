@@ -1,6 +1,6 @@
 # Aussie rules: live match design
 
-**30 December 2026 · A1 is built and waits for Leon's phone check. Of A2, the restarts and a clock with a siren are in, in one long quarter. Of A3, only the free kick for out on the full.** On 29 December Leon asked for the repository and a start, which lifts the launch hold for Aussie rules only.
+**30 December 2026 · A1 is built and waits for Leon's phone check. Of A2, the restarts and a clock with a siren are in, in one long quarter. Of A3, only the free kick for out on the full. The three calls (Go long, Slow it down, Extra back) are in the lab ahead of A5.** On 29 December Leon asked for the repository and a start, which lifts the launch hold for Aussie rules only.
 
 **26 December 2026 · Revised design.** Leon chose twelve a side on 25 December. Every
 number is a starting point until its slice is signed off in the match lab; the ones about the real
@@ -249,6 +249,16 @@ uses today, so a defender in the goal square is worth less, but tall is tall.
 | **Extra man back** | Protect a lead |
 | **Fresh legs** | Bring a runner on now |
 
+**Three of these are in the lab now,** ahead of A5 and the rest of the coach: Go long, Slow it down and Extra back. One at a time, on from the
+next tick and not the next stoppage, and tapped again to drop. They go in the same list as swaps, so a link carries them and the
+same seed with the same list is the same match.
+
+| Call | What the men do | What it buys | What it costs |
+|---|---|---|---|
+| **Go long** | The key forward with the most on his man takes the goal square, and the next three kicks into the 50 look for him first and the other tall second. Everybody knows it: what he has on his man counts for more, and the pack is thicker | Goals, when he beats his man in the air | Nobody short is free. Against a man as good as he is, the ball comes back out |
+| **Slow it down** | A man with a mark stands there until he has somebody he is sure of. Short leads, truer kicks, and the men at the back stay home | The clock, and fewer shots at our end | Shots at theirs |
+| **Extra back** | One named small forward stands in front of their most dangerous tall | Fewer marks and goals against | A target at our end. The man he left is free to do the same to us |
+
 **Quarter breaks** let the coach change the plan and say one thing to the group.
 
 **Set plays,** up to three as now: two centre-bounce plays, two kick-in plays, two for a set shot out
@@ -358,9 +368,14 @@ and why, 30 December 2026. The numbers are in the [readings](aussie-rules-tuning
 | **One quarter, 6:55 on the clock, to a siren.** A man with a mark in range when it goes still has his kick, and a shot in the air still counts. Then five seconds of whoever won being pleased about it | A lab match is 7.8 minutes to watch, and it ends for a reason everybody knows |
 | **A tackle is seen coming.** The nearest man goes at the ball carrier, a second one waits off to the side, and the grab starts a lunge away | Men ran shoulder to shoulder with nobody doing anything |
 | **No kick through a man, and no handball tennis.** He looks down the line of the kick before he picks it. He does not give it straight back to the man who gave it to him, in a tackle or out of one, and after two short handballs he would sooner kick | Side by side with a real match, those were the two things that looked most like a computer |
-| **A kick-in is a kick,** to a man in a set shape. No handball under the posts and nothing down the line | More than a third used to come back as a score for the other side. Now about a quarter |
+| **A kick-in is a kick,** to a man in a set shape. No handball under the posts and nothing down the line | More than a third used to come back as a score for the other side. Still about a quarter, against an aim of 15 to 20% |
 | **The bounce waits for both rucks,** and up to four team-mates get round the scorer, none of them from the middle four | One ruck used to win a tap from three metres away |
 | **A forward sent back reads the play late** (`shape.read`, from Footy IQ after position fit) | Without it the rival's full forward only took shots his mates would have had, so swinging the star was nearly free |
+| **Three calls come forward from the coaching slices,** and take effect at once (`call.*`) | A swap is one decision and then a wait. The coach had nothing to do in between. Each is near even left on all match and is judged by [when it is made](aussie-rules-tuning.md#the-three-calls) |
+| **Every side runs out with two or three pairs of men on the wrong magnets** (`starts` on the sheet) | With everybody where he is best no swap was better than any other. Now there are at least three good ones for any two clubs, one with a star in it, and the board shows whose they are |
+| **A man beside a dropping kick always does something:** marks it, takes it on the half volley, fumbles it or waits for the crumb | Twice a match a kick came down beside a man who had not noticed |
+| **The nearest man goes for a loose ball,** and props and turns if he has overrun it | He used to run a wide circle, more than once a match |
+| **Only the man on the mark stands between a set shot and the goals,** and beaten men keep two and a half metres from a goal party | You could not see the goals for defenders |
 | **Swaps happen at any stoppage** | There is no reason to make the coach wait for a goal |
 | **Nobody is put anywhere.** Every man goes to his place on foot, no faster than he has to | Set-ups take two to five seconds, longest after a goal, when half of them come from the goal square |
 

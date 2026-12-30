@@ -36,6 +36,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `passage.party` | 3.4 | Seconds his mates stay round him before they head back | look |
 | `passage.mob` | 4 | Men who get round the scorer | look |
 | `passage.mobFrom` | 25 | Furthest one comes from, metres | look |
+| `passage.clearOf` | 3.4 | Metres the men who have been beaten keep from the scorer | look |
 | `passage.setUp` | 3 | Seconds the men are given to get back for a bounce. They pace themselves to it | look |
 | `passage.resetLeast` | 1.5 | Least seconds before the bounce once the ball is in the middle | look |
 | `passage.resetMost` | 6 | Most | look |
@@ -73,6 +74,8 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `mark.drop` | 9 | Share dropped | §5.2 |
 | `mark.free` | 0 | Share that is a free kick. **0 until A3**; the spec's 7 is spread over the rest | §5.2 |
 | `mark.reach` | 2.2 | Metres from the drop a man can contest it | A1 |
+| `mark.stretch` | 1.6 | Metres short of a dropping kick a man can still get a hand to it when nobody is under it | look |
+| `mark.halfVolley` | 60 | % he takes it on the half volley then. The rest he fumbles | look |
 | `mark.perPoint` | 0.5 | Points a point of Aerial edge | §5.2 |
 | `mark.most` | 10 | Most points Aerial can move | §5.2 |
 | `mark.front` | 4 | Points for the front spot | A1 |
@@ -98,6 +101,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `loose.grab` | 0.9 | Metres the nearest must reach before it is picked up | A1 |
 | `loose.extraAttacker` | 5 | Points for each teammate also there | A1 |
 | `loose.rollMost` | 5 | Furthest a loose ball rolls, metres | A1 |
+| `loose.prop` | 1.7 | Times harder a man stops and turns for a loose ball when he is about to run past it | look |
 | `tackle.away` | 40 | Share handballed away in time | §5.4 |
 | `tackle.spill` | 22 | Share spilled. The other three rows arrive with A3 | §5.4 |
 | `tackle.miss` | 12 | % of tackles the man with the ball breaks | §5.4 |
@@ -138,6 +142,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `shot.sight` | 1.2 | Seconds looking at the goals | A1.5 |
 | `shot.runIn` | 1.9 | Seconds running in | A1.5 |
 | `shot.short` | 1.2 | Metres short of his mark he kicks it | A1.5 |
+| `shot.lane` | 4.5 | Metres either side of the line from him to the goals that everybody but the man on the mark clears out of | look |
 | `shot.runWorth` | 2.2 | Points a shot must be worth before a moving man takes it | look |
 | `shot.setWorth` | 2.2 | … before a man with a mark takes it, from where he would kick it | look |
 | `shot.eager` | 1 | Points a shot is worth on top of its chance, against giving it to somebody else | look |
@@ -155,6 +160,8 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `choose.kickLeast` | 10.5 | Shortest kick, metres. Under `kick.markFrom` it cannot be a mark | look |
 | `choose.pack` | 1.6 | Points off a kick to a covered man outside the 50 | look |
 | `choose.back` | 0.8 | Points off a kick that goes backward, and twice that near his own goal | look |
+| `choose.homeHand` | 1.5 | Points off a handball with nobody on him … | look |
+| `choose.home` | 30 | … this near his own goals, metres | look |
 | `choose.giveBack` | 4 | Seconds after a kick lands before it can go back to the man who kicked it | look |
 | `choose.chain` | 2 | Handballs in a row that get nowhere before he would sooner do something else | look |
 | `choose.chainGain` | 6 | Metres that count as getting somewhere | look |
@@ -217,8 +224,9 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `pack.back` | 2.4 | … and behind it the other | look |
 | `pack.early` | 0.25 | Seconds before it lands they go in | look |
 | `pack.clear` | 6.5 | Metres everybody else keeps off a pack, a loose ball or a tackle | look |
+| `pack.room` | 3.4 | A man this near one with no part in it gets out of there, metres | look |
 | `pack.second` | 1.6 | The second man after a loose ball goes in only if he is this close behind the first, metres | look |
-| `pack.ring` | 2.2 | Metres the second man waits off a loose ball | look |
+| `pack.ring` | 2.8 | Metres the second man waits off a loose ball | look |
 | `throwIn.far` | 9 | Metres in from the line it is thrown | look |
 | `throwIn.up` | 1.3 | Seconds in the air | look |
 | `throwIn.peak` | 5.5 | Height, metres | look |
@@ -234,9 +242,28 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `kickIn.most` | 5 | Most, waiting for him to get there | look |
 | `kickIn.toss` | 0.7 | Seconds the toss takes | look |
 | `kickIn.look` | 1.5 | Seconds he looks for somebody | look |
+| `kickIn.wait` | 5 | Most seconds he waits when nobody is on | look |
+| `kickIn.steady` | 35 | Delivery he gains from having all day | look |
 | `kickIn.stand` | 8 | Metres from him the man on the mark stands | look |
 | `kickIn.zone` | 6 | Metres up the ground from each man kicking in that the other side sets up | look |
 | `kickIn.pocket` | 20 | Metres the other side stands off the two short men in the pockets | look |
+| `call.entries` | 3 | **Go long**: kicks into the 50 it lasts for | §7 |
+| `call.target` | 3.6 | Points a kick in there gains for the key forward with the most on his man … | §7 |
+| `call.second` | 0.8 | … and for the other one | §7 |
+| `call.others` | 1.6 | … and loses for anybody else | §7 |
+| `call.deep` | 3 | Metres nearer goal the first of them stands for it | §7 |
+| `call.tell` | 3 | Times over what he has on his man counts, `mark.most` included, when everybody knows it is coming to him. **What makes it pay with a mismatch and cost without one** | §7 |
+| `call.known` | 1.2 | … and how many more men that is worth to the other side in the pack, in `mark.extraDefender`, whoever he is. Left on all match it cost 1.4 ± 1.3 points a match over 1000 even pairs | §7 |
+| `call.look` | 11 | **Slow it down**: longest he stands there with a mark and nobody he is sure of, seconds | §7 |
+| `call.sure` | 78 | % on target that is sure | §7 |
+| `call.steady` | 30 | Delivery a man with a mark gains from taking his time | §7 |
+| `call.safe` | 1 | Points a kick he is sure of gains | §7 |
+| `call.noLine` | 0.6 | … and one long down the line loses | §7 |
+| `call.care` | 1.2 | Times over he minds losing it | §7 |
+| `call.handy` | 3 | Metres shorter a lead is run | §7 |
+| `call.home` | 30 | Men whose spot is this far from their own goal or nearer stay on their man instead of running on | §7 |
+| `call.front` | 3.5 | **Extra back**: metres in front of their tall forward he plants himself | §7 |
+| `call.wall` | 2 | How many more men he is worth in a pack, in `mark.extraDefender`. The man he left does the same to us at the other end, which is the price | §7 |
 
 ## Readings, 30 December 2026
 

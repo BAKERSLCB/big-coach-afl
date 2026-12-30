@@ -8,12 +8,16 @@ import { AUSSIE } from './knobs';
 import { CENTRE, HALF_GOAL, exitOf, inside, keepIn, otherSide, upfield } from './ground';
 import { act, launch, say, type Flight } from './ball';
 import { commitSwaps } from './board';
+import { endCall } from './calls';
 import { stepCarry, stepLunge, take } from './carry';
-import { contestLoose, landKick, landRuck, settleAt, settleKick, settleRuck } from './contest';
+import { contestLoose, handsOut, landKick, landRuck, settleAt, settleKick, settleRuck } from './contest';
 import { ballSpot, nearest, ticks } from './jobs';
 import { bounceSpot, freeKick, inTheMiddle, kickIn, rucksFor, startRestart, stepKickIn, stepThrowIn, throwIn, waitForRucks } from './restarts';
 import { points, type DeadReason, type Line } from './snapshot';
 import type { AussieState, Man, Restart } from './state';
+
+/** Ticks before a kick lands that a man who has ended up beside it puts his hands out. */
+const HANDS = 4;
 
 export const scoreNow = (st: AussieState): { home: Line; away: Line } => ({ home: { ...st.score.home }, away: { ...st.score.away } });
 
@@ -41,6 +45,7 @@ function fullTime(st: AussieState): void {
   st.running = false;
   st.overAt = st.tick;
   end(st, 'time');
+  for (const side of ['home', 'away'] as const) endCall(st, side, 'siren');
   const until = st.tick + ticks(AUSSIE.match.outro);
   st.ready = until + ticks(20);
   const gap = points(st.score.home) - points(st.score.away);
@@ -192,6 +197,7 @@ export function stepPlay(st: AussieState): void {
       if (b.what === 'bounce' || b.what === 'throw-in') settleRuck(st, b);
       else if (b.what === 'kick' || b.what === 'shot') settleKick(st, b);
     }
+    if ((b.what === 'kick' || b.what === 'shot') && b.t0 + b.ticks - st.tick === HANDS) handsOut(st, b);
     // A kick after the siren that comes down in play is no use to anybody.
     if (st.tick - b.t0 >= b.ticks) st.siren ? fullTime(st) : landed(st, b);
     return;

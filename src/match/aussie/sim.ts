@@ -8,9 +8,10 @@ import { TICK_S } from '../core/engine';
 import { dist } from '../core/vec';
 import { attackDir, exitOf, goalOf, type Side } from './ground';
 import { AUSSIE } from './knobs';
-import { SPOTS, ratingsAt, type TeamSheet } from './sheets';
+import { SPOTS, ratingsAt, startBoard, type TeamSheet } from './sheets';
 import { commitSwaps, queueSwap } from './board';
 import type { SwapInput } from './inputs';
+import { makeCall } from './calls';
 import { moveOthers, opponentOf, settle, ticks } from './jobs';
 import { bounceSpot } from './restarts';
 import { scoreNow, startPassage, stepPlay } from './play';
@@ -25,24 +26,27 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
   /** `swaps` is read live, so the lab can add to it as the match is watched. */
   constructor(home: TeamSheet, away: TeamSheet, seed: number, private readonly swaps: readonly SwapInput[] = []) {
     const teams = { home, away };
-    const men: Man[] = SIDES.flatMap((side, s) => SPOTS.map((spot, who) => {
-      const f = teams[side].men[who]!;
+    const men: Man[] = SIDES.flatMap((side, s) => {
+      const board = startBoard(teams[side]);
+      return teams[side].men.map((f, who) => {
+      const spot = board.indexOf(who);
       return {
-        id: s * SPOTS.length + who, side, who, spot: who,
+        id: s * SPOTS.length + who, side, who, spot,
         body: makeBody({ x: 0, y: 0 }, maxSpeedFor(f.stats.speed), { x: attackDir(side), y: 0 }),
-        ratings: ratingsAt(f, spot.position), act: null, stunned: 0, lead: null, leadAgain: 0, hold: null, seen: null, job: 'set', runUp: 0,
+        ratings: ratingsAt(f, SPOTS[spot]!.position), act: null, stunned: 0, lead: null, leadAgain: 0, hold: null, seen: null, job: 'set', runUp: 0,
       };
-    }));
+      });
+    });
     for (const m of men) m.body.pos = bounceSpot(m);
     this.state = {
       tick: 0, rng: makeRng(seed), teams, men, ball: { kind: 'loose', at: { x: 50, y: 38 } },
       phase: { kind: 'reset', start: 0 }, carry: null, contest: null, wrap: null, lunge: null, pack: null, fedBy: null, chain: null, burnt: { home: null, away: null }, tight: null,
       restart: { kind: 'bounce' }, ready: 0, rucks: { home: 4, away: 16 }, spare: { home: null, away: null }, possession: null, reboundFor: null,
       score: { home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } },
-      passage: 0, left: ticks(AUSSIE.match.length), running: false, siren: false, overAt: null, pending: { home: null, away: null }, events: [], finished: false,
+      passage: 0, left: ticks(AUSSIE.match.length), running: false, siren: false, overAt: null, pending: { home: null, away: null }, calls: { home: null, away: null }, events: [], finished: false,
     };
     // Swaps made before the first bounce are the starting board, one after another.
-    for (const s of swaps) if (s.tick === 0) {
+    for (const s of swaps) if (s.tick === 0 && !s.call) {
       queueSwap(this.state, s);
       commitSwaps(this.state);
     }
@@ -62,8 +66,10 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
     if (st.finished) return;
     // A swap made before the first bounce is said on the first tick too, for whoever only hears of what happens on one.
     st.events = st.tick === 0 ? st.events.filter((e) => e.kind === 'swap') : [];
-    for (const s of this.swaps) if (s.tick === st.tick && s.tick > 0) queueSwap(st, s);
+    for (const s of this.swaps) if (s.tick === st.tick && s.tick > 0 && !s.call) queueSwap(st, s);
     st.tick++;
+    // A call is on from the next tick, whatever is happening: nobody waits for a whistle to hear it.
+    for (const s of this.swaps) if (s.tick === st.tick - 1 && s.call) makeCall(st, s.side, s.call);
     stepPlay(st);
     if (st.finished) return;
     moveOthers(st);
@@ -94,7 +100,8 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
       restart: restartView(st),
       possession: st.possession,
       attack: { home: attackDir('home'), away: attackDir('away') },
-      score: scoreNow(st), pending: { ...st.pending }, finished: st.finished,
+      score: scoreNow(st), pending: { ...st.pending },
+      calls: { home: st.calls.home && { ...st.calls.home }, away: st.calls.away && { ...st.calls.away } }, finished: st.finished,
     };
   }
 }

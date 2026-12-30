@@ -7,9 +7,10 @@ import { dist, norm, type Vec } from '../core/vec';
 import { AUSSIE } from './knobs';
 import { attackDir, goalOf, inside, keepIn, otherSide, type Side } from './ground';
 import { SPOTS } from './sheets';
+import { extraBack, slowing } from './calls';
 import { bootLine, moveWrap } from './carry';
 import { fallIn, keepOff } from './restarts';
-import { guard, keepPlace, maybeLead, outletFor, readOf, runPast, spareOf, support, sweep } from './shape';
+import { guard, keepPlace, inFront, maybeLead, outletFor, readOf, runPast, spareOf, support, sweep } from './shape';
 import type { AussieState, Ball, Contest, Man, Pack } from './state';
 
 type Flight = Extract<Ball, { kind: 'flight' }>;
@@ -71,7 +72,7 @@ export function packFor(st: AussieState, b: Flight): Pack {
   const them = up.find((m) => m.side !== b.side)!;
   // His own man is beaten to it: the next one across has to come. Otherwise it is whoever has a run at it, the spare man first.
   const rest = men.filter((m) => !up.includes(m) && gets(m) && (gets(them) || m.side !== b.side));
-  const eager = (m: Man): number => off(m) - (st.spare[m.side]?.man === m.id ? 6 : 0) - (isTall(m) ? 3 : 0);
+  const eager = (m: Man): number => off(m) - (st.spare[m.side]?.man === m.id || extraBack(st, m.side) === m.id ? 6 : 0) - (isTall(m) ? 3 : 0);
   const [extra] = rest.sort((a, z) => eager(a) - eager(z) || a.id - z.id);
   if (extra && up.length < p.up) up.push(extra);
   const crumbs: Pack['crumbs'] = [];
@@ -122,7 +123,9 @@ function commit(st: AussieState, c: Contest): void {
 
 /** The whistle has gone: the scorer's mates come to him, and everybody else pulls up and then goes where he is wanted next. */
 function deadBall(st: AussieState): void {
+  const s = AUSSIE.shape;
   const since = st.tick - st.phase.start;
+  const party = st.men.find((m) => m.act?.kind === 'cheer');
   for (const m of st.men) {
     m.job = 'set';
     const star = m.act?.kind === 'mob' && m.act.with !== null ? st.men[m.act.with]! : null;
@@ -130,6 +133,10 @@ function deadBall(st: AussieState): void {
       const d = dist(m.body.pos, star.body.pos);
       if (d > 1.3) go(m, star.body.pos, AUSSIE.shape.run);
       else brake(m.body, TICK_S);
+    } else if (party && m.side !== party.side && st.tick >= m.stunned && dist(m.body.pos, party.body.pos) < AUSSIE.passage.clearOf) {
+      // Not his party. He turns his back on it.
+      const way = norm({ x: m.body.pos.x - party.body.pos.x + 0.01, y: m.body.pos.y - party.body.pos.y });
+      go(m, keepIn({ x: party.body.pos.x + way.x * (AUSSIE.passage.clearOf + 1.5), y: party.body.pos.y + way.y * (AUSSIE.passage.clearOf + 1.5) }, 0.5), s.jog);
     } else if (m.act?.kind === 'cheer' && since < 30) go(m, keepIn({ x: m.body.pos.x + m.body.heading.x * 4, y: m.body.pos.y + m.body.heading.y * 4 }, 4), 0.5);
     else if (since < 10 + (m.id * 5) % 14 || m.act?.kind === 'cheer' || m.act?.kind === 'gutted' || st.tick < m.stunned) brake(m.body, TICK_S);
     else fallIn(st, m);
@@ -176,6 +183,23 @@ function underIt(st: AussieState, b: Flight, busy: Set<number>): void {
   }
 }
 
+/** Flat out at a ball on the ground. When he is going to run past it he props and comes back round, a good deal harder than he can start. */
+function hunt(m: Man, at: Vec): void {
+  const b = m.body;
+  const x = at.x - b.pos.x;
+  const y = at.y - b.pos.y;
+  const d = Math.max(0.01, Math.sqrt(x * x + y * y));
+  const wide = Math.abs(b.vel.x * y - b.vel.y * x) / d;
+  const on = (b.vel.x * x + b.vel.y * y) / d;
+  // How far to the side of it he would go by if he kept running like this.
+  const miss = on > 0 ? (wide * d) / Math.max(on, wide, 0.5) : wide > 1 || on < -1 ? d : 0;
+  if (miss < 0.6) return go(m, at, 1, { through: d > 1.5 });
+  const { accel } = b;
+  b.accel = accel * AUSSIE.loose.prop;
+  go(m, at, Math.max(0.15, Math.min(1, Math.sqrt(accel * d) / b.maxSpeed)) * 0.6);
+  b.accel = accel;
+}
+
 /** After a ball on the ground: the nearest of each side goes in. A second man right there with him waits a step or two off, on his own side of it, for what comes out. */
 function afterIt(st: AussieState, at: Vec, busy: Set<number>): void {
   for (const side of ['home', 'away'] as const) {
@@ -187,7 +211,7 @@ function afterIt(st: AussieState, at: Vec, busy: Set<number>): void {
       m.job = 'chase';
       m.lead = null;
       if (m === a) {
-        go(m, at, 1, { through: dist(m.body.pos, at) > 1.5 });
+        hunt(m, at);
         continue;
       }
       const own = goalOf(otherSide(side));
@@ -199,7 +223,8 @@ function afterIt(st: AussieState, at: Vec, busy: Set<number>): void {
 
 /** The man on the mark stands it: between the kicker and the goals, `stand` metres off, a step to the side so the goals can be seen past him. */
 function standTheMark(st: AussieState, carrier: Man, busy: Set<number>): void {
-  const standing = st.men.find((m) => m.act?.kind === 'on-mark' && m.act.with === carrier.id);
+  // The same man from start to finish, however far the kicker walks back.
+  const standing = st.men.find((m) => m.side !== carrier.side && st.tick >= m.stunned && (m.job === 'mark' || (m.act?.kind === 'on-mark' && m.act.with === carrier.id)));
   const m = standing ?? nearest(st.men.filter((o) => o.side !== carrier.side && st.tick >= o.stunned), carrier.body.pos)[0];
   if (!m) return;
   busy.add(m.id);
@@ -254,6 +279,23 @@ function byDepth(st: AussieState): Man[] {
   const out: Man[] = [];
   for (let spot = SPOTS.length - 1; spot >= 0; spot--) for (const m of st.men) if (m.spot === spot) out.push(m);
   return out;
+}
+
+/** Where a man may stand while somebody lines one up: `to`, or beside the lane from the kicker to the goals, on the side he is on already so that nobody runs across it. */
+function offTheLine(st: AussieState, kicker: Man, m: Man, to: Vec): Vec {
+  const s = st.carry!.setShot!;
+  const goal = goalOf(kicker.side);
+  const way = norm({ x: goal.x - s.back.x, y: goal.y - s.back.y });
+  const on = (p: Vec): number => (p.x - s.back.x) * way.x + (p.y - s.back.y) * way.y;
+  const off = (p: Vec): number => (p.x - s.back.x) * -way.y + (p.y - s.back.y) * way.x;
+  const { lane } = AUSSIE.shot;
+  const [here, wide] = [on(m.body.pos), off(m.body.pos)];
+  const abreast = here > -2;
+  if (on(to) < -2 && !abreast) return to;
+  const side = (abreast ? wide : off(to)) >= 0 ? 1 : -1;
+  if (on(to) >= -2 && off(to) * side >= lane) return to;
+  const up = Math.max(on(to) < -2 || Math.abs(wide) < lane - 0.5 ? here : on(to), 3);
+  return keepIn({ x: s.back.x + way.x * up - way.y * lane * side, y: s.back.y + way.y * up + way.x * lane * side }, 1.2);
 }
 
 /** Everybody but the man with the ball. */
@@ -335,12 +377,19 @@ export function moveOthers(st: AussieState): void {
       continue;
     }
     let place;
-    if (m.side === attacking) {
+    if (m.id === extraBack(st, m.side)) {
+      m.lead = null;
+      place = inFront(st, m, ball);
+    } else if (m.side === attacking && slowing(st, m.side) && SPOTS[m.spot]!.x <= AUSSIE.call.home) {
+      m.lead = null;
+      place = guard(st, m, ball);
+    } else if (m.side === attacking) {
       if (kicker && m !== kicker && !st.carry?.setShot && (m.lead || leading < s.leaders)) {
         const on = m.lead !== null;
         maybeLead(st, m, kicker);
         leading += Number(m.lead !== null) - Number(on);
       } else if (!kicker) m.lead = null;
+      if (st.carry?.setShot) m.lead = null;
       if (m.lead) {
         m.job = 'lead';
         go(m, m.lead.to, 1, { through: true });
@@ -350,7 +399,20 @@ export function moveOthers(st: AussieState): void {
       place = support(st, m, ball);
     } else {
       m.lead = null;
-      place = m === spare ? sweep(m, ball) : guard(st, m, ball);
+      place = opponentOf(st, m).id === extraBack(st, otherSide(m.side)) ? inFront(st, m, ball) : m === spare ? sweep(m, ball) : guard(st, m, ball);
+    }
+    if (carrier && st.carry?.setShot) {
+      const to = offTheLine(st, carrier, m, place.to);
+      if (to !== place.to) {
+        // Out of it well before he has walked back.
+        go(m, to, s.jog);
+        continue;
+      }
+    }
+    // Caught up in it with nothing to do there: out, and quickly.
+    if (scrum && dist(m.body.pos, scrum) < AUSSIE.pack.room) {
+      go(m, keepOff(m.body.pos, scrum, AUSSIE.pack.clear, m), s.jog);
+      continue;
     }
     // Nobody without a part in it stands in the middle of it.
     keepPlace(m, scrum ? keepOff(place.to, scrum, AUSSIE.pack.clear, m) : place.to, place.give, place.most);

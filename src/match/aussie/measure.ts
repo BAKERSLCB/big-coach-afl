@@ -8,7 +8,7 @@ import { ballSpot, opponentOf, space } from './jobs';
 import { AussieSim } from './sim';
 import type { SwapInput } from './inputs';
 import type { TeamSheet } from './sheets';
-import { points, type AussieEvent } from './snapshot';
+import { points, type AussieEvent, type CallKind } from './snapshot';
 
 export interface Tally {
   runs: number; passages: number; seconds: number;
@@ -228,4 +228,41 @@ export function compareSwap(home: TeamSheet, away: TeamSheet, seeds: readonly nu
     return { before, after, change, within: 1.96 * Math.sqrt(spread / n) };
   };
   return { for: col(0), against: col(1), margin: col(2), marksInside: col(3), marksConceded: col(4), deepTargets: col(5), deepMarks: col(6), deepMarksConceded: col(7) };
+}
+
+/** When a coach would make a call: his lead between the two, and no more than this long to go, seconds. */
+export interface Moment { least: number; most: number; left: number }
+/**
+ * A call against none on the same seeds, in points and in matches won (a draw is half of one), %. With no
+ * `when` it is on from the first bounce and made again whenever it runs out. With one it is made the first
+ * time the moment comes, left on, and matches in which it never comes are left out.
+ */
+export function compareCall(home: TeamSheet, away: TeamSheet, seeds: readonly number[], call: CallKind, when: Moment | null = null): Record<'for' | 'against' | 'margin' | 'won', { before: number; after: number; change: number; within: number }> & { runs: number } {
+  const play = (seed: number, calling: boolean): { score: [number, number]; came: boolean } => {
+    const inputs: SwapInput[] = [];
+    const sim = new AussieSim(home, away, seed, inputs);
+    const st = sim.state;
+    const score = (): [number, number] => [points(st.score.home), points(st.score.away)];
+    let came = false;
+    while (!sim.finished) {
+      const lead = score()[0] - score()[1];
+      const now = !when || (st.phase.kind === 'play' && st.left * TICK_S <= when.left && lead >= when.least && lead <= when.most);
+      came ||= now;
+      if (calling && now && !st.calls.home && st.overAt === null) inputs.push({ tick: st.tick, side: 'home', a: 0, b: 0, call });
+      sim.step();
+    }
+    return { score: score(), came };
+  };
+  const rows = seeds.flatMap((seed) => {
+    const plain = play(seed, false);
+    return plain.came ? [[plain.score, play(seed, true).score] as const] : [];
+  });
+  const read = (of: (us: number, them: number) => number) => {
+    const n = Math.max(1, rows.length);
+    const before = rows.reduce((v, [a]) => v + of(...a), 0) / n;
+    const after = rows.reduce((v, [, b]) => v + of(...b), 0) / n;
+    const spread = rows.reduce((v, [a, b]) => v + (of(...b) - of(...a) - (after - before)) ** 2, 0) / Math.max(1, n - 1);
+    return { before, after, change: after - before, within: 1.96 * Math.sqrt(spread / n) };
+  };
+  return { for: read((u) => u), against: read((_, t) => t), margin: read((u, t) => u - t), won: read((u, t) => (u > t ? 100 : u === t ? 50 : 0)), runs: rows.length };
 }
