@@ -118,8 +118,11 @@ export class Hud {
     this.root.toggleAttribute('data-asking', asking);
     const over = isOver(s);
     this.root.toggleAttribute('data-over', over && this.final.away);
-    this.banner.sync(log, f.time, r.speed, asking || over || s.shot !== null || (this.calls?.telling ?? false));
-    this.slip?.sync(log, f.time, r.speed, asking || over || s.shot !== null);
+    // The siren for a break: the big word has the foot of the ground until the card comes up.
+    const resting = s.phase === 'interval' && this.rest !== null;
+    this.root.toggleAttribute('data-resting', resting);
+    this.banner.sync(log, f.time, r.speed, asking || over || resting || s.shot !== null || (this.calls?.telling ?? false));
+    this.slip?.sync(log, f.time, r.speed, asking || over || resting || s.shot !== null);
     const up = this.words.sync(log, f, r.speed, s.men);
     this.tags.sync(s, f, busy || (up !== null && up.size !== 'tag'));
     this.calls?.sync(s, f, over);

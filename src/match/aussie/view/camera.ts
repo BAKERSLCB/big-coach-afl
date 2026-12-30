@@ -8,6 +8,7 @@
 // pause finds the same view. It keeps the ball and the drop out from under the map and the buttons, and
 // it cuts only when the ball turns up somewhere else altogether.
 import { TICK_S } from '../../core/engine';
+import { AUSSIE } from '../knobs';
 import { dist, type Vec } from '../../core/vec';
 import { CENTRE, HALF_GOAL, HALF_MOUTH, LENGTH, WIDTH } from '../ground';
 import { goingTo, type AussieSnapshot, type ManView } from '../snapshot';
@@ -478,8 +479,11 @@ const windingUp = (s: AussieSnapshot): boolean => {
   return act?.kind === 'kick' || act?.kind === 'snap';
 };
 
+/** A break, and they are off to the other end: the picture leaves the ball where it lies and is in the middle before they are. */
+const walking = (s: AussieSnapshot): boolean => s.phase === 'interval' && s.tick - s.phaseAt >= AUSSIE.match.pullUp / TICK_S;
+
 /** Dead, and on its way back to where it starts from: somebody has it, and it is not where it was. The picture goes there at its own pace. */
-const fetching = (s: AussieSnapshot): boolean => s.phase === 'set-up' || (s.ball.kind !== 'air' && (s.phase === 'throw-in' || s.phase === 'ball-up' || s.phase === 'kick-in' || s.phase === 'free'));
+const fetching = (s: AussieSnapshot): boolean => s.phase === 'set-up' || walking(s) || (s.ball.kind !== 'air' && (s.phase === 'throw-in' || s.phase === 'ball-up' || s.phase === 'kick-in' || s.phase === 'free'));
 
 function paceOf(s: AussieSnapshot): Pace {
   const at = (pull: number): Pace => ({ pull, most: CAM.most, push: CAM.push });
@@ -550,6 +554,12 @@ function compose(f: Frame, s: AussieSnapshot, ball: Readonly<Spot>, together: bo
   }
   if (s.phase === 'set-up' || s.phase === 'bounce' || s.phase === 'ball-up' || s.phase === 'throw-in' || s.phase === 'interval') {
     // One frame, held: they come into it. Room over the top for the ball.
+    if (walking(s)) {
+      // Square on the middle, with nobody there yet to say how much of it.
+      const mid = toWorld(CENTRE.x, CENTRE.y);
+      f.hold(mid.x, mid.y + f.h * 0.4, f.h * 0.9, f.w * 0.45);
+      return;
+    }
     f.hold(ball.x, ball.ground + 30, 130, 14);
     // From the line to where it is coming down, and the two who are going up for it.
     if (s.restart?.kind === 'throw-in' || s.restart?.kind === 'ball-up') {

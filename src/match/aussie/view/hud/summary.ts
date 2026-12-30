@@ -138,7 +138,7 @@ export class SummaryCard {
     const half = Math.ceil(m.rows.length / 2);
     this.pages = [
       [...(report ? [el('h4', { text: report.head })] : []),
-        ...((s.byQuarter?.length ?? 0) > 1 ? [col('Quarter by quarter', quarterTable(quarterModel(s, this.teams), this.teams))] : []),
+        ...((s.byQuarter?.length ?? 0) > 1 ? [col('Quarter by quarter', quarterTable(quarterModel(s, this.teams), this.teams, true))] : []),
         ...(this.mine === null ? [] : [col('Your moves and calls', ...(moves.length ? moves : [el('p', { class: 'ah-f-move', text: 'None. You picked them and got out of their way.' })]))]),
         ...(best.length ? [col('Best on ground', ...best)] : [])],
       report ? [el('div', { class: 'ah-f-report' }, el('strong', { text: report.head }), ...report.lines.map((text) => el('p', { text })))] : [],

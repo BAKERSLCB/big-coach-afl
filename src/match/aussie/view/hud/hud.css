@@ -373,6 +373,9 @@
 .ah-q .ah-q-line { color: #fff; border-left: 1px solid #ffffff24; }
 .ah-q .ah-q-total { font: 400 20px/22px var(--black); letter-spacing: -0.03em; color: #fff; }
 .ah-q tr + tr > * { border-top: 1px solid #ffffff14; }
+.ah-f-body .ah-q th[scope='row'] { width: auto; max-width: none; padding-left: 0; }
+.ah-f-body .ah-q :is(th, td) { padding-inline: 2px; }
+.ah-f-body .ah-q td { min-width: 30px; }
 .ah-q-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ah-r-way { display: flex; align-items: center; justify-content: center; gap: 11px; padding: 7px 14px; margin: 4px 14px 0; border-radius: 8px; background: #1a2440; box-shadow: inset 0 1px #ffffff14; }
 .ah-r-way b { font: 600 16px/1.25 var(--label); }
@@ -383,6 +386,17 @@
 .ah-r-foot { display: flex; gap: 9px; padding: 11px 14px 13px; }
 .ah-r-foot .ah-btn { flex: 1 1 0; min-height: 48px; font-size: 17px; }
 .ah-root:not([data-up='break']) .ah-rest { visibility: hidden; }
+
+/* A chat app's frame on its side: closed up, so there is nothing to scroll for. */
+@media (max-height: 330px) and (orientation: landscape) {
+  .ah-r-head { padding-block: 5px; }
+  .ah-r-score { padding-block: 3px 2px; }
+  .ah-q :is(th, td) { padding-block: 1px; }
+  .ah-r-way { padding-block: 4px; }
+  .ah-r-notes { padding-top: 4px; }
+  .ah-r-foot { padding-block: 7px 9px; }
+  .ah-r-foot .ah-btn { min-height: 44px; }
+}
 
 /* Full time */
 .ah-final { position: absolute; z-index: 6; max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; border-radius: 14px; background: var(--navy); border: 1px solid var(--line); box-shadow: 0 10px 30px #000b; pointer-events: auto; overflow: hidden; animation: ah-up 280ms var(--out); }
@@ -428,6 +442,7 @@
 .ah-root:is([data-up='board'], [data-up='final'], [data-up='break']) :is(.ah-ticker, .ah-words, .ah-tags, .ah-banner, .ah-receipt, .ah-shot, .ah-strip, .ah-map, .ah-open, .ah-calls, .ah-price, .ah-flag) { visibility: hidden; }
 .ah-root[data-up='man'] :is(.ah-ticker, .ah-price, .ah-receipt, .ah-words) { visibility: hidden; }
 .ah-root[data-over] :is(.ah-words, .ah-ticker) { visibility: hidden; }
+.ah-root[data-resting] :is(.ah-calls, .ah-price, .ah-open) { visibility: hidden; }
 
 /* The narrow one */
 @media (max-width: 800px) {

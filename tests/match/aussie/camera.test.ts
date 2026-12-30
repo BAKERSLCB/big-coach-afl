@@ -194,6 +194,19 @@ describe.each(SCREENS)('the camera at $name', ({ l, drop, fits: least, under, wh
   }, 15000);
 });
 
+describe('a break', { timeout: 15000 }, () => {
+  it.each([screen({ w: 844, h: 390 }, 3), screen({ w: 667, h: 375 }, 2), screen({ w: 390, h: 780 }, 3)])('has the picture in the middle before the men are, whichever end it stopped at', (l) => {
+    let starts = 0;
+    watch(l, 1, (s, w) => {
+      if (!s.events.some((e) => e.kind === 'quarter-start')) return;
+      const c = toWorld(CENTRE.x, CENTRE.y);
+      expect(insideRect(l.clear, onPage(l, w, c.x, c.y), 40), `tick ${s.tick}`).toBe(true);
+      starts++;
+    });
+    expect(starts).toBe(3);
+  });
+});
+
 /** Every size he might hold it at, long way and upright, and the two more matches the checks were made on. */
 const HELD = [
   screen({ w: 844, h: 340 }, 3), screen({ w: 852, h: 345 }, 3), screen({ w: 844, h: 300 }, 3), screen({ w: 844, h: 340 }, 3, NOTCH), screen({ w: 750, h: 319 }, 3),
