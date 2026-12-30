@@ -4,7 +4,6 @@
   "src/core/events.ts -> live",
   "src/core/events.ts -> scuffle",
   "src/core/events.ts -> spread",
-  "src/core/save.ts -> presets",
   "src/core/saveValidation.ts -> bench",
   "src/core/saveValidation.ts -> presets",
   "src/core/state.ts -> bench",

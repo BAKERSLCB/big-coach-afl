@@ -54,17 +54,6 @@ export const CARD_WEEK = {
   BUFF_RATING: { 1: 2, 2: 3, 3: 4 },
 } as const;
 
-/** The first save format that recognises recovery cards on an offer or in hand. */
-export const RECOVERY_CARD_SAVE_VERSION = 42;
-export const STAFF_CARD_SAVE_VERSION = 43;
-export const BLUEPRINT_SAVE_VERSION = 44;
-export const CAP_BOOST_SAVE_VERSION = 45;
-/** The first save with Training cards or Assistant Coach supply progress. */
-export const TRAINING_CARD_SAVE_VERSION = 46;
-/** The first save with Booster cards, staged boosts or Analyst supply progress. */
-export const BOOSTER_CARD_SAVE_VERSION = 47;
-export const SPONSOR_CARD_SAVE_VERSION = 48;
-
 export const CARD_SPONSOR = {
   WEIGHT: 3,
   winningRun: { matches: 5, wins: 3, payoutMultiple: 2.5 },

@@ -3,6 +3,8 @@ import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { decodeFlag, encodeFlag } from '../src/match/core/flag';
+import { importSave } from '../src/core/save';
+import { createNewGame } from '../src/core/state';
 import * as keys from '../src/core/storageKeys';
 
 // This game and rugby league can be open on one web origin and installed on one phone
@@ -33,6 +35,13 @@ describe('the fork is its own game', () => {
     expect(code).toMatch(/^aussie1:/);
     expect(decodeFlag(code)?.tick).toBe(12);
     expect(decodeFlag(code.replace(/^aussie1/, 'nrl1'))).toBeNull();
+  });
+
+  it('marks its own saves, and refuses one the league game exported', () => {
+    const state = createNewGame('Fork', 7);
+    expect(state.game).toBe('big-coach-aussie-rules');
+    const { game: _game, ...league } = state;
+    expect(importSave(JSON.stringify({ ...league, version: 66 }))).toMatchObject({ ok: false, reason: 'foreign' });
   });
 
   it('installs beside the league app, never over it', () => {

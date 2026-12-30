@@ -2,7 +2,7 @@
 // The first set and Where gear comes from).
 import { describe, expect, it } from 'vitest';
 import { validateInput } from '../../src/core/saveValidation';
-import { createNewGame, openGear, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { createNewGame, openGear, type GameState } from '../../src/core/state';
 import { GEAR, GEAR_IDS, GEAR_SOURCE_TEXT, GEAR_SOURCES, gearDef, WHITE_BOOTS_PAYS_A_SEASON } from '../../src/data/gear';
 import { grantGear } from '../../src/systems/gear';
 
@@ -68,6 +68,6 @@ describe('grantGear', () => {
     const s = createNewGame('Kit FC', 1006);
     const r = grantGear(s, 'scrumCap', 'leagueTitle');
     expect(r.state.clubLoop.gear.owned).toEqual([{ gearId: 'scrumCap', season: 1, elapsedIntervals: 0, source: 'leagueTitle' }]);
-    expect(validateInput(r.state as never, SAVE_VERSION)).toBeNull();
+    expect(validateInput(r.state as never)).toBeNull();
   });
 });

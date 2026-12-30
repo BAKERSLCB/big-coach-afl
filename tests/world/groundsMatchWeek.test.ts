@@ -1,13 +1,16 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '../../src/core/state';
 import { closedGatesFlag } from '../../src/data/events';
 import { homeGate } from '../../src/systems/economy';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { groundsMatchWeek } from '../../src/world/groundsMatchWeek';
+import { savedCareer } from '../helpers/savedCareer';
 
 function homeCareer(): GameState {
-  return JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8')) as GameState;
+  const s = savedCareer('au-week-6');
+  const { saved } = currentTie(s);
+  if (saved.homeId !== s.clubId) [saved.homeId, saved.awayId] = [saved.awayId, saved.homeId];
+  return s;
 }
 
 function currentTie(state: GameState) {

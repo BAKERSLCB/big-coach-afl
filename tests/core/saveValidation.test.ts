@@ -1,16 +1,15 @@
 import { shownStats } from '../../src/data/player';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNewGame, getState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { createNewGame, getState, SAVE_GAME, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { GRID_H, GRID_W } from '../../src/config';
 import { isCardWeek, isPlayer, isPlayerStats, isPlacedFacility, REPAIR_NOTICE, validateInput } from '../../src/core/saveValidation';
-import { __setStorage, __unlockSaves, exportRecoverySaves, getSlotSummaries, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, setActiveSlot, writeSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, exportRecoverySaves, getSlotSummaries, importSave, installImportedSave, loadSlot, migrateState, setActiveSlot, writeSlot } from '../../src/core/save';
 import { initLeague } from '../../src/systems/fixtures';
 import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import { resolveLineup } from '../../src/systems/lineup';
 import { preparePack, selectPack } from '../../src/content';
 import { setCareerNamespace, type StorageLike } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, recoveryKey, slotKey } from '../../src/core/storageKeys';
-import { withoutClubLoop } from '../helpers/clubLoop';
 
 let bytes: Map<string, string>;
 let storage: StorageLike;
@@ -122,32 +121,16 @@ describe('explicit repairs and outcomes', () => {
     expect(migrateState(s)).toMatchObject({ ok: true, outcome: 'valid', state: s, repairs: [] });
   });
   it('returns unsupported before interpreting future nested schemas and leaves original untouched', () => {
-    const future = { version: SAVE_VERSION + 1, squad: 'future schema' }; const raw = JSON.stringify(future);
+    const future = { game: SAVE_GAME, version: SAVE_VERSION + 1, squad: 'future schema' }; const raw = JSON.stringify(future);
     expect(migrateState(future)).toMatchObject({ ok: false, outcome: 'unsupported', reason: 'future' });
     bytes.set(slotKey(1), raw); expect(loadSlot()).toMatchObject({ status: 'future' });
     expect(bytes).toEqual(new Map([[slotKey(1), raw]]));
-  });
-  it.each([1, 3, 5, 7, 10, 16, 20, 22])('rejects malformed historical v%i before migration dereferences it and keeps exact bytes', version => {
-    const s = { ...fresh(), version, squad: [null] }; const raw = ` \n${JSON.stringify(s)}\n`;
-    expect(() => migrateState(s)).not.toThrow();
-    expect(migrateState(s)).toMatchObject({ ok: false, outcome: 'unrecoverable' });
-    bytes.set(slotKey(1), raw); expect(loadSlot()).toMatchObject({ status: 'corrupt' });
-    expect(bytes.get(slotKey(1))).toBe(raw);
-    expect(installImportedSave(raw, 2).ok).toBe(false); expect(bytes.has(slotKey(2))).toBe(false);
-  });
-  it('rejects old input before any historical migration runs', () => {
-    const step = MIGRATIONS[0]!;
-    const run = vi.spyOn(step, 'run').mockImplementation(() => { throw new Error('migration failed'); });
-    const raw = { ...fresh(), version: 1 }; const original = JSON.stringify(raw);
-    expect(migrateState(raw)).toMatchObject({ ok: false, outcome: 'unrecoverable', message: expect.stringMatching(/start a new career/i) });
-    expect(run).not.toHaveBeenCalled();
-    expect(JSON.stringify(raw)).toBe(original);
   });
 });
 
 const damaged = (): string => { const s = fresh(); delete (s.lineup as unknown as Record<string, unknown>).captain; return JSON.stringify(s, null, 2); };
 describe('preservation gates', () => {
-  it('retains source before returning a repaired load and before replacing current-version bytes', () => {
+  it('retains source before returning a repaired load and before replacing current bytes', () => {
     const raw = damaged(); bytes.set(slotKey(1), raw);
     const result = loadSlot(); expect(result).toMatchObject({ status: 'ok', outcome: 'repaired' });
     expect(exportRecoverySaves(1)).toContain(raw); expect(bytes.get(slotKey(1))).toBe(raw);
@@ -173,11 +156,6 @@ describe('preservation gates', () => {
     expect(installImportedSave(incoming, 1)).toEqual({ ok: false, message: CLASSIC_RETIRED_TEXT });
     expect(exportRecoverySaves(1)).toEqual([]);
     expect(bytes.get(slotKey(1))).toBe(destination);
-  });
-  it('rejects historical imports without installing or writing recovery', () => {
-    const incoming = JSON.stringify({ ...fresh(), version: 22 }, null, 2);
-    expect(installImportedSave(incoming, 1).ok).toBe(false);
-    expect(bytes.size).toBe(0);
   });
   it('invalid imports leave the existing destination and live match byte-for-byte intact', () => {
     const destination = JSON.stringify(fresh()); bytes.set(slotKey(1), destination); bytes.set(liveMatchKey(1), 'live');
@@ -212,7 +190,7 @@ it('never runs nested validation during autosave, and refuses externally changed
     expect(bytes.get(slotKey(1))).toBe(changed);
     expect(boundary).not.toHaveBeenCalled(); expect(current).not.toHaveBeenCalled();
     expect(loadSlot()).toMatchObject({ status: 'ok' });
-    expect(boundary).toHaveBeenCalled();
+    expect(current).toHaveBeenCalled();
     save(s); expect(bytes.get(slotKey(1))).toBe(changed); // inspection cannot approve B for the old session
     expect(writeSlot(1, s, changed)).toBe(true); // explicit replacement is scoped to the captured B bytes
     expect(bytes.get(slotKey(1))).toBe(JSON.stringify(s));
@@ -240,13 +218,14 @@ it.each([
 });
 
 it.each([
-  { league: { clubs: [null], fixtures: [], ladder: [] }, version: 7 },
-  { settings: null, version: 2 }, { history: [null], version: 3 },
-  { finance: [null], version: 16 }, { eventDeck: null, version: 20 },
-])('refuses historical structures before a migration reads them %j', patch => {
-  const source = { ...fresh(), ...patch }; const before = JSON.stringify(source);
+  { squad: [null] }, { league: { clubs: [null], fixtures: [], ladder: [] } }, { settings: null }, { history: [null] }, { finance: [null] }, { eventDeck: null },
+])('refuses a malformed structure without throwing, and keeps its exact bytes %j', patch => {
+  const source = { ...fresh(), ...patch }; const raw = ` \n${JSON.stringify(source)}\n`;
   expect(migrateState(source)).toMatchObject({ ok: false, outcome: 'unrecoverable' });
-  expect(JSON.stringify(source)).toBe(before);
+  expect(` \n${JSON.stringify(source)}\n`).toBe(raw);
+  bytes.set(slotKey(1), raw); expect(loadSlot()).toMatchObject({ status: 'corrupt' });
+  expect(bytes.get(slotKey(1))).toBe(raw);
+  expect(installImportedSave(raw, 2).ok).toBe(false); expect(bytes.has(slotKey(2))).toBe(false);
 });
 
 it('does not install a repaired import when retaining its occupied destination fails', () => {
@@ -262,24 +241,8 @@ it('does not install a repaired import when retaining its occupied destination f
   expect(bytes.get(slotKey(1))).toBe(destination); expect(bytes.get(liveMatchKey(1))).toBe('existing live');
 });
 
-describe('format-24 ceiling compatibility (#538)', () => {
-  it('rejects a pre-finance roster instead of backfilling it', () => {
-    fresh(); initLeague(getState());
-    const source = JSON.parse(JSON.stringify(getState()));
-    source.version = 24;
-    const rosters = [source.squad, source.freeAgents, ...source.league.clubs.map((c: { squad?: unknown[] }) => c.squad ?? [])];
-    for (const roster of rosters) for (const p of roster) delete p.ceilings;
-    source.squad[0].stats.speed = 99.75;
-    const original = JSON.stringify(source);
-    expect(migrateState(source)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    expect(importSave(original)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    expect(JSON.stringify(source)).toBe(original);
-    bytes.set(slotKey(1), original);
-    expect(loadSlot()).toMatchObject({ status: 'corrupt', message: expect.stringMatching(/start a new career/i) });
-    expect(bytes.get(slotKey(1))).toBe(original);
-  });
-
-  it('preserves stored ceilings even when legacy training has passed them', () => {
+describe('player ceilings (#538)', () => {
+  it('preserves stored ceilings even when training has passed them', () => {
     const s = fresh();
     const p = s.squad[0]!;
     const key = shownStats(p.position)[0]!;
@@ -304,7 +267,7 @@ it.each([0, 101, -1, NaN, Infinity, '50', null])('rejects invalid individual cei
   expect(migrateState(s).ok).toBe(false);
 });
 
-describe('card week (#846, v36)', () => {
+describe('card week (#846)', () => {
   const league = async () => {
     const { prepareLeagueCareer } = await import('../../src/systems/leagueCareerSetup');
     return prepareLeagueCareer({ clubName: 'Card FC', seed: 7, cardWeek: true });
@@ -363,11 +326,9 @@ describe('card week (#846, v36)', () => {
     expect(isCardWeek({ ...cw, offers: [{ ...starter, cards: remaining, keptCardIds: [first!.cardId] }, ...cw.offers.slice(1)] })).toBe(false);
   });
 
-  it('rejects a card week on a career that is not a League career, and on a save before v36', async () => {
+  it('rejects a card week on a career that is not a League career', async () => {
     const s = await league();
     const classic = { ...fresh(), cardWeek: s.cardWeek };
-    expect(validateInput(classic as never, SAVE_VERSION)).toBe('Invalid save data: card week.');
-    expect(validateInput(withoutClubLoop(s) as never, 35)).toBe('Invalid save data: card week.');
-    expect(migrateState({ ...JSON.parse(JSON.stringify(s)), version: 35 })).toMatchObject({ ok: false, message: expect.stringMatching(/card week/i) });
+    expect(validateInput(classic as never)).toBe('Invalid save data: card week.');
   });
 });

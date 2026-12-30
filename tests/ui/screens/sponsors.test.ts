@@ -5,7 +5,6 @@
 // Dazza's, with Cancel, the News line and a reload; what the sponsors have paid and Big
 // Reg's Electrolytes; Card Week careers with no screen; the Build copy and the Guide; and
 // taking a sign down (#1062) with Cancel, the space it frees or who goes up, and a reload.
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
@@ -26,8 +25,9 @@ import {
 } from '../../../src/ui/screens/sponsors';
 import { setActiveGroundsScene } from '../../../src/world/placement';
 import { StubNode, stubDocument } from '../stubDom';
+import { savedText } from '../../helpers/savedCareer';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = savedText('au-week-6');
 const bytes = new Map<string, string>();
 const body = (): StubNode => document.body as unknown as StubNode;
 const q = (sel: string): StubNode | null => body().querySelector(sel);

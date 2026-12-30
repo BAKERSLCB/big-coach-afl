@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -7,6 +6,7 @@ import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, weekHeld } from '../../src/core/time';
 import { captureOpenCupEntryPreview, confirmOpenCupChoice } from '../../src/systems/openCupEntryCommit';
 import { commitUndo, currentOffer, offerUndo } from '../../src/systems/undo';
+import { savedText } from '../helpers/savedCareer';
 
 function setup() {
   const bytes = new Map<string, string>();
@@ -22,7 +22,7 @@ function setup() {
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const input = readFileSync(new URL('../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+  const input = savedText('au-week-6');
   const result = installImportedSave(input, 1);
   if (!result.ok) throw Error(result.message);
   loadState(result.state);

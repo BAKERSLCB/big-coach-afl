@@ -23,7 +23,6 @@ const INDEX_HTML = Object.values(import.meta.glob('../index.html', { query: '?ra
 // The iPhone app's launch colour and name (docs/specs/ios.md §2), written by gen-icons and by hand.
 const IOS_LAUNCH_COLOR = Object.values(import.meta.glob('../ios/App/App/Assets.xcassets/LaunchBackground.colorset/Contents.json', { query: '?raw', import: 'default', eager: true }))[0] as string;
 const IOS_INFO_PLIST = Object.values(import.meta.glob('../ios/App/App/Info.plist', { query: '?raw', import: 'default', eager: true }))[0] as string;
-const OLD_SAVE = Object.values(import.meta.glob('./fixtures/saves/v19-mid-season.json', { query: '?raw', import: 'default', eager: true }))[0] as string;
 
 /** Just enough of a DOM element for the title heading and the save picker. */
 class StubEl {
@@ -199,11 +198,7 @@ describe('export file name and import', () => {
     expect(exportFilename(s).startsWith(`${BRAND.exportSlug}-`)).toBe(true);
   });
 
-  it('an older save requires a new career; current exports still round-trip', () => {
-    // A save from an older version, shaped the old way, as a player has it on their phone.
-    const res = importSave(OLD_SAVE);
-    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    // Today's export round-trips too.
+  it('an export round-trips', () => {
     const s = createNewGame('Crushers', 1);
     expect(importSave(exportSave(s)).ok).toBe(true);
   });

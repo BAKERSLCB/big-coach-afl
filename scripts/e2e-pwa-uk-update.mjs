@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { readFile, readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 const [before, unchanged, changed, base = '/'] = process.argv.slice(2);
@@ -23,9 +24,10 @@ assert.notDeepEqual(newChunks, oldChunks, 'Changed build must have different UK 
 assert.notDeepEqual(await readFile(join(before, 'sw.js')), await readFile(join(unchanged, 'sw.js')),
   'Unchanged pack test still needs a new worker');
 
-const fixtures = new URL('../tests/fixtures/saves/league-career/', import.meta.url);
-const uk = await readFile(new URL('v32-uk-week-6.json', fixtures), 'utf8');
-const au = await readFile(new URL('v32-au-week-6.json', fixtures), 'utf8');
+const fixtures = new URL('../tests/fixtures/saves/', import.meta.url);
+const career = async name => gunzipSync(await readFile(new URL(name + '.json.gz', fixtures))).toString('utf8');
+const uk = await career('uk-week-6');
+const au = await career('au-week-6');
 const cacheName = 'aussie-uk-pack-' + base;
 const types = {
   '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png',

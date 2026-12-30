@@ -13,17 +13,12 @@ import { makeRng, type Rng } from '../utils/rng';
 export const MARKET_SHORTLIST_SIZE = 12;
 const MAX_PLAYER_ORDINAL = Number.MAX_SAFE_INTEGER - 1;
 
-/** Legacy evidence establishes today's owner only, never an invented earlier club. */
-export function observedHistory(player: Player, owner: string, date: CareerDate, arrival: ClubArrival = 'observed'): PlayerCareerHistory {
-  return {
-    spells: owner === 'unsigned' ? [] : [{ clubId: owner, start: { season: date.season, week: date.week }, arrival }],
-    academyDiscountUsed: owner !== 'unsigned' || player.junior !== true || player.departed === true,
-  };
-}
-
 /** Installation boundary for freshly generated rosters. Existing history is never reset. */
 export function installPlayerHistory(player: Player, owner: string, date: CareerDate, arrival: ClubArrival = 'opening'): Player {
-  return player.clubHistory ? player : { ...player, clubHistory: observedHistory(player, owner, date, arrival) };
+  return player.clubHistory ? player : { ...player, clubHistory: {
+    spells: owner === 'unsigned' ? [] : [{ clubId: owner, start: { season: date.season, week: date.week }, arrival }],
+    academyDiscountUsed: owner !== 'unsigned' || player.junior !== true || player.departed === true,
+  } };
 }
 
 export function initialPlayerPopulation(state: Pick<GameState, 'season' | 'squad' | 'freeAgents' | 'league'>): PlayerPopulation {
@@ -95,7 +90,7 @@ const compareDates = (a: CareerDate, b: CareerDate): number => a.season - b.seas
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max;
 const validDate = (v: unknown): v is CareerDate => record(v) && integer(v.season, 1) && integer(v.week, 1);
-const arrivals: readonly string[] = ['opening', 'observed', 'signing', 'transfer', 'emergency'];
+const arrivals: readonly string[] = ['opening', 'signing', 'transfer', 'emergency'];
 const departures: readonly string[] = ['transfer', 'release', 'expiry', 'retirement'];
 
 export function openClubSpell(player: Player, clubId: string, date: CareerDate, arrival: ClubArrival, transferFee?: number): Player {

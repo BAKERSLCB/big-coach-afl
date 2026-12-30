@@ -10,7 +10,7 @@ import { currentSkillsCamp } from './playerAssignments';
 import { closedDerbyCamp, challengeQualified, currentIndividualChallenge } from './individualChallenges';
 import { closingMissionOffers } from './missionOffers';
 import { openCupRegistrationOpen } from './openCupEntry';
-import { isOpenCupInstance, knockedOutOfCup } from './openCup';
+import { knockedOutOfCup } from './openCup';
 
 export type OpportunityId = ChallengeEditionId | 'skills-camp' | 'open-cup';
 export type OpportunityStatus = 'available' | 'locked' | 'registered' | 'declined';
@@ -59,17 +59,11 @@ export function eventOpportunities(state: GameState): EventOpportunity[] {
   if (offer?.season === state.season) {
     const closesWeek = offer.deadline - 1;
     const name = offer.definition.name;
-    // Legacy migration leaves instanceId null; the saved season's Cup owns its status.
-    const legacy = offer.resolution === 'legacy-cup';
-    const cup = c.instances.find(i => legacy
-      ? i.season === offer.season && isOpenCupInstance(i)
-      : i.id === offer.instanceId);
+    const cup = c.instances.find(i => i.id === offer.instanceId);
     // Out of the cup is off this list, though the other clubs play on: the result and
     // bracket stay on SEASON ▸ Fixtures.
     const out = !!cup && knockedOutOfCup(cup, state.clubId);
-    const registered = !out && (legacy
-      ? cup?.status === 'scheduled' || cup?.status === 'active'
-      : offer.choice === 'enter' && cup?.status !== 'completed');
+    const registered = !out && offer.choice === 'enter' && cup?.status !== 'completed';
     if (offer.withdrawal && !offer.withdrawal.fulfilled)
       add('open-cup', name, 'registered', 'Withdrawal queued', closesWeek);
     else if (!offer.withdrawal && registered)

@@ -1,13 +1,10 @@
 // The played final uses the 100m match witness.
 import '../helpers/onField100';
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
-import { __setStorage, __unlockSaves, loadCareer, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
-import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld } from '../../src/core/time';
 import { type CompetitionFixture, type CompetitionResult } from '../../src/data/competition';
 import { WEEKLY_FATIGUE } from '../../src/data/cards';
@@ -27,7 +24,6 @@ import { chooseOpenCupEntry, previewOpenCupEntry, requestOpenCupWithdrawal } fro
 import { settleSponsorFixture, sponsorDealRefusal, sponsorProgressLine } from '../../src/systems/sponsorDeals';
 import { weekSummary, weekSnapshot } from '../../src/ui/weekSummary';
 import { stubLocalStorage } from '../commercial/memStorage';
-import { asCurrent } from '../helpers/clubLoop';
 
 const BASE = FINANCE_TIERS.local.matchBase;
 
@@ -361,17 +357,9 @@ describe('sponsor deals', () => {
       .toBe('Winning run: 1 of 3 wins, 4 matches left');
   });
 
-  it('migrates a v47 Booster save and reloads a v48 running deal with its quoted payout', async () => {
-    await career();
-    const raw = gunzipSync(readFileSync(new URL('../fixtures/saves/v47-card-week-booster.json.gz', import.meta.url))).toString();
-    const previous = JSON.parse(raw) as GameState;
-    expect(previous.cardWeek!.hand[0]!.offered.kind).toBe('booster');
-    localStorage.setItem(slotKey(1), raw);
-    const old = loadCareer(1);
-    if (old.status !== 'ok') throw Error(JSON.stringify(old));
-    expect(old.state).toEqual(asCurrent(previous));
-
-    const running = play(old.state, 'winningRun');
+  it('reloads a running deal with its quoted payout', async () => {
+    const previous = await career();
+    const running = play(previous, 'winningRun');
     loadState(running);
     expect(saveIfChanged(running)).toBe(true);
     const reload = loadSlot(1);
@@ -379,7 +367,6 @@ describe('sponsor deals', () => {
     expect(reload.state.cardWeek).toEqual(running.cardWeek);
     expect(reload.state.money).toBe(previous.money);
     expect(reload.state.cardWeek!.sponsorDeal?.payout).toBe(BASE * 2.5);
-    expect(migrateState({ ...running, version: previous.version }).ok).toBe(false);
     const invalid = { ...running, cardWeek: { ...running.cardWeek!, sponsorDeal: { ...running.cardWeek!.sponsorDeal!, wins: 3 } } };
     expect(migrateState(invalid).ok).toBe(false);
   });

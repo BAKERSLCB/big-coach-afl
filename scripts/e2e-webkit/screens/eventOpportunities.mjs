@@ -1,7 +1,8 @@
 // #751: genuine saved careers, production entry commands and the actual weekly clock.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, toGrounds, topRightProblems } from '../common.mjs';
+import { savedText } from '../savedCareer.mjs';
 
 const SAVE = 'aussie-sim-save-slot-1';
 const state = page => page.evaluate(() => window.__nrlState());
@@ -10,7 +11,7 @@ const elapsed = s => s.competitions.calendar.elapsedIntervals;
 const record = s => s.competitions.individualChallenges?.find(r => r.season === s.season && r.editionId === 'showground');
 
 async function install(page, larger) {
-  const raw = readFileSync('tests/fixtures/saves/v34-challenges/v34-au-week-5.json', 'utf8');
+  const raw = savedText('au-week-5');
   await page.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [SAVE, raw]);
   await page.goto(BASE);
   await page.locator('[data-nrl-continue-1]').click();
@@ -77,7 +78,7 @@ async function crowdedHome(page, shot) {
     await toast.click();
     await toast.waitFor({ state: 'detached' });
   }
-  // Layout-only stress case (#1378): these migration fixtures have no pending decisions, so
+  // Layout-only stress case (#1378): these saved careers have no pending decisions, so
   // dress the ✉ inbox as its widest red pill and PLAY WEEK as ANSWER 2 FIRST, without changing
   // any career, event, qualification, result or honour, then restore the exact DOM.
   await page.evaluate(() => {
@@ -162,7 +163,7 @@ export async function runEventOpportunities(browser) {
       const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
       const page = await context.newPage();
       await page.addInitScript(closeWeekSummary);
-      const report = { name, ok: false, errors: [], evidence: 'immutable v34 fixture, production migration and UI commands, real match results' };
+      const report = { name, ok: false, errors: [], evidence: 'genuine saved career, production UI commands, real match results' };
       page.on('pageerror', error => report.errors.push(error.message));
       const shot = label => page.screenshot({ path: join(out, `${name}-${label}.png`), animations: 'disabled' });
       try {
@@ -192,7 +193,7 @@ export async function runEventOpportunities(browser) {
           await page.locator('[data-hud="advance"]').click();
           await page.locator('[data-skip-events]').click();
           await finishAdvance(page, before);
-          // This v34 League career always pays out. The grounds are visible
+          // This League career always pays out. The grounds are visible
           // briefly before the receipt takes focus and hides Events.
           await page.locator('[data-week-start]').waitFor({ state: 'visible' });
           await page.locator('body.nrl-week-start-focus').waitFor({ state: 'detached' });
@@ -202,7 +203,7 @@ export async function runEventOpportunities(browser) {
           await shot('next-offer');
         } else {
           await placementHidesEvents(page, shot);
-          const after = JSON.parse(readFileSync('tests/fixtures/saves/v34-challenges/v34-au-week-6.json', 'utf8'));
+          const after = JSON.parse(savedText('au-week-6'));
           const id = before.lineup.starters.find(id => before.squad.some(p => p.id === id && !p.injuredWeeks && !p.suspendedWeeks)
             && after.squad.some(p => p.id === id && !p.injuredWeeks && !p.suspendedWeeks));
           assert(id, 'No fit recorded starter');

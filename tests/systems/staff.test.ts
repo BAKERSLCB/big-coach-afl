@@ -4,7 +4,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { bus } from '../../src/core/events';
 import { createNewGame, emptyFinance, getState, loadState, setState } from '../../src/core/state';
-import { migrateState } from '../../src/core/save';
 import { STAFF, STAFF_ROLES, WELFARE_CARDS, WELFARE_RENEWAL_CUT, hireStaff, releaseStaff, staffWage, staffWages } from '../../src/systems/staff';
 import { ATTACK_COACHES, ATTACK_SPECIALITIES, attackCoach, attackCoachRefusal, attackCoachWage, hireAttackCoach, staffTitle } from '../../src/systems/staff';
 import { PLAYS } from '../../src/match/league/plays';
@@ -132,15 +131,6 @@ describe('the Assistant Coach and the Analyst (N14)', () => {
     expect(whenBehindLine({ attack: 'all-out', defence: 'rush' })).toBeNull();
     expect(STAFF.assistantCoach.blurb).not.toMatch(/later update/);
     expect(STAFF.analyst.blurb).not.toMatch(/later update/);
-  });
-});
-
-describe('old saves (N14.5)', () => {
-  it('a v18 save requires a new career', () => {
-    const raw = { ...JSON.parse(JSON.stringify(getState())), version: 18 } as Record<string, unknown>;
-    delete raw.staff;
-    const res = migrateState(raw);
-    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
   });
 });
 

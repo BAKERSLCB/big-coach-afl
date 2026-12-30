@@ -14,7 +14,7 @@ import { initReleaseNotes } from './whatsNew';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
   captureDeleteSlotTarget, capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, inspectSlots,
-  installImportedSaveForPlayer, pickSaveFile, retireClassicSaves, retireClassicSavesForPlayer, setActiveSlot, type DeleteSlotTarget, type SlotInspection, type SlotSummary,
+  importRefusalText, installImportedSaveForPlayer, isOtherGameSave, OTHER_GAME_TEXT, pickSaveFile, retireClassicSaves, retireClassicSavesForPlayer, setActiveSlot, type DeleteSlotTarget, type SlotInspection, type SlotSummary,
 } from '../core/save';
 import { cleanName, GROUND_MAX, NAME_MAX } from '../data/names';
 import type { LeagueCareerDestination } from '../systems/leagueCareerSetup';
@@ -660,6 +660,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       const club = mk('div', 'nrl-title-club',
         s.status === 'ok' ? String(s.clubName)
         : s.status === 'future' ? 'Newer game version'
+        : s.status === 'foreign' ? 'Another Big Coach game'
         : s.status === 'corrupt' ? 'Unreadable save'
         : 'Empty');
       club.setAttribute(`data-nrl-slot-label-${s.slot}`, '');
@@ -691,7 +692,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
           notice.setAttribute('role', 'alert');
           card.appendChild(notice);
         }
-      } else if (s.status !== 'future') {
+      } else if (s.status !== 'future' && s.status !== 'foreign') {
         const newBtn = mkButton(isPrimary ? 'New club ▸' : 'New club', `data-nrl-new-${s.slot}`, lead);
         newBtn.addEventListener('click', newClub);
         card.appendChild(newBtn);
@@ -826,10 +827,12 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         void pickSaveFile().then((text) => {
           if (text === null || generation !== slotScreenGeneration) return;
           if (isClassicSave(text)) return showSlots(CLASSIC_RETIRED_TEXT);
+          // Said before anyone deletes a club to make room for it.
+          if (isOtherGameSave(text)) return showSlots(OTHER_GAME_TEXT);
           const free = getSlotSummaries().find((x) => x.status === 'empty');
           if (!free) return showSlots('All slots are full — delete one before importing.');
           const done = (res: Awaited<ReturnType<typeof installImportedSaveForPlayer>>) => {
-            if (!res.ok) return showSlots(res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : res.message ? `Import failed: ${res.message}` : 'Import failed: could not write to storage.');
+            if (!res.ok) return showSlots(res.message ? importRefusalText(res.message) : 'Import failed: could not write to storage.');
             showSlots(res.repairs.length ? res.repairs[0]!.notification : undefined, 'info');
           };
           // A different tab may fill the last empty slot while the lock is pending.

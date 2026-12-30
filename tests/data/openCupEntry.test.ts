@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { migrateState } from '../../src/core/save';
 import type { GameState } from '../../src/core/state';
+import { migrateState } from '../../src/core/save';
+import { savedCareer } from '../helpers/savedCareer';
 import { validateCompetitions } from '../../src/data/competition';
 import {
   chooseOpenCupEntry,
@@ -9,25 +9,20 @@ import {
   previewOpenCupEntry,
   requestOpenCupWithdrawal
 } from '../../src/systems/openCupEntry';
+import { isOpenCupInstance } from '../../src/systems/openCup';
 import { freezeMatchEffects } from '../../src/systems/matchIncome';
 import { finaliseCalendarFixture, fixtureBridge } from '../../src/systems/competitionCalendar';
 
-function migrated(point: string) {
-  const raw = JSON.parse(readFileSync(new URL('../fixtures/saves/league-career/v32-au-' + point + '.json', import.meta.url), 'utf8'));
-  const result = migrateState(raw);
-  if (!result.ok) throw Error(result.message);
-  return result.state;
-}
 function registered() {
-  const state = migrated('week-6');
+  const state = savedCareer('au-week-6');
   const preview = previewOpenCupEntry(state);
   if (!preview.ok) throw Error(preview.message);
   const selected = chooseOpenCupEntry(state, { ...preview.preview, choice: 'enter' });
   if (!selected.ok) throw Error(selected.message);
   const c = closeOpenCupRegistration(selected.state).competitions!;
-  const active = migrated('week-7');
+  const active = savedCareer('au-week-7');
   active.competitions!.openCupEntry = c.openCupEntry!;
-  active.competitions!.instances.push(c.instances[c.instances.length - 1]!);
+  active.competitions!.instances = [...active.competitions!.instances.filter(i => !isOpenCupInstance(i)), c.instances.find(isOpenCupInstance)!];
   return active;
 }
 const cup = (s: GameState) => s.competitions!.instances[s.competitions!.instances.length - 1]!;
@@ -138,7 +133,7 @@ it('rejects corrupted terms, activation and choice evidence on every publication
   }
 });
 it('refuses a complete but prematurely published draw at the start of week 6', () => {
-  const s = migrated('week-6');
+  const s = savedCareer('au-week-6');
   expect(migrateState(closeOpenCupRegistration(s)).ok).toBe(false);
 });
 it('accepts scheduled kickoff promises but never repairs a pending accepted normal result', () => {

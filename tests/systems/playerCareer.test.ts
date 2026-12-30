@@ -45,14 +45,6 @@ describe('history operations', () => {
     expect(continuity.ownerOf(s, 'missing')).toBeUndefined();
     expect(() => continuity.ownerOf({ ...s, freeAgents: [...s.freeAgents, s.squad[0]!] }, s.squad[0]!.id)).toThrow(/duplicate/i);
   });
-  it('observes only known ownership and allows empty unsigned histories', () => {
-    const s = careerFixture();
-    const p = s.freeAgents[0]!;
-    expect(continuity.observedHistory(p, 'unsigned', { season: 4, week: 8 })).toEqual({ spells: [], academyDiscountUsed: true });
-    expect(continuity.observedHistory({ ...p, junior: true }, 'unsigned', s).academyDiscountUsed).toBe(false);
-    expect(continuity.observedHistory({ ...p, junior: true, departed: true }, 'unsigned', s).academyDiscountUsed).toBe(true);
-    expect(continuity.validatePlayerPopulation(s)).toBeNull();
-  });
   it('opens and closes exactly one spell without editing the source', () => {
     const s = careerFixture(); const p = s.freeAgents[0]!;
     const signed = continuity.openClubSpell(p, 'player', s, 'signing', 500);

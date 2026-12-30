@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   mickDerbyCoverProblem,
@@ -8,21 +6,11 @@ import {
   type ChallengeCareerQACase,
   type ChallengeCareerQASource,
 } from '../../src/qa/individualChallengeCareers';
-import v33 from '../fixtures/saves/v33-assignments/manifest.json';
-import v34 from '../fixtures/saves/v34-challenges/manifest.json';
+import { deepSquadText } from '../helpers/savedCareer';
 
 function sourceFor({ pack, camp }: ChallengeCareerQACase): ChallengeCareerQASource {
-  const manifest = camp ? v33 : v34;
-  const boundary = manifest.regions[pack].boundaries[0]!;
-  const folder = camp ? 'v33-assignments' : 'v34-challenges';
-  const bytes = readFileSync(new URL(`../fixtures/saves/${folder}/${boundary.slot.filename}`, import.meta.url));
-  expect(bytes.length).toBe(boundary.slot.bytes);
-  expect(createHash('sha256').update(bytes).digest('hex')).toBe(boundary.slot.sha256);
-  return {
-    text: bytes.toString('utf8'), filename: boundary.slot.filename, sha256: boundary.slot.sha256,
-    commit: manifest.source_commit, version: manifest.saved_format, week: boundary.week,
-    careerSeed: manifest.career_seed, rngSeed: boundary.rng_state,
-  };
+  const filename = `${pack}-week-${camp ? 4 : 5}`;
+  return { filename, text: deepSquadText(filename) };
 }
 
 const cases = [

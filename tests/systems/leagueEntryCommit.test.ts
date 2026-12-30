@@ -8,11 +8,11 @@ import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem, registerTickHook, weekHeld, withFastForward } from '../../src/core/time';
 import { registerAllSystems } from '../../src/qa/soak';
-import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import * as leagueEntry from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry, confirmLeagueEntryInTasks } from '../../src/systems/leagueEntryCommit';
 import { readLiveMatch, writeLiveMatch } from '../../src/systems/liveMatchRecord';
 import { commitUndo, currentOffer, offerUndo } from '../../src/systems/undo';
+import { leaguePrototype } from '../helpers/leaguePrototype';
 
 const slot = 2;
 const saveKey = DEV_TEST_PREFIX + slotKey(slot);
@@ -57,7 +57,7 @@ function preview() {
 
 async function startWaitingCareer() {
   await preparePack('au');
-  const state = setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573, undefined, { enterOpenCup: false });
+  const state = leaguePrototype(AU_CAREER_PROFILE, 573);
   const c = state.competitions!;
   setState({ competitions: { ...c, leagueCareer: {
     version: 1, scheduleSeed: 573, clubId: state.clubId, phase: 'initial-choice',

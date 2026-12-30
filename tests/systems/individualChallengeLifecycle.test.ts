@@ -1,6 +1,5 @@
 import { settledMoments } from '../../src/systems/rewardMoments';
 import { startMickTestCareer } from '../data/mickDerbyFixture';
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { preparePack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
@@ -8,7 +7,6 @@ import { bus, type Events } from '../../src/core/events';
 import { __setStorage, installImportedSave, loadSlot, migrateState, pendingLeagueSaveProblem,
   retryPendingLeagueSave, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { getState, loadState, newCardWeek, SAVE_VERSION, setState, type GameState } from '../../src/core/state';
-import { FIXED_GROUNDS_SAVE_VERSION } from '../../src/core/saveVersions';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { bootNativeMirror } from '../../src/core/storage/native';
 import * as native from '../../src/core/storage/nativeCheckpoint';
@@ -39,41 +37,21 @@ import { registerCardWeekSystem, startCardWeek } from '../../src/systems/cardWee
 import { hireStaff } from '../../src/systems/staff';
 import { registerTrainingSystem, spendSquadPoint } from '../../src/systems/training';
 import { MATCH_ENGINE_REVISION, matchEngineIdentity } from '../../src/systems/matchEngineIdentity';
-import { asCurrent, withoutMiniMissions } from '../helpers/clubLoop';
+import { withoutMissions, savedCareer, savedMatch } from '../helpers/savedCareer';
 
 /** The match-engine revision a captured sidecar was saved under ("aussie-live-6-…" → 6). */
 const recordedRevision = (engineId: string) => Number(/^aussie-live-(\d+)-/.exec(engineId)![1]);
 
 function fixture(week: number, pack = 'au', suffix = ''): GameState {
-  return JSON.parse(readFileSync(new URL(`../fixtures/saves/v34-challenges/v34-${pack}-week-${week}${suffix}.json`, import.meta.url), 'utf8'));
+  return withoutMissions(savedCareer(`${pack}-week-${week}${suffix}`));
 }
-describe('individual challenge career format', () => {
-  for (const pack of ['au','uk']) for (const week of [5,6,13,14]) it(`upgrades the genuine ${pack} week ${week} without invented contests`, () => {
-    const raw = fixture(week, pack);
-    const loaded = migrateState(raw);
-    expect(loaded.ok && loaded.state).toEqual(asCurrent(raw));
-  });
-  it('retains the original v34 award on the camp-completed Week 6 save', () => {
-    const raw = fixture(6,'au','-camp-completed');
-    const loaded = migrateState(raw);
-    expect(loaded.ok && loaded.state).toEqual(asCurrent(raw));
-  });
-  it('rejects legacy format claims carrying challenge fields before League migration', () => {
-    const raw = fixture(5);
-    for (const version of [28,31,32,33,34]) {
-      expect(migrateState({...raw, version, individualChallenges: []}).ok).toBe(false);
-      expect(migrateState({...raw, version, competitions:{...raw.competitions, individualChallenges:[]}}).ok).toBe(false);
-    }
-  });
-});
-
 it('books, starts, freezes the participant and completes the same six or seven clashes without advancing club time', async () => {
-  const initial = asCurrent(fixture(5));
+  const initial = fixture(5);
   const participantId = initial.squad.find(p=>p.injuredWeeks===0 && !p.suspendedWeeks)!.id;
   const book = changeChallenge(initial, 'showground', {kind:'book',participantId});
   expect(book.ok).toBe(true);
   if (!book.ok) throw Error(book.message);
-  const week6 = asCurrent(fixture(6));
+  const week6 = fixture(6);
   const due = {...week6, competitions:{...week6.competitions!,individualChallenges:book.state.competitions!.individualChallenges!}};
   const start = changeChallenge(due, 'showground',{kind:'start'});
   if (!start.ok) throw Error(start.message);
@@ -96,8 +74,8 @@ function checked(r:ReturnType<typeof changeChallenge>) {
   return r.state;
 }
 function dueBooking() {
-  const week5 = asCurrent(fixture(5));
-  const week6 = asCurrent(fixture(6));
+  const week5 = fixture(5);
+  const week6 = fixture(6);
   const p = week5.squad.find(p=>!p.injuredWeeks && !p.suspendedWeeks && week6.squad.some(q=>q.id===p.id && !q.injuredWeeks && !q.suspendedWeeks))!;
   const booked = checked(changeChallenge(week5,'showground',{kind:'book',participantId:p.id}));
   return {...week6,competitions:{...week6.competitions!,individualChallenges:booked.competitions!.individualChallenges!}};
@@ -136,7 +114,7 @@ function storage() {
   return {bytes,store};
 }
 function sidecar(pack = 'au', week = 6) {
-  return JSON.parse(readFileSync(new URL(`../fixtures/saves/v34-challenges/live-matches/v34-${pack}-week-${week}.json`,import.meta.url),'utf8'));
+  return savedMatch(`${pack}-week-${week}`);
 }
 afterEach(()=>{
   clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear(); __setStorage(null); vi.unstubAllGlobals(); vi.restoreAllMocks();
@@ -144,7 +122,7 @@ afterEach(()=>{
 it('refuses both imported and on-device parked due decisions, preserving the exact bytes', () => {
   const {bytes}=storage();
   const booked = dueBooking();
-  const initial = asCurrent(fixture(5));
+  const initial = fixture(5);
   expect(installImportedSave(JSON.stringify(initial),1).ok).toBe(true);
   const raw = bytes.get(slotKey(1));
   expect(installImportedSave(JSON.stringify({...booked,nrlLiveMatch:sidecar()}),1).ok).toBe(false);
@@ -334,7 +312,7 @@ it('explicitly cancels failed departure eligibility and lets a coach cancel and 
   const cancelled=checked(changeChallenge(injured,'showground',{kind:'start'}));
   expect(currentIndividualChallenge(cancelled,'showground')).toMatchObject({status:'cancelled',award:null,contest:null,reason:expect.stringMatching(/injured/i)});
   expect(challengeAdvanceProblem(cancelled)).toBeNull();
-  const original=asCurrent(fixture(5));
+  const original=fixture(5);
   const first=checked(changeChallenge(original,'showground',{kind:'book',participantId:r.participantId}));
   const removed=checked(changeChallenge(first,'showground',{kind:'cancel'}));
   const retry=checked(changeChallenge(removed,'showground',{kind:'book',participantId:r.participantId}));
@@ -360,7 +338,7 @@ it('preserves reports across retirement and fixture pruning, verifying the histo
   expect(record().status).toBe('completed');
   const report=structuredClone(record());
   for(let season=1;season<=2;season++) {
-    withFastForward(()=>{for(let n=getState().week;n<25;n++) advanceWeek();});
+    withFastForward(()=>{for(let n=getState().week;n<getState().competitions!.calendar!.slots.length;n++) advanceWeek();});
     const last = await advanceUntil({kind:'seasonEnd'});
     expect(last).toMatchObject({weeksPlayed:1,stop:{kind:'target'}});
     const closed=getState();
@@ -396,7 +374,7 @@ it('rejects invented or out-of-range departure abilities and altered authored ri
 });
 
 it.each([['au',6],['au',14],['uk',6],['uk',14]] as const)(
-  'reopens the original v34 %s Week %i held club fixture without introducing a challenge',
+  'reopens the saved %s Week %i held club fixture without introducing a challenge',
   async (pack,week) => {
     await preparePack(pack);
     const {bytes} = storage();
@@ -405,7 +383,7 @@ it.each([['au',6],['au',14],['uk',6],['uk',14]] as const)(
     const imported = installImportedSave(JSON.stringify({...raw,nrlLiveMatch:live}),1);
     if (!imported.ok) throw Error(imported.message);
     expect(imported.repairs).toEqual([]);
-    expect(imported.state).toEqual(asCurrent(raw));
+    expect(imported.state).toEqual(raw);
     loadState(imported.state);
     registerAllSystems();
     const kickoffs: Events['match:started'][] = [];
@@ -418,7 +396,7 @@ it.each([['au',6],['au',14],['uk',6],['uk',14]] as const)(
     // later MATCH_ENGINE_REVISION restarts it from kickoff, so only those fields are checked.
     const held = bytes.get(liveMatchKey(1));
     expect(JSON.parse(held!)).toMatchObject({fixtureId:live.fixtureId,seed:live.seed,engineId:matchEngineIdentity()});
-    if (recordedRevision(live.engineId) === MATCH_ENGINE_REVISION) expect(held).toBe(JSON.stringify(live));
+    if (recordedRevision(live.engineId!) === MATCH_ENGINE_REVISION) expect(held).toBe(JSON.stringify(live));
   }
 );
 
@@ -537,7 +515,7 @@ it('rejects invalid completed actor snapshots even when every roll, policy choic
 
 it('pays repeat annual titles once and accepts a different Invitational entrant after the original champion leaves',async()=>{
   storage();
-  install(asCurrent(fixture(5)));
+  install(fixture(5));
   registerFixturesSystem();
   // This is a controlled career to exercise repeat rewards and history, not a balance sample.
   async function playTitle(edition:ChallengeEditionId,exclude?:string) {
@@ -693,7 +671,7 @@ describe('Mick’s one-off derby camp', () => {
   },45000);
 });
 
-it('upgrades a v35 contest mid-duel and finishes its original rules from the saved prefix', () => {
+it('finishes a contest begun under the earlier rules from the saved prefix', () => {
   const state = coaching();
   const contest = currentIndividualChallenge(state, 'showground')!.contest!;
   const legacy = challengeEngines[LEGACY_CHALLENGE_RULE_VERSION]!;
@@ -705,18 +683,15 @@ it('upgrades a v35 contest mid-duel and finishes its original rules from the sav
   const raw = fixture(6);
   const saved = {
     ...raw,
-    version: 35,
     competitions: { ...raw.competitions!, individualChallenges: original.competitions!.individualChallenges },
   };
   const restored = migrateState(saved);
   if (!restored.ok) throw Error(restored.message);
-  expect(restored.state.version).toBe(SAVE_VERSION);
   expect(restored.state.competitions?.individualChallenges).toEqual(original.competitions!.individualChallenges);
   const finished = checked(changeChallenge(restored.state, 'showground', { kind: 'finish' }));
   const result = currentIndividualChallenge(finished, 'showground')!.contest!;
   expect(result.engineVersion).toBe(LEGACY_CHALLENGE_RULE_VERSION);
   expect(result.clashes[0]).toEqual(currentIndividualChallenge(original, 'showground')!.contest!.clashes[0]);
   expect(legacy.replay(result.edition, result.actor, result.eventSeed, result.clashes)).toEqual(result.progress);
-  expect(migrateState({ ...withoutMiniMissions(coaching()), version: FIXED_GROUNDS_SAVE_VERSION }).ok).toBe(false);
   expect(migrateState(finished).ok).toBe(true);
 });

@@ -12,6 +12,7 @@ import { MemorySaveStore } from '../../src/core/storage/memory';
 import { checksumOf, metaFor, nextMeta, parseMeta } from '../../src/core/storage/meta';
 import { resolveSaveConflict } from '../../src/core/storage/conflict';
 import type { SaveMeta } from '../../src/core/storage/types';
+import { savedText } from '../helpers/savedCareer';
 
 // #360: saves behind a storage adapter, with a metadata sidecar and conflict rules.
 // The slot bytes and keys are what the game always wrote; meta sits beside them.
@@ -209,11 +210,9 @@ describe('LocalSaveStore', () => {
     expect(storage.map.get(saveMetaKey(2))).toBe('newer metadata');
   });
 
-  it('round-trips every corpus save byte for byte', () => {
-    const files = import.meta.glob('../fixtures/saves/*.json', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
-    expect(Object.keys(files).length).toBeGreaterThan(0);
+  it('round-trips saved careers byte for byte', () => {
     const store = new LocalSaveStore(makeFakeStorage(), SLOT_COUNT);
-    for (const raw of Object.values(files)) {
+    for (const raw of ['au-active', 'uk-week-14', 'au-next-season-choice'].map(savedText)) {
       expect(raw.startsWith('{')).toBe(true);
       store.write(3, raw, metaFor(raw, null, store.deviceId()));
       expect(store.read(3)).toBe(raw);

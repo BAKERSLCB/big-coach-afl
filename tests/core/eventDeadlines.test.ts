@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it } from 'vitest';
 import { advanceUntil } from '../../src/core/advance';
 import { bus } from '../../src/core/events';
@@ -7,12 +6,13 @@ import { getState, loadState } from '../../src/core/state';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { closingEventOpportunities } from '../../src/systems/eventOpportunities';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
+import { savedText } from '../helpers/savedCareer';
 
 function install(): void {
   const bytes = new Map<string,string>();
   __setStorage({getItem:key=>bytes.get(key) ?? null, setItem:(key,value)=>{bytes.set(key,value);},removeItem:key=>{bytes.delete(key);}});
   setActiveSlot(1);
-  const raw = readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8');
+  const raw = savedText('au-week-4');
   const saved = installImportedSave(raw, 1);
   if (!saved.ok) throw Error(saved.message);
   loadState(saved.state);

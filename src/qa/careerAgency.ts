@@ -29,7 +29,7 @@ export function careerAgencyReport(runs: readonly SoakResult[]): AgencyReport {
     if (!SEEDS.includes(r.seed) || !['idle', 'managed'].includes(r.mode)) problems.push(`unexpected case ${key}`);
     if (byCase.has(key)) problems.push(`duplicate case ${key}`);
     byCase.set(key, r);
-    if ((r.pack ?? 'au') !== 'au' || (r.difficulty ?? 'normal') !== 'normal' || r.liveRivals || r.fromVersion !== undefined || r.fromSave || r.persona) {
+    if ((r.pack ?? 'au') !== 'au' || (r.difficulty ?? 'normal') !== 'normal' || r.liveRivals || r.fromSave || r.persona) {
       problems.push(`mismatched career inputs ${key}`);
     }
     if (r.seasons.length !== 2 || r.seasons[0]?.season !== 1 || r.seasons[1]?.season !== 2) problems.push(`incomplete two-season career ${key}`);

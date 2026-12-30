@@ -4,8 +4,7 @@ import { preparePack, selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
 import { academyClubUnlocked, academyGoalPinned, pinAcademyGoal } from '../../src/core/rogueliteProfile';
 import { __setStorage, __unlockSaves, loadCareer, migrateState, saveIfChanged, setActiveSlot, writeSlot } from '../../src/core/save';
-import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
-import { MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
+import { getState, loadState, type GameState } from '../../src/core/state';
 import { ACADEMY_CLUB_KEY, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { runMatch } from '../../src/match/league/match';
@@ -20,7 +19,6 @@ import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/league
 import { LINEUP_SLOTS } from '../../src/systems/lineup';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { academySeasonFixture } from '../helpers/academyCareer';
-import { migratedClubLoop, withoutClubLoop, withStage1ClubLoop } from '../helpers/clubLoop';
 
 const options = { clubName: 'Local', roguelite: true, seed: 574 };
 function profile() {
@@ -140,27 +138,6 @@ it('awards a successfully saved close once and admits Academy into another slot 
   expect(grants()).toBe(attempts);
   setActiveSlot(2);
   expect(await startLeagueCareer({ ...options, startingClub: 'academy' })).toMatchObject({ ok: true, state: { roguelite: { startingClub: 'academy' } } });
-});
-
-it('migrates a pre-Academy save without inventing starts for league games already played', async () => {
-  // A v51 or v54 career predates the versioned catalogue.
-  const state = await active('AU', true);
-  const { opening } = state.roguelite!;
-  const legacy = { version: MICK_DERBY_SAVE_VERSION, roguelite: { opening } };
-  expect(migrateState({ ...withStage1ClubLoop(state), ...legacy })).toMatchObject({ ok: true, state: { version: SAVE_VERSION, roguelite: {
-    startingClub: 'local', academyStartsFromSeason: 1, academyStarts: [], opening,
-  } } });
-  const late = academySeasonFixture(state, true, 6, true);
-  const migratedLate = migrateState({ ...withStage1ClubLoop(late), ...legacy });
-  if (!migratedLate.ok) throw new Error(migratedLate.message);
-  expect(migratedLate).toMatchObject({ ok: true, state: { roguelite: {
-    startingClub: 'local', academyStartsFromSeason: 2, academyStarts: [], opening,
-  } } });
-  // An opening-era v51 save gains the club loop on the way through 53 and 54.
-  const v51 = { ...withoutClubLoop(state), ...legacy, version: ROGUELITE_OPENING_SAVE_VERSION };
-  expect(migrateState(v51)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, clubLoop: migratedClubLoop(state),
-    roguelite: { startingClub: 'local', academyStartsFromSeason: 1, academyStarts: [], opening } } });
-  expect(migrateState({ ...v51, version: 50 }).ok).toBe(false);
 });
 
 it('counts accepted kickoff starters through fast-forward and watched match commits', async () => {

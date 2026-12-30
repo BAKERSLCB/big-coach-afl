@@ -77,13 +77,6 @@ function firstSavedCompletion(state: GameState): CareerCompletion | undefined {
   return current && current.week < state.week ? current : undefined;
 }
 
-/** Older saves already carry the Series result and the durable pre-finish honours. */
-export function backfillCareerCompletion(state: GameState): GameState {
-  if (state.careerCompletion) return state;
-  const completion = firstSavedCompletion(state);
-  return completion ? { ...state, careerCompletion: completion } : state;
-}
-
 export function validCareerCompletion(state: GameState): boolean {
   const saved = state.careerCompletion;
   if (saved === undefined) return true;

@@ -79,12 +79,4 @@ describe('team tactics (N11.1)', () => {
     expect(res.state.lineup.tactics).toEqual({ attack: 'grind', defence: 'compressed' });
     expect(PRESET_LABEL[res.state.lineup.tactics.attack]).toBe('Tight');
   });
-
-  it('a v13 save requires a new career', () => {
-    const base = game();
-    const { tactics: _t, ...oldLineup } = base.lineup;
-    void _t;
-    const res = migrateState({ ...base, version: 13, lineup: oldLineup as never });
-    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-  });
 });

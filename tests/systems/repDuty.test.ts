@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { migrateState } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { expect, it } from 'vitest';
@@ -10,6 +9,7 @@ import { currentCalendarFixtures, resolveCalendarForfeits } from '../../src/syst
 import { cheapSimScore, registerFixturesSystem, simulateRivalRound } from '../../src/systems/fixtures';
 import { nextMatchPreview, rivalForWeek } from '../../src/systems/league';
 import { fitRivalSquad, resolveLineup } from '../../src/systems/lineup';
+import { withHomeCrowd } from '../../src/systems/homeCrowd';
 import { miniMissionKickoff } from '../../src/systems/miniMissions/facts';
 import { nextSeasonFixture } from '../../src/systems/leagueSeasonView';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
@@ -24,13 +24,14 @@ import { openRivalSquad, rivalSide } from '../../src/ui/screens/rivalSquad';
 import { makeRng } from '../../src/utils/rng';
 import { fixtureHooks, installCupTestHooks } from '../helpers/openCupCareer';
 import { stubDocument, type StubNode } from '../ui/stubDom';
+import { savedText } from '../helpers/savedCareer';
 
 installCupTestHooks();
 
 // Exercise the calendar with an injected list. Stage 3 owns season opt-in and saves.
 function round() {
   setCareerNamespace(null);
-  const bytes = readFileSync(new URL('../fixtures/saves/league-career/v32-au-week-7.json', import.meta.url), 'utf8');
+  const bytes = savedText('au-week-7');
   const migrated = migrateState(JSON.parse(bytes));
   if (!migrated.ok) throw new Error(migrated.message);
   loadState(migrated.state);
@@ -83,7 +84,7 @@ it('keeps the saved lineup and projects cover, then releases everyone on cancell
   const fielded = ids(sheet);
   expect(fielded).not.toContain(starter);
   expect(fielded).not.toContain(reserve);
-  expect(fielded).toHaveLength(13);
+  expect(fielded).toHaveLength(state.squad.length - 2);
   expect(projected.lineup).toEqual(original);
   expect(JSON.stringify(projected)).toEqual(before);
   expect(awayPlayerIds(state).size).toBe(0);
@@ -115,7 +116,9 @@ it('scouts exactly the starters and bench sent to the watched match on both side
   });
   registerPlayerMatchSystem();
   advanceWeek();
-  expect(sheets.get(opponent.id)).toEqual(theirs);
+  // The home crowd's lift goes on at kick-off, after the sheet is picked.
+  const kickoff = nextSeasonFixture(projected)!;
+  expect(sheets.get(opponent.id)).toEqual(kickoff.homeId === opponent.id ? withHomeCrowd(projected, kickoff, theirs) : theirs);
   expect(ids(sheets.get(state.clubId)!)).toEqual(ids(ours));
   expect(getState().lineup).toEqual(state.lineup);
 });

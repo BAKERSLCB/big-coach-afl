@@ -74,13 +74,12 @@ describe('reviewed sale confirmation', () => {
 });
 
 describe('truthful personal history', () => {
-  it('resolves current club names and distinguishes observed history from known signing', () => {
+  it("resolves current club names in a player's history", () => {
     const { s, p, buyer } = fixture();
-    p.clubHistory = { academyDiscountUsed: true, spells: [{ clubId: buyer.id, start: { season: 1, week: 1 }, arrival: 'observed', end: { season: 1, week: 1 }, departure: 'transfer' }, { clubId: s.clubId, start: { season: 1, week: 1 }, arrival: 'transfer' }] };
+    p.clubHistory = { academyDiscountUsed: true, spells: [{ clubId: buyer.id, start: { season: 1, week: 1 }, arrival: 'opening', end: { season: 1, week: 1 }, departure: 'transfer' }, { clubId: s.clubId, start: { season: 1, week: 1 }, arrival: 'transfer' }] };
     buyer.name = 'Renamed rivals'; s.clubName = 'Renamed home';
     const lines = playerHistoryLines(p, s).join(' ');
     expect(lines).toContain('Renamed rivals'); expect(lines).toContain('Renamed home');
-    expect(lines).toContain('At this club when records began');
   });
   it('opens retired people through the existing History navigation', () => {
     const { s, p } = fixture();

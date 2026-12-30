@@ -22,8 +22,8 @@ export function sampleLeagueDraw(s: GameState, now: number, seed: number) {
   return drawEvent({ ...s, competitions: { ...competitions, leagueCareer } }, now, makeRng(seed));
 }
 
-// Keep migration and scripted v1 stories on the actual schedules that produced their
-// dated sheets, missed trials and training evidence. All new scenarios default to v2.
+// Keep the scripted v1 stories on the schedule that produced their dated sheets,
+// missed trials and training evidence. All new scenarios default to v2.
 export async function legacyLeagueCareer(seed = 42): Promise<void> {
   return leagueCareer(seed, true);
 }

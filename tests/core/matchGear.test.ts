@@ -1,10 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { mkEvent, type MatchInjury } from '../../src/sim/events';
 import { installImportedSave, loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
-import { SUPPORTERS_SAVE_VERSION } from '../../src/core/saveVersions';
-import { getState, loadState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { slotKey } from '../../src/core/storageKeys';
 import { gearDef } from '../../src/data/gear';
@@ -19,10 +17,10 @@ import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
 import { leagueFixtureView } from '../../src/systems/leagueSeasonView';
 import { resumePlayerMatch } from '../../src/systems/matchday';
 import { initMatchReport, readMatchReportIncome } from '../../src/ui/screens/matchReport';
-import { withoutMiniMissions } from '../helpers/clubLoop';
 import { enterOpenCup, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
 import { stubDocument, type StubNode } from '../ui/stubDom';
+import { savedText } from '../helpers/savedCareer';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
@@ -172,7 +170,6 @@ describe('gear payouts in the League interval', () => {
     expect(readMatchReportIncome(stored, view)?.bootDeal).toBe(200);
     finishInWhiteBoots(match);
     expect(getState()).toBe(stored);
-    expect(migrateState({ ...withoutMiniMissions(stored), version: SUPPORTERS_SAVE_VERSION }).ok).toBe(false);
     const forged = structuredClone(stored);
     forged.matchIncome.find(r => r.receipt?.bootDeal)!.receipt!.bootDeal = 201;
     expect(migrateState(forged).ok).toBe(false);
@@ -191,7 +188,6 @@ describe('gear payouts in the League interval', () => {
     const old = reload();
     expect(paid(old)).toBe(0);
     expect(bootDeals(old)).toEqual([]);
-    expect(migrateState({ ...withoutMiniMissions(old), version: SUPPORTERS_SAVE_VERSION })).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
     const resumed = kickoff();
     expect(resumed.live.resumeAt).toBe(50);
     const runner = own(resumed).roster![0]!;
@@ -292,7 +288,7 @@ describe('gear payouts in the League interval', () => {
   });
 
   it('uses a fresh White Boots count after choosing the next season', () => {
-    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const fixture = savedText('au-next-season-choice');
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     const s = reload();

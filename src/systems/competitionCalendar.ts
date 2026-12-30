@@ -131,7 +131,7 @@ function savePasses(state: GameState): boolean {
   const runtime = leagueValidationRuntimeKey();
   const seen = saveChecked.get(state);
   if (seen && seen.camp === camp && seen.challenge === challenge && seen.runtime === runtime) return seen.ok;
-  const ok = !validateInput(state as unknown as Record<string, unknown>, state.version, camp, challenge);
+  const ok = !validateInput(state as unknown as Record<string, unknown>, camp, challenge);
   saveChecked.set(state, {camp, challenge, runtime, ok});
   return ok;
 }

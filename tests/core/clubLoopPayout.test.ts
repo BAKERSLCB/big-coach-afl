@@ -2,7 +2,6 @@
 // bye slots, fast-forward, a failed settlement, a held (parked) match, a failed
 // save and its retry, a reload, the final slot, the season rollover, building
 // between slots, and no back-pay.
-import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { installImportedSave, loadSlot, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
@@ -27,6 +26,7 @@ import { supporterCount } from '../../src/systems/supporters';
 import { finishMatch, leagueCareer, playSlot } from '../helpers/clubLoopCareer';
 import { isolateMiniatureLeagueProgression } from '../helpers/miniatureLeague';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { savedText } from '../helpers/savedCareer';
 
 installCupTestHooks();
 // startLeagueCareer writes the player's own slot (no developer namespace), as clubLoopSave.test.ts does.
@@ -251,21 +251,21 @@ describe('the end of the season', () => {
       ] },
       supporters: { ...stage3a.supporters, reached: ['regulars', 'standingRoom'] } });
     expect(closed.competitions!.calendar!.elapsedIntervals).toBe(5);
-    expect(validateInput(closed as never, closed.version)).toBeNull();
+    expect(validateInput(closed as never)).toBeNull();
     // Waiting for next season's choice: no slot settles, nothing pays.
     advanceWeek(); advanceWeeks(3);
     expect(getState()).toBe(closed);
   });
 
   it('announces outstanding renewals at entry and carries remaining camp games into the new league', () => {
-    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const fixture = savedText('au-next-season-choice');
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     const s = installed.state;
     const season = s.season;
     loadState({ ...s, clubLoop: { ...s.clubLoop,
       sponsors: { ...s.clubLoop.sponsors, signed: ['dazzasUtes'], renewed: { dazzasUtes: season } },
-      camp: { season, used: 2, startedAt: { season, elapsedIntervals: 22 } } } });
+      camp: { season, used: 2, startedAt: { season, elapsedIntervals: 17 } } } });
     const left = campMatchesLeft(getState());
     expect(left).toBe(1);
     const notices: string[] = [];
@@ -283,7 +283,7 @@ describe('the end of the season', () => {
   });
 
   it('a slot of the new season pays after the rollover', async () => {
-    const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8');
+    const fixture = savedText('au-next-season-choice');
     const installed = installImportedSave(fixture, 1);
     if (!installed.ok) throw Error(installed.message);
     const s = installed.state;

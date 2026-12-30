@@ -1,12 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, SAVE_VERSION, type GameState, type OfferedCard, type StaffMember } from '../../src/core/state';
+import { getState, loadState, type GameState, type OfferedCard, type StaffMember } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
-import { slotKey } from '../../src/core/storageKeys';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks, failedIntervalProblem } from '../../src/core/time';
 import { CARD_WEEK } from '../../src/data/cards';
 import { PLAYS_BY_ID } from '../../src/data/plays';
@@ -21,7 +18,6 @@ import { stubLocalStorage } from '../commercial/memStorage';
 import { stubDocument, type StubNode } from '../ui/stubDom';
 import { openCardPick } from '../../src/ui/cardWeek';
 import { closeModal } from '../../src/ui/dom';
-import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 
 function offeredByStaff(state: GameState, source?: StaffCardSource): OfferedCard[] {
   return state.cardWeek!.offers.flatMap(offer => offer.cards).filter((card) =>
@@ -140,40 +136,11 @@ describe('staff supply in an installed Card Week League career', () => {
     expect(passed.cardWeek!.offers.some(o => o.grant === pick.grant)).toBe(false);
   }, 30_000);
 
-  it('loads the v43 partial pick and keeps its staff gift through another reroll', () => {
-    const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v43-card-week-staff-pick.json.gz', import.meta.url))).toString();
-    const raw = JSON.parse(bytes) as GameState;
-    const storage = stubLocalStorage();
-    storage.setItem(slotKey(1), bytes);
-    __setStorage(storage);
-    __unlockSaves();
-    setCareerNamespace(null);
-    setActiveSlot(1);
-    const loaded = loadSlot(1);
-    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.repairs).toEqual([]);
-    expect(loaded.state).toEqual(asCurrent(raw));
-
-    const pick = latest(loaded.state);
-    const gift = pick.cards.find(card => card.staffSource === 'welfare');
-    const held = loaded.state.cardWeek!.hand.find(card => card.offered.staffSource === 'attackCoach');
-    expect(gift?.kind).toBe('recovery');
-    expect(held?.offered.kind).toBe('setPlay');
-    expect(pick.keptCardIds).toEqual([held?.cardId]);
-    expect(cardOfferView(loaded.state, pick.grant).keepsLeft).toBe(1);
-    const rerolled = changed(rerollCard(loaded.state, pick.grant));
-    expect(latest(rerolled).cards.find(card => card.staffSource === 'welfare')).toEqual(gift);
-    expect(latest(rerolled).keptCardIds).toEqual(pick.keptCardIds);
-    expect(cardOfferView(rerolled, pick.grant).keepsLeft).toBe(1);
-  });
-
-  it('starts old staff without an invented appointment clock and rejects bogus current metadata', async () => {
-    const state = await prepareLeagueCareer({ clubName: 'Staff Migration', seed: 7919, cardWeek: true });
+  it('rejects a made-up appointment clock or staff gift', async () => {
+    const state = await prepareLeagueCareer({ clubName: 'Staff metadata', seed: 7919, cardWeek: true });
     const member: StaffMember = { role: 'welfare', hiredSeason: 1, name: 'Morgan', wage: 1_000 };
     const candidate = staffState(state, [member]);
-    const old = { ...withoutClubLoop(candidate), version: 42 };
-    const migrated = migrateState(JSON.parse(JSON.stringify(old)));
-    expect(migrated).toMatchObject({ ok: true, outcome: 'valid', state: { version: SAVE_VERSION, staff: [member] }, repairs: [] });
+    expect(migrateState(candidate)).toMatchObject({ ok: true, outcome: 'valid', state: { staff: [member] }, repairs: [] });
     expect(migrateState({ ...candidate, staff: [{ ...member, cardSupplyMatches: 4 }] }).ok).toBe(false);
     const cw = candidate.cardWeek!;
     const [starter] = cw.offers;

@@ -150,7 +150,7 @@ describe('Two Weeks on the Bush Bus, end to end', () => {
     expect(lines[0]).toBe(missionReturnText(missions().log[0]!, getState()));
     expect(saved().clubLoop).toEqual(getState().clubLoop);
     expect(saved().freeAgents.find(p => p.id === recruit.id)).toEqual(recruit);
-    expect(validateInput(saved() as never, saved().version)).toBeNull();
+    expect(validateInput(saved() as never)).toBeNull();
     expect(onSheet(playWeek() ?? playWeek()!)).toContain(goer.id);
     off();
 
@@ -338,7 +338,7 @@ describe('pinned until the next yearly list', () => {
     expect(s.clubLoop.missions.log).toHaveLength(1);
     const still = s.freeAgents.some(p => p.id === recruit.id);
     expect(discoveredFreeAgents(s).some(p => p.id === recruit.id)).toBe(still && s.playerPopulation.shortlistIds.includes(recruit.id));
-    expect(validateInput(s as never, s.version)).toBeNull();
+    expect(validateInput(s as never)).toBeNull();
   }, 30_000);
 });
 

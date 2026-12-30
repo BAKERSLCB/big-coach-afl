@@ -265,18 +265,3 @@ export function goldStarIndex<T>(men: readonly T[], score: (m: T) => number): nu
   men.forEach((m, i) => { if (best < 0 || score(m) > score(men[best]!)) best = i; });
   return best;
 }
-
-// ── Migration from the pre-level string traits (save v5 and earlier) ─────────
-
-const LEGACY: Readonly<Record<string, TraitId>> = { hardMan: 'hitman' };
-
-/** Old `Trait[]` names → instances at level I (unknown names are dropped, repeats merged). */
-export function fromLegacy(names: readonly unknown[]): TraitInstance[] {
-  let out: TraitInstance[] = [];
-  for (const n of names) {
-    if (typeof n !== 'string') continue;
-    const id = LEGACY[n] ?? n;
-    if (isTraitId(id)) out = withTrait(out, id, 1);
-  }
-  return out;
-}

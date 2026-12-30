@@ -1,11 +1,9 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CHALLENGE_CAREER_QA_CASES, runIndividualChallengeCareerQA, runMickDerbyPair,
   type ChallengeCareerQACase, type ChallengeCareerQASource } from '../src/qa/individualChallengeCareers';
-import v33 from '../tests/fixtures/saves/v33-assignments/manifest.json';
-import v34 from '../tests/fixtures/saves/v34-challenges/manifest.json';
+import { deepSquadText } from '../tests/helpers/savedCareer';
 
 const { values } = parseArgs({ options: {
   pack: { type: 'string' }, edition: { type: 'string' }, difficulty: { type: 'string' },
@@ -33,16 +31,8 @@ const cases = CHALLENGE_CAREER_QA_CASES.filter(scenario =>
 if (!cases.length) throw new Error('No representative QA case matches these filters.');
 
 function sourceFor({ pack, camp }: ChallengeCareerQACase): ChallengeCareerQASource {
-  const manifest = camp ? v33 : v34;
-  const folder = camp ? 'v33-assignments' : 'v34-challenges';
-  const boundary = manifest.regions[pack].boundaries[0]!;
-  const { slot } = boundary;
-  const bytes = readFileSync(new URL(`../tests/fixtures/saves/${folder}/${slot.filename}`, import.meta.url));
-  const sha256 = createHash('sha256').update(bytes).digest('hex');
-  if (sha256 !== slot.sha256 || bytes.length !== slot.bytes) throw new Error(`source capture changed: ${slot.filename}`);
-  return { text: bytes.toString('utf8'), filename: slot.filename, sha256,
-    commit: manifest.source_commit, version: manifest.saved_format, week: boundary.week,
-    careerSeed: manifest.career_seed, rngSeed: boundary.rng_state };
+  const filename = `${pack}-week-${camp ? 4 : 5}`;
+  return { filename, text: deepSquadText(filename) };
 }
 
 const results = [];

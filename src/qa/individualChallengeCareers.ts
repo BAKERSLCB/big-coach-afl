@@ -30,7 +30,7 @@ import { currentSkillsCamp } from '../systems/playerAssignments';
 import { awayPlayerIds, clubReservations } from '../systems/playerAvailability';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
 import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode, xpBonusFacilities,
-  setSpendPointsMyself, spendPointBlock, spendSquadPoint, trainPlayer, traitMult } from '../systems/training';
+  appearanceBase, regularWeeks, setSpendPointsMyself, spendPointBlock, spendSquadPoint, trainPlayer, traitMult } from '../systems/training';
 import type { AssignmentQARole } from './playerAssignments';
 import { advanceWeekAsTapped, checkState, emptyTally, measuredMatch, registerAllSystems, tallyNet } from './soak';
 
@@ -56,12 +56,6 @@ export const CHALLENGE_CAREER_QA_CASES: readonly ChallengeCareerQACase[] = [
 export interface ChallengeCareerQASource {
   text: string;
   filename: string;
-  sha256: string;
-  commit: string;
-  version: number;
-  week: number;
-  careerSeed: number;
-  rngSeed: number;
 }
 
 interface WeekRun {
@@ -301,7 +295,7 @@ function checkStayXp(run: WeekRun, stay: ReturnType<typeof branchReport>, player
   const own = home.clubId === run.start.clubId ? home : away;
   const tally = foldEvents(result.events, own).get(player.id);
   const potm = playerOfTheMatch(result, home, away);
-  const baseMatchXp = role === 'reserve' ? 0 : (role === 'starter' ? PROGRESSION.STARTER_XP : PROGRESSION.BENCH_XP)
+  const baseMatchXp = role === 'reserve' ? 0 : appearanceBase(role === 'starter', regularWeeks(run.start))
     + (tally?.tries ?? 0) * PROGRESSION.TRY_XP + (tally?.lineBreaks ?? 0) * PROGRESSION.LINE_BREAK_XP
     + (potm?.teamId === run.start.clubId && potm.playerId === player.id ? PROGRESSION.POTM_XP : 0);
   const multiplier = ageMod(player.age) * traitMult(player) * facilityXpMultiplier(xpBonusFacilities(run.start));
@@ -488,17 +482,12 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
 
   try {
     await preparePack(pack);
-    const original = JSON.parse(text) as { version: number; settings: GameState['settings'] };
-    requireThat(original.version === source.version && source.version === (camp ? 33 : 34)
-      && original.settings.difficulty === 'normal', 'source is not its recorded historical Normal save');
     const incoming = install(text);
-    requireThat(incoming.pack === pack && incoming.season === 1 && incoming.week === source.week
-      && incoming.week === (camp ? 4 : 5) && incoming.rngSeed === source.rngSeed
-      && incoming.competitions?.calendar?.elapsedIntervals === source.week - 1
+    requireThat(incoming.pack === pack && incoming.season === 1 && incoming.week === (camp ? 4 : 5)
+      && incoming.competitions?.calendar?.elapsedIntervals === incoming.week - 1
       && incoming.competitions.leagueCareer?.phase === 'active'
-      && incoming.competitions.leagueCareer.scheduleSeed === source.careerSeed
       && !incoming.competitions.individualChallenges?.length && !incoming.competitions.assignments?.length,
-    'source does not match its recorded pre-entry career');
+    'source is not a career before its first contest');
     requireThat(incoming.settings.difficulty === difficulty, 'loaded career must still be on Normal');
     setSpendPointsMyself(mode === 'manual');
     requireThat(saveIfChanged(getState(), true), 'could not save the paired settings');
@@ -508,7 +497,7 @@ async function measureChallengeCareer(options: ChallengeCareerQACase & { source:
     if (edition === 'invitational') {
       stage = 'earning the Invitational invitation through the Showground';
       const candidate = selectEntrant('showground');
-      requireThat(!challengeQualified(getState()), 'the historical source already has an invitation');
+      requireThat(!challengeQualified(getState()), 'the source already has an invitation');
       await challengeCommand('showground', { kind: 'book', participantId: candidate.id });
       playThrough(CHALLENGE_EDITIONS.showground.eventWeek);
       await challengeCommand('showground', { kind: 'start' });

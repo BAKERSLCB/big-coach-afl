@@ -140,7 +140,7 @@ function bookCamp(limit: number): void {
 
 export async function runLeaguePersona(options: SoakOptions): Promise<LeaguePersonaResult> {
   const config = typeof options.persona === 'string' ? personaById(options.persona) : options.persona;
-  if (options.mode !== 'persona' || !config || options.fromSave !== undefined || options.fromVersion !== undefined) {
+  if (options.mode !== 'persona' || !config || options.fromSave !== undefined) {
     throw new Error('A League persona case must use a fresh, normal League career');
   }
   const result: LeaguePersonaResult = {

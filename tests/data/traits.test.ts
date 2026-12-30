@@ -1,8 +1,8 @@
-// tests/data/traits.test.ts — the trait catalogue (BAK-208 §3): rare, levelled,
-// position-weighted at generation, and migrated from the old string names.
+// tests/data/traits.test.ts — the trait catalogue (BAK-208 §3): rare, levelled
+// and position-weighted at generation.
 import { describe, it, expect } from 'vitest';
 import {
-  LEVEL_MULT, POOL_IDS, TRAITS, TRAIT_COUNT_ODDS, TRAIT_IDS, fromLegacy, hasTrait, rollTraitCount, rollTraits,
+  LEVEL_MULT, POOL_IDS, TRAITS, TRAIT_COUNT_ODDS, TRAIT_IDS, hasTrait, rollTraitCount, rollTraits,
   headlineTrait, traitBoost, traitLabel, traitLevel, withTrait, withoutTrait,
 } from '../../src/data/traits';
 import { makeRng } from '../../src/utils/rng';
@@ -103,18 +103,6 @@ describe('generation', () => {
   it('is deterministic per rng', () => {
     const a = rollTraits(makeRng(5), 'halfback', 'star');
     expect(a).toEqual(rollTraits(makeRng(5), 'halfback', 'star'));
-  });
-});
-
-describe('fromLegacy', () => {
-  it('maps the old names to level I, renames hardMan, drops junk and merges repeats', () => {
-    expect(fromLegacy(['finisher', 'hardMan', 'playmaker', 'bogus', 42, 'finisher', 'injuryProne'])).toEqual([
-      { id: 'finisher', level: 1 },
-      { id: 'hitman', level: 1 },
-      { id: 'playmaker', level: 1 },
-      { id: 'injuryProne', level: 1 },
-    ]);
-    expect(fromLegacy([])).toEqual([]);
   });
 });
 

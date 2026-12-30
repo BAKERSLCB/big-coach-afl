@@ -5,7 +5,7 @@ import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
 import { createNewGame, getState, setState, SAVE_VERSION, type GameState } from '../../src/core/state';
 import { bus } from '../../src/core/events';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, registerTickHook, TICK_ORDER, weekHeld } from '../../src/core/time';
-import { __setStorage, __unlockSaves, exportOriginalSave, importSave, installImportedSave, loadSlot, migrateState, setActiveSlot, writeSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, installImportedSave, migrateState, setActiveSlot, writeSlot } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { setupStructuralDivisionCareer, currentDivision, currentDivisionClubIds, prepareDivisionFinals } from '../../src/systems/divisionCareer';
@@ -178,17 +178,7 @@ describe('existing-hook league and finals staging', () => {
   });
 });
 
-describe('saved world boundaries and supported migration', () => {
-  it.each(['au', 'uk'] as const)('keeps %s v26 legacy data unchanged and retains original bytes', pack => {
-    createNewGame('Existing', 26, pack === 'uk' ? { pack: 'uk', home: { town: 'Here', country: 'GB' } } : {}); initLeague(getState());
-    const old = { ...getState(), version: 26 }; const original = JSON.stringify(old);
-    bytes.set(DEV_TEST_PREFIX + slotKey(1), original); bytes.set(slotKey(1), 'normal career');
-    const loaded = loadSlot(); expect(loaded.status).toBe('corrupt');
-    expect(loaded).toMatchObject({ message: expect.stringMatching(/start a new career/i) });
-    expect(bytes.get(DEV_TEST_PREFIX + slotKey(1))).toBe(original); expect(exportOriginalSave(1)).toBe(original);
-    expect(bytes.get(slotKey(1))).toBe('normal career'); expect(JSON.stringify(old)).toBe(original);
-  });
-
+describe('saved world boundaries', () => {
   it.each([
     ['missing clock', (s: GameState) => { delete s.competitions!.calendar; }],
     ['extra profile field', (s: GameState) => { Object.assign(s.competitions!.world!.profile, { cash: 9000 }); }],
@@ -213,8 +203,8 @@ describe('saved world boundaries and supported migration', () => {
     expect(bytes.get(DEV_TEST_PREFIX + slotKey(1))).toBe(before);
   });
 
-  it('rejects a new world under a v26 stamp and outside the actual DEV namespace', () => {
-    const s = setup(); expect(importSave(JSON.stringify({ ...s, version: 26 })).ok).toBe(false);
+  it('rejects a new world outside the actual DEV namespace', () => {
+    const s = setup();
     setCareerNamespace(null); expect(installImportedSave(JSON.stringify(s), 1).ok).toBe(false);
     expect(bytes.has(slotKey(1))).toBe(false);
   });

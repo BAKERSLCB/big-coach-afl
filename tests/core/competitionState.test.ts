@@ -3,7 +3,7 @@ import { preparePack, selectPack } from '../../src/content';
 import { validatePack } from '../../src/content/pack';
 import { AU_PACK } from '../../src/content/au';
 import { createNewGame, getState, SAVE_VERSION, type GameState } from '../../src/core/state';
-import { __setStorage, __unlockSaves, exportOriginalSave, exportSave, importSave, installImportedSave, loadSlot, migrateState, MIGRATIONS, save, setActiveSlot } from '../../src/core/save';
+import { __setStorage, __unlockSaves, exportSave, importSave, installImportedSave, loadSlot, migrateState, save, setActiveSlot } from '../../src/core/save';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { initLeague } from '../../src/systems/fixtures';
@@ -333,29 +333,7 @@ describe('terminal sporting consistency', () => {
   });
 });
 
-describe('v24 compatibility, import safety and namespace isolation', () => {
-  it.each(['au', 'uk'] as const)('rejects %s v24 careers and does not rewrite them', pack => {
-    const source = { ...career(pack, false), version: 24 }; const original = JSON.stringify(source);
-    expect(MIGRATIONS.some(m => m.from === 23)).toBe(false);
-    const result = importSave(original);
-    expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/older version.*start a new career/i) });
-    expect(JSON.stringify(source)).toBe(original);
-  });
-  for (const namespace of [null, DEV_TEST_PREFIX]) it.each(['au', 'uk'] as const)(`backs up original %s v24 bytes in ${namespace ?? 'normal'} without changing the other namespace`, pack => {
-    const original = JSON.stringify({ ...career(pack, false), version: 24 });
-    const prefix = namespace ?? ''; const other = namespace === null ? DEV_TEST_PREFIX : '';
-    bytes.set(prefix + slotKey(1), original); bytes.set(other + slotKey(1), 'other career');
-    bytes.set(other + liveMatchKey(1), 'other live match'); setCareerNamespace(namespace);
-    const result = loadSlot(); expect(result.status).toBe('corrupt');
-    expect(result).toMatchObject({ message: expect.stringMatching(/start a new career/i) });
-    expect(bytes.get(prefix + slotKey(1))).toBe(original);
-    expect(exportOriginalSave(1)).toBe(original);
-    expect(bytes.get(other + slotKey(1))).toBe('other career');
-    expect(bytes.get(other + liveMatchKey(1))).toBe('other live match');
-  });
-  it('refuses injecting competition metadata under a v24 stamp', () => {
-    expect(importSave(JSON.stringify({ ...career(), version: 24 })).ok).toBe(false);
-  });
+describe('import safety and namespace isolation', () => {
   it('leaves occupied destination save and live sidecar bytes untouched after a bad metadata import', () => {
     const destination = career('au', false); save(destination);
     bytes.set(liveMatchKey(1), 'existing live sidecar');

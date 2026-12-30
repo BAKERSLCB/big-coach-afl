@@ -6,9 +6,6 @@ import {
   seasonEndToastKind,
   historyNewestFirst,
   initSeasonEndFeedback,
-  fmtRulesNote,
-  playedBeforeNines,
-  PRE_NINES_NOTE,
   openHistoryScreen,
 } from '../../../src/ui/screens/history';
 import { bus } from '../../../src/core/events';
@@ -36,7 +33,7 @@ describe('fmtSeasonSummary', () => {
     expect(at(1, { round: 27, won: false })).toBe('Season 1 — finished 1st · lost the Grand Final');
     expect(at(8)).toBe('Season 1 — finished 8th');
     expect(at(9)).toBe('Season 1 — finished 9th · missed the finals');
-    // A run cut short (headless catch-up) and a pre-v12 record say only the ladder.
+    // A run cut short (headless catch-up) and a record without a review say only the ladder.
     expect(at(6, { round: 25, won: true })).toBe('Season 1 — finished 6th');
     expect(fmtFinalsOutcome({ season: 1, ladderPosition: 11, premiership: false })).toBe('');
     expect(fmtFinalsOutcome({ season: 1, ladderPosition: 3, premiership: true, review: { finals: { round: 27, won: true } } })).toBe('');
@@ -82,40 +79,6 @@ describe('initSeasonEndFeedback', () => {
   });
 });
 
-// Nines (#77): a season played before the switch says so in History.
-describe('the pre-Nines note', () => {
-  it('notes a season with no review (before v12) and not one with a review', () => {
-    expect(playedBeforeNines({ season: 1, ladderPosition: 4, premiership: false })).toBe(true);
-    expect(fmtRulesNote({ season: 1, ladderPosition: 4, premiership: false, wins: 12 })).toBe(PRE_NINES_NOTE);
-    expect(fmtRulesNote({ season: 3, ladderPosition: 2, premiership: false, review: {} })).toBe('');
-    expect(PRE_NINES_NOTE).toMatch(/80-minute/);
-  });
-
-  // The corpus by season: the v9–v11 playthroughs finished season 1 on the old engine (the
-  // v9 one before the live sim existed: 2.3 tackles a player a game against the live sim's
-  // 9–12); from v12 every season has its review and was played with the live sim on.
-  const saves = import.meta.glob('../../fixtures/saves/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
-  const withHistory = Object.keys(saves).filter((f) => {
-    const raw = saves[f] as { history?: unknown[]; state?: { history?: unknown[] } };
-    return (raw.history ?? raw.state?.history ?? []).length > 0;
-  });
-
-  it('has corpus saves with past seasons on both sides of the switch', () => {
-    const versions = withHistory.map((f) => Number(/\/v(\d+)-/.exec(f)?.[1]));
-    expect(versions.some((v) => v < 12)).toBe(true);
-    expect(versions.some((v) => v >= 12)).toBe(true);
-  });
-
-  for (const file of withHistory) {
-    const version = Number(/\/v(\d+)-/.exec(file)?.[1]);
-    it(`${file.slice(file.lastIndexOf('/') + 1)}: ${version < 12 ? 'noted' : 'no note'}`, () => {
-      // Presentation data only: opening these historical careers is refused in corpus.test.ts.
-      const history = (saves[file] as { history: SeasonRecord[] }).history;
-      for (const h of history) expect(fmtRulesNote(h), `season ${h.season}`).toBe(version < 12 ? PRE_NINES_NOTE : '');
-    });
-  }
-});
-
 // Broadcast Quiet 3l: the History sheet's summary and its rows.
 import { fmtHistorySummary, historyRowView } from '../../../src/ui/screens/history';
 import { emptyFinance, type SeasonRecord } from '../../../src/core/state';
@@ -139,8 +102,8 @@ describe('the History table (3l)', () => {
     const v2 = historyRowView(s2, state);
     expect(v2).toMatchObject({ finish: '2nd', best: true, premiers: true, wl: '18–0–6', pts: '36', player: 'Jett Mbyerson', net: null });
     expect(v2.note).toBe('3 player-of-the-match awards · top try-scorer Kobe Hale (12)');
-    // Before the extended record (v4) and the review (v12): dashes, and the rules it was played under.
-    expect(historyRowView(s3, state)).toMatchObject({ wl: '—', pts: '—', player: '—', note: PRE_NINES_NOTE });
+    // A season with only a finish: dashes.
+    expect(historyRowView(s3, state)).toMatchObject({ wl: '—', pts: '—', player: '—', note: '' });
   });
 
   it('shows the awards total and leaves the player of the season blank when the leader is uncertain', () => {

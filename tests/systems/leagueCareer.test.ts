@@ -18,13 +18,14 @@ import { validateLeagueHistory } from '../../src/data/leagueCareer';
 import { buildAnnualReviewAdditions, snapshotBeforeRollover } from '../../src/systems/stats';
 import { freshCapAccount } from '../../src/systems/cap';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
-import { buildDivisionTrials, setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
+import { buildDivisionTrials } from '../../src/systems/divisionCareer';
 import { competitionFixtureId } from '../../src/data/competition';
 import * as leagueSeason from '../../src/systems/leagueCareer';
 import * as leagueSelection from '../../src/systems/leagueSelection';
 
 import { isolateMiniatureLeagueProgression } from '../helpers/miniatureLeague';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
+import { leaguePrototype } from '../helpers/leaguePrototype';
 
 beforeEach(isolateMiniatureLeagueProgression);
 
@@ -43,7 +44,7 @@ afterEach(() => {clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); __setSto
 describe('pure League season close', () => {
   it('retains a competition-aware semifinal exit separately from the championship final and legacy finals review', () => {
     setCareerNamespace(DEV_TEST_PREFIX);createNewGame('Semifinal',573);
-    const s=structuredClone(setupStructuralDivisionCareer(AU_CAREER_PROFILE,573));
+    const s=leaguePrototype(AU_CAREER_PROFILE,573);
     const c=s.competitions!;s.week=c.calendar!.slots.length;c.calendar!.elapsedIntervals=s.week-1;
     for(const i of c.instances) {
       if(i.definition.format.kind!=='league'&&i.definition.format.kind!=='exhibition') {i.status='declined';i.fixtures=[];i.stageId=null;delete i.winnerId;continue;}
@@ -65,7 +66,7 @@ describe('pure League season close', () => {
       access:[{leagueId:AU_CAREER_PROFILE.startingDivisionId}],accepted:{season:1,startInterval:0,leagueId:AU_CAREER_PROFILE.startingDivisionId,
         ...entrySnapshots(c, 1, AU_CAREER_PROFILE.startingDivisionId), receiptId:leagueEntryReceiptId(c.world!.profile.id,1,'player',AU_CAREER_PROFILE.startingDivisionId),allocationPolicy:'adjacent-vacancy-v1',movements:[]}};
     s.competitions = createOpenCupOffer(s).competitions!;
-    expect(validateInput(s as unknown as Record<string,unknown>,s.version)).toBeNull();
+    expect(validateInput(s as unknown as Record<string,unknown>)).toBeNull();
     const closed=closeLeagueSeason(s);const h=closed.history[0]!;
     expect(h.premiership).toBe(false);expect(h.league!.lastPlayerFinal).toMatchObject({round:1,stageName:'Finals',result:{winnerId:expect.not.stringMatching(/^player$/)}});
     expect(h.league!.final).toBeDefined();expect(h.league!.lastPlayerFinal!.fixtureId).not.toBe(h.league!.final!.fixtureId);
@@ -123,7 +124,7 @@ describe('pure League season close', () => {
   });
   it.each(['history final','history standings','history clock','close clock','review unknown','review board','missing board','review books','review reputation'] as const)('rejects forged %s facts', fault => {
     const s=closeLeagueSeason(closingState()); const row=s.history[0]!;
-    expect(validateInput(s as unknown as Record<string,unknown>,s.version)).toBeNull();
+    expect(validateInput(s as unknown as Record<string,unknown>)).toBeNull();
     if(fault==='history final') row.league!.lastPlayerFinal!.result.winnerId='missing';
     if(fault==='history standings') row.wins!++;
     if(fault==='history clock') row.league!.endingInterval++;
@@ -133,7 +134,7 @@ describe('pure League season close', () => {
     if(fault==='missing board') delete row.review!.board;
     if(fault==='review books') row.review!.money={in:1,out:0};
     if(fault==='review reputation') row.review!.reputation!.to=101;
-    expect(validateInput(s as unknown as Record<string,unknown>,s.version)).not.toBeNull();
+    expect(validateInput(s as unknown as Record<string,unknown>)).not.toBeNull();
   });
   it('resolves a cancelled canonical saved promise at zero without a result, cash movement or replay', () => {
     let s = closingState(); const instance = s.competitions!.instances[0]!; const final = instance.fixtures[2]!;
@@ -194,7 +195,7 @@ describe('pure League season close', () => {
       .toEqual({ version: 1, amount: 20_000, reason: 'lower-title' });
   });
 
-  it('keeps a recorded cash award through serialization and never backpays a pre-award title', () => {
+  it('keeps a recorded cash award through serialization', () => {
     const s = closingState(); s.finance = [{ ...importedEmptyFinance(1), prize: 8_000 }];
     const closed = closeLeagueSeason(s);
     expect(closed.money).toBe(s.money + 40_000);
@@ -204,40 +205,22 @@ describe('pure League season close', () => {
     expect(validateLeagueHistory(fresh)).toBeNull();
     expect(fresh.history[0]!.league!.titlePrize).toEqual(closed.history[0]!.league!.titlePrize);
     expect(closeLeagueSeason(fresh)).toBe(fresh);
-    const old = structuredClone(fresh);
-    old.competitions!.leagueCareer!.titlePrizeStartSeason = 2; // v49 migration of a closed year
-    delete old.history[0]!.league!.titlePrize;
-    old.money -= 40_000; old.finance[0]!.prize -= 40_000; old.history[0]!.review!.money!.in -= 40_000;
-    expect(old.history[0]!.premiership).toBe(true);
-    expect(validateLeagueHistory(old)).toBeNull();
-    expect(closeLeagueSeason(old)).toBe(old);
-    expect(old.history[0]!.league!.titlePrize).toBeUndefined();
-    const missingCutoff = structuredClone(old);
-    delete missingCutoff.competitions!.leagueCareer!.titlePrizeStartSeason;
-    expect(validateLeagueHistory(missingCutoff)).toBe('league career title prize presence');
-    // Enough unrelated cash to make the receipt look credible does not turn a
-    // pre-upgrade title into a post-upgrade prize.
-    old.finance[0]!.prize = 48_000; old.history[0]!.review!.money!.in = 48_000;
-    const bogus = structuredClone(fresh.history[0]!.league!.titlePrize!);
-    old.history[0]!.league!.titlePrize = bogus;
-    expect(validateLeagueHistory(old)).toBe('league career title prize presence');
   });
 
   it('rejects forged title amounts, higher-tier tags and receipts without cash evidence', () => {
     const s = closeLeagueSeason(closingState());
-    for (const fault of ['amount', 'reason', 'books', 'remove', 'cash-before', 'future-cutoff'] as const) {
+    for (const fault of ['amount', 'reason', 'books', 'remove', 'cash-before'] as const) {
       const forged = structuredClone(s), receipt = forged.history[0]!.league!.titlePrize!;
       if (fault === 'amount') receipt.amount = 150_000;
       if (fault === 'reason') receipt.reason = 'repeat-title';
       if (fault === 'remove') delete forged.history[0]!.league!.titlePrize;
       if (fault === 'cash-before') receipt.prizeBefore = 1;
-      if (fault === 'future-cutoff') forged.competitions!.leagueCareer!.titlePrizeStartSeason = 3;
       if (fault === 'books') {
         forged.finance[0]!.prize = 0;
         forged.history[0]!.review!.money!.in = 0;
       }
       expect(validateLeagueHistory(forged)).toContain('league career title prize');
-      expect(validateInput(forged as unknown as Record<string, unknown>, forged.version)).toContain('league career title prize');
+      expect(validateInput(forged as unknown as Record<string, unknown>)).toContain('league career title prize');
     }
   });
 
@@ -257,7 +240,7 @@ describe('pure League season close', () => {
   it('refuses to return a close that fails validation', () => {
     const s = closingState();
     const original = JSON.stringify(s);
-    expect(validateInput(s as unknown as Record<string, unknown>, s.version)).toBeNull();
+    expect(validateInput(s as unknown as Record<string, unknown>)).toBeNull();
     vi.spyOn(leagueSelection, 'leagueAccessFromClose').mockReturnValue([]);
     expect(closeLeagueSeason(s) === s).toBe(true);
     expect(JSON.stringify(s)).toBe(original);
@@ -278,7 +261,7 @@ describe('League interval gate', () => {
     setCareerNamespace(phase==='normal namespace'?null:DEV_TEST_PREFIX);let s=closingState();
     if(phase==='initial-choice') {s.week=1;s.competitions=competitions(1,false);s.competitions.leagueCareer=progress();s.league.ladder=competitionLadder(s.competitions.instances[0]!);}
     if(phase==='next-season-choice') s=closeLeagueSeason(s);
-    expect(validateInput(s as unknown as Record<string,unknown>,s.version)).toBeNull();setState(s);const before=getState();const tick=vi.fn();registerTickHook('no-tick',0,tick);
+    expect(validateInput(s as unknown as Record<string,unknown>)).toBeNull();setState(s);const before=getState();const tick=vi.fn();registerTickHook('no-tick',0,tick);
     advanceWeek();advanceWeeks(3);const run=await advanceUntil({kind:'weeks',weeks:3});
     expect(run.weeksPlayed).toBe(0);expect(run.stop.kind).toBe(phase==='normal namespace'?'stopped':'choice-required');expect(getState()).toBe(before);expect(tick).not.toHaveBeenCalled();
   });
@@ -443,7 +426,7 @@ describe('League interval gate', () => {
       schedule.instances.push(trial);
       s.competitions = schedule;
       s.league.ladder = competitionLadder(schedule.instances[0]!);
-      expect(validateInput(s as unknown as Record<string, unknown>, s.version)).toBeNull();
+      expect(validateInput(s as unknown as Record<string, unknown>)).toBeNull();
       setState(s);
       expect(saveIfChanged(getState())).toBe(true);
       const key = DEV_TEST_PREFIX + slotKey(1);

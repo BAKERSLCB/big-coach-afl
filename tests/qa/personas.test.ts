@@ -263,7 +263,6 @@ describe('AI personas (#534)', () => {
       start: { bestNine: 55, rivalMean: 55, rivalRange: [50, 60] }, seasons: [], problems: [], ms: 0 };
     const baseline = makeBaseline([r], 'boundaries');
     expect(compareBaseline([{ ...r, liveRivals: true }], baseline).compared).toBe(0);
-    expect(compareBaseline([{ ...r, fromVersion: 1 }], baseline).compared).toBe(0);
     expect(makeBaseline([{ ...r, fromSave: true }], 'loaded').cases).toEqual([]);
     const future = structuredClone(r);
     future.career!.seasons[1]!.broke = true;

@@ -4,7 +4,6 @@
 // slot, the perk and match cash stopping, a waiting sponsor sliding into the space, the
 // gear, unlock and Long Lunch staying, the bar starting again and signing again with no
 // second item, the drill holds, a failed save, a reload, and Card Week careers.
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -20,8 +19,8 @@ import {
   addSponsorSteps, dropSponsor, payingSponsors, previewSignDown, sponsorDrillPrices, sponsorOptions, sponsorOutreachSupporters, sponsorPerkOn,
   sponsorReadyForLunch, sponsorSignDownText, sponsorSigned, sponsorSteps, sponsorUnlocked, sponsorWeekly, type SignDownPreview,
 } from '../../src/systems/sponsors';
+import { savedText } from '../helpers/savedCareer';
 
-const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'sign-down-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
 const ALL_MILESTONES = ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'] as const;
 
@@ -39,7 +38,7 @@ function setup({ snags = 200, boardLevel = 1, sponsors = {}, gear = [] }: Opts =
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(savedText('au-week-6'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const loop = s.clubLoop;
@@ -157,7 +156,7 @@ describe('taking it down', () => {
     const saved = reloaded();
     expect(saved.version).toBe(before.version);
     expect(saved.clubLoop.sponsors).toEqual(getState().clubLoop.sponsors);
-    expect(validateInput(JSON.parse(JSON.stringify(saved)), saved.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(saved)))).toBeNull();
   });
 
   it('no cooldown: a second sign can come down the same week, after this week\'s sit-down has run', () => {
@@ -299,7 +298,7 @@ describe('confirming', () => {
   it('refuses while a parked match owns the career', () => {
     const { bytes } = setup({ sponsors: { signed: ['shedsFm'] } });
     const preview = capture('shedsFm');
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
     expect(parkedLeagueFixture(getState())).toBe(true);
     expect(confirmSignDown(preview)).toMatchObject({ ok: false, reason: 'held', message: 'Finish the current match and week before taking a sign down.' });
     expect(sponsorsNow().signed).toEqual(['shedsFm']);

@@ -553,9 +553,9 @@ describe('role proof on the player', () => {
       edit(copy);
       expect(migrateState(copy).ok,String(edit)).toBe(false);
     }
-    const old = {...clone(s),version:63};
-    Reflect.deleteProperty(old,'miniMissions');
-    expect(migrateState(old).ok).toBe(false);
+    const bare = clone(s);
+    Reflect.deleteProperty(bare,'miniMissions');
+    expect(migrateState(bare).ok).toBe(false);
   });
 
   it.each([false,true])('reloads a renewal at next-season choice with an existing promise of %s', async queued => {

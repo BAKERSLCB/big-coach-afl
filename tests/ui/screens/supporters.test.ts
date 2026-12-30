@@ -3,7 +3,6 @@
 // milestone, the week's Snags split, the five days with price, gain and why one can't
 // run; booking with Cancel and Confirm, saved through a reload; a milestone's name and
 // gift shown once; Card Week careers with no screen; the Build copy and the Guide.
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
@@ -17,8 +16,9 @@ import { CLUB_PAGES, guidePageForCareer } from '../../../src/ui/guide/pages';
 import { facilityBlurb } from '../../../src/ui/screens/build';
 import { openSupportersScreen, outreachMissionForecast, supportersStatus } from '../../../src/ui/screens/supporters';
 import { StubNode, stubDocument } from '../stubDom';
+import { savedText } from '../../helpers/savedCareer';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = savedText('au-week-6');
 const bytes = new Map<string, string>();
 const body = (): StubNode => document.body as unknown as StubNode;
 const q = (sel: string): StubNode | null => body().querySelector(sel);

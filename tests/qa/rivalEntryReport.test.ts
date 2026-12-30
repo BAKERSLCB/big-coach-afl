@@ -37,7 +37,6 @@ describe('season browser recruitment report', () => {
         player({ ...bears, arrival: 'opening' }),
         player({ ...bears, arrival: 'emergency' }),
         { ...player(bears), junior: true },
-        player({ ...bears, end: { season: 2, week: 1 } }, { ...bears, arrival: 'observed' }),
         {},
       ] },
     ];

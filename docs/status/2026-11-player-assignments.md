@@ -32,7 +32,7 @@ actual development and return share one durable interval settlement.
 - Genuine v33 AU/UK Week 4 and held Week 5 fixtures were captured from the
   unchanged baseline. Independent regeneration reproduced all six files; original
   trial replay and held fixture/seed recovery were checked before implementation.
-  [Hashes, capture method and driver](../../tests/fixtures/saves/v33-assignments/README.md).
+  The hashes, capture method and driver were in `tests/fixtures/saves/v33-assignments/README.md`.
 - `npx vite-node scripts/qa-player-assignments.ts` runs 20 actual paired careers:
   both packs, Easy/Normal/Hard, starter/bench/reserve, plus saved manual and QA
   manual spending. Each pair starts from the same genuine source and plays the

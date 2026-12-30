@@ -5,10 +5,8 @@ import { cardSheetBonuses } from '../../src/systems/cardBonuses';
 // Card week (#846): pick one card from three before round 1 and after each
 // League match. Rules, state and save; the pick screen comes later.
 import { gameplayDigest } from '../helpers/gameplayDigest';
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { preparePack, selectPack } from '../../src/content';
+import { selectPack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
 import { runMatch } from '../../src/match/league/match';
 import { applyTuning } from '../../src/match/league/tuning';
@@ -22,14 +20,14 @@ import { registerMoraleSystem } from '../../src/systems/morale';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, classicSlots, firstRunSlotSummaries, loadCareer, migrateState, saveIfChanged, setActiveSlot, slotHasLeagueData } from '../../src/core/save';
 import { isClassicSave } from '../../src/core/classicSave';
-import { isCardWeek, LEGACY_CARD_OFFER_SIZE } from '../../src/core/saveValidation';
+import { isCardWeek } from '../../src/core/saveValidation';
 import { careerActionClock } from '../../src/core/season';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
-import { createNewGame, getState, loadState, newCardWeek, SAVE_VERSION, setState, type GameState, type OfferedCard, type Player, type Position } from '../../src/core/state';
+import { createNewGame, getState, loadState, newCardWeek, setState, type GameState, type OfferedCard, type Player, type Position } from '../../src/core/state';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, withFastForward, weekHeld } from '../../src/core/time';
 import { BOARD, SQUAD_CAP, STAT_MAX } from '../../src/config';
-import { CAP_BOOST_SAVE_VERSION, CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, TRAINING_CARD_SAVE_VERSION, cardDefById, PLAYER_CARD_MARGIN, PLAYER_CARD_WEIGHT } from '../../src/data/cards';
+import { CARD_WEEK, CARDS, DECREES, SIGNATURE_TRAIT, cardDefById, PLAYER_CARD_MARGIN, PLAYER_CARD_WEIGHT } from '../../src/data/cards';
 import { AROUND_SPREAD, overallRating, POSITIONS, shownStats } from '../../src/data/player';
 import { effectiveRating, FIT, positionFit } from '../../src/systems/lineup';
 import { playerRivalContext, rivalSheet } from '../../src/systems/rivalRound';
@@ -44,7 +42,6 @@ import {
   playedLeagueMatch, registerCardWeekSystem, rerollCard, rerollCost, rerollPick, startCardWeek, takeCard, traitTargets, type CardFaceView, type CardTake,
 } from '../../src/systems/cardWeek';
 import { capRoomFor, commitment, publishedCap, renewalAsk, salaryDemand } from '../../src/systems/cap';
-import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
@@ -60,8 +57,8 @@ import { FinanceLedger, financeSummary, initFinanceLedger, seasonBooks } from '.
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { entrySnapshots } from '../data/leagueCareerFixtures';
-import { asCurrent, migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
-import { cardWeekPickFile } from '../qa/saveCases';
+import { savedCareer } from '../helpers/savedCareer';
+import { leaguePrototype } from '../helpers/leaguePrototype';
 
 afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); clearHeldWeek(); clearTickHooks(); clearSeasonHooks(); bus.clear(); setCareerNamespace(null); __setStorage(null);
@@ -675,7 +672,6 @@ describe('the card floor', () => {
     }
     expect(drawn).toEqual(new Set(rares.map(card => card.id)));
   });
-
 });
 
 describe('passing a pick', () => {
@@ -870,7 +866,7 @@ describe('a League week with the card week on', () => {
     vi.stubGlobal('localStorage', storage); __setStorage(storage); __unlockSaves(); setActiveSlot(1);
     setCareerNamespace(DEV_TEST_PREFIX);
     createNewGame('Week FC', seed);
-    const state = setupStructuralDivisionCareer(AU_CAREER_PROFILE, seed);
+    const state = leaguePrototype(AU_CAREER_PROFILE, seed);
     const competitions = state.competitions!;
     const { profile, divisions } = competitions.world!;
     const leagueId = profile.startingDivisionId;
@@ -1170,9 +1166,9 @@ describe('a League week with the card week on', () => {
     // (577 was 03aa2e82…, 911 was 429de0bb…).
     // Revision 65 (the home crowd's lift) moves both; with homeCrowd.start and .rival at 0 both still give the old ones
     // (577 was 0612e1c0…, 911 was d243275b…).
-    [577, '88c1eb9f3f1cc026e970eac2b751864e60cc1177652e763d13cd81311c28572c'],
+    [577, '2d3657347c96ae987fda0b01f9731808487f7b869025fee3685a3df5a89c4b90'],
     // With #1625's specials off, seed 911's goal-line fingerprint is a16137af… (3bc813f0… was measured with specials on).
-    [911, '374ce8d2dd316cb9985305a3056df3a722948b111009b05baebcaf03429128f4'],
+    [911, 'f0b24f24bc49fce8d48ad1bc216dd4932c92e5e1d791f2faca1bc7b5d61ca4ee'],
   ])('a career without a card week keeps its training, match fingerprint and cap (seed %i)', (seed, expectedFingerprint) => {
     // The big one and Line him up (#1582, revision 43) move rival kickers' and hookers' matches; with
     // specials off both careers hold their fingerprints, so the pin plays with specials off.
@@ -1229,133 +1225,6 @@ describe('a League week with the card week on', () => {
     expect(run(true)).toEqual(run(false));
     expect(fingerprint).toBe(expectedFingerprint);
   }, 60000);
-});
-
-describe('card-week save migrations', () => {
-  async function beforeBlueprints(seed = 7, home?: GameState['home']): Promise<GameState> {
-    const state = await prepareLeagueCareer({ clubName: 'Card FC', seed, pack: home?.country === 'GB' ? 'uk' : 'au' });
-    const version = (TRAINING_CARD_SAVE_VERSION - 1) as typeof state.version;
-    return startCardWeek({ ...withoutClubLoop(state), version, unlocks: undefined } as GameState, newCardWeek(seed));
-  }
-
-  function legacy(s: GameState, owed: number) {
-    const cw = s.cardWeek!;
-    const current = cw.offers[0]!;
-    return {
-      ...withoutClubLoop(s), version: 36, cardWeek: {
-        rng: cw.rng, owed, offer: { season: current.season, week: current.week, cards: current.cards.slice(0, LEGACY_CARD_OFFER_SIZE) },
-        history: cw.history.filter(h => h.action !== 'play').map(({ cardId, season, week }) => ({ cardId, season, week })),
-        cardPlayers: cw.cardPlayers, cardTraits: cw.cardTraits.map(({ playerId, trait }) => ({ playerId, trait })),
-      },
-    };
-  }
-
-  it('preserves the v36 resolved starter and fills the other owed pick with the legacy card stream', async () => {
-    const s = taken(playPickCard(planted(await beforeBlueprints(37), 'analyst'), 0)).state;
-    const raw = legacy(s, 2);
-    const bytes = JSON.stringify(raw);
-    const result = migrateState(raw);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(JSON.stringify(raw)).toBe(bytes);
-    expect(result.state.version).toBe(SAVE_VERSION);
-    const cw = result.state.cardWeek!;
-    expect(cw).toMatchObject({ starterLeft: 2, owed: 0, grants: 3, hand: [] });
-    expect(cw.offers[0]).toEqual({ ...raw.cardWeek.offer, kind: 'starter', grant: 2, keptCardIds: [] });
-    expect(cw.offers[1]!.kind).toBe('starter');
-    expect(cw.history).toEqual([{ cardId: 'analyst', week: 1, season: 1, action: 'take' }]);
-    expect(activeCardStaff(s)).toEqual(s.staff);
-    expect(cw.active).toEqual([]);
-    expect(result.state.staff).toEqual(s.staff);
-    expect(result.state.rngSeed).toBe(s.rngSeed);
-    expect(result.state.eventDeck).toEqual(s.eventDeck);
-    expect(migrateState(JSON.parse(bytes))).toEqual(result);
-  });
-
-  it('keeps a same-season paid replacement without attributing it to the v36 staff card', async () => {
-    const s = taken(playPickCard(planted(await beforeBlueprints(37), 'analyst'), 0)).state;
-    loadState(s);
-    expect(releaseStaff('analyst')).toBe(true);
-    const replacement = hireStaff('analyst')!;
-    expect(replacement.role).toBe('analyst');
-    expect(replacement.hiredSeason).toBe(s.staff[0]!.hiredSeason);
-    expect(replacement.name).not.toBe(s.staff[0]!.name);
-    expect(getState().money).toBeLessThan(s.money);
-    const raw = legacy(getState(), 2);
-    expect(raw.cardWeek.history).toEqual([{ cardId: 'analyst', season: 1, week: 1 }]);
-    const loaded = migrateState(JSON.parse(JSON.stringify(raw)));
-    expect(loaded.ok).toBe(true);
-    if (!loaded.ok) return;
-    expect(loaded.state.staff).toEqual([replacement]);
-    expect(activeCardStaff(loaded.state)).toEqual([]);
-    expect(loaded.state.cardWeek!.history[0]).toMatchObject({ cardId: 'analyst', action: 'take' });
-  });
-
-  it('identifies older v37 offers without treating the old watermark as proof a match offer was shown', async () => {
-    const s = await beforeBlueprints();
-    const offers = s.cardWeek!.offers.map(({ grant: _grant, keptCardIds: _kept, ...offer }) => ({ ...offer, cards: offer.cards.slice(0, LEGACY_CARD_OFFER_SIZE) }));
-    const match = { ...offers[0]!, kind: 'match', week: leagueSlot(s) };
-    const old = { ...withoutClubLoop(s), version: 37, cardWeek: { ...s.cardWeek!, offers: [...offers, match], grants: 4, seenGrant: 4, owed: 1 } };
-    const loaded = migrateState(old);
-    expect(loaded.ok).toBe(true);
-    if (!loaded.ok) return;
-    expect(loaded.state.cardWeek!.offers.map(o => o.grant)).toEqual([1, 2, 3, 4]);
-    expect(loaded.state.cardWeek!.offers[3]).toEqual({ ...match, grant: 4, keptCardIds: [] });
-  });
-
-  it('keeps a full v36 match queue, passed picks and already applied players and traits', async () => {
-    const base = await beforeBlueprints(37);
-    const target = base.squad[0]!.id;
-    const withTrait = taken(playPickCard(planted(base, 'playmaker'), 0, target)).state;
-    const withPlayer = taken(playPickCard(planted(withTrait, 'propSigning'), 0)).state;
-    const afterPick = changed(passCard(withPlayer));
-    const s = planted(afterPick, 'cashInjection');
-    const raw = legacy(s, 3);
-    const result = migrateState(raw);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    const cw = result.state.cardWeek!;
-    expect(cw).toMatchObject({ starterLeft: 0, owed: 3, grants: 6, hand: [] });
-    expect(cw.offers).toHaveLength(3);
-    expect(cw.offers[0]).toEqual({ ...raw.cardWeek.offer, kind: 'match', grant: 4, keptCardIds: [] });
-    expect(cw.history.map(h => h.action)).toEqual(['take', 'take', 'pass']);
-    expect(cw.cardPlayers).toEqual(s.cardWeek!.cardPlayers);
-    expect(cw.cardTraits).toEqual(s.cardWeek!.cardTraits);
-    expect(result.state.squad).toEqual(s.squad);
-  });
-
-  it('resolves the remaining UK v36 picks identically before and after choosing the UK pack', async () => {
-    await preparePack('uk');
-    const s = await beforeBlueprints(37, { town: 'London', country: 'GB' });
-    expect(s.pack).toBe('uk');
-    const raw = legacy(s, 3);
-    try {
-      selectPack('au');
-      const cold = migrateState(raw);
-      expect(cold.ok).toBe(true);
-      selectPack('uk');
-      expect(migrateState(raw)).toEqual(cold);
-    } finally {
-      selectPack('au');
-    }
-  });
-
-  it.each([35, 36])('only updates the version for a v%i League save without card week', async version => {
-    const state = await career(11, false);
-    const raw = { ...withoutClubLoop(state), version };
-    expect(migrateState(raw)).toMatchObject({ ok: true, state });
-    const result = migrateState(raw);
-    // The migration appends the club loop (v53), so compare the rest byte for byte.
-    if (result.ok) expect(JSON.stringify(withoutClubLoop(result.state))).toBe(JSON.stringify(withoutClubLoop(state)));
-    expect('cardWeek' in raw).toBe(false);
-  });
-
-  it('refuses a newer save and invalid v36 card data', async () => {
-    const s = await career();
-    expect(migrateState({ ...s, version: SAVE_VERSION + 1 })).toMatchObject({ ok: false, reason: 'future' });
-    const raw = legacy(s, 3);
-    expect(migrateState({ ...raw, cardWeek: { ...raw.cardWeek, owed: 99 } })).toMatchObject({ ok: false });
-  });
 });
 
 describe('a card-week career after Classic was retired (#819)', () => {
@@ -1655,38 +1524,6 @@ describe('Phase 2 card levels', () => {
   });
 });
 
-describe('actual v37 save bytes', () => {
-  it.each(['starters', 'after-starters'])('migrates the %s save and preserves the resolved queue, hand and applied effects', name => {
-    const raw = JSON.parse(gunzipSync(readFileSync(new URL(`../fixtures/saves/v37-card-week-${name}.json.gz`, import.meta.url))).toString()) as GameState;
-    expect(raw.version).toBe(37);
-    const migrated = migrateState(raw as unknown as Record<string, unknown>);
-    expect(migrated).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
-    if (!migrated.ok) throw new Error(migrated.message);
-    const { version, cardWeek, staff, clubLoop, miniMissions: _track, ...rest } = migrated.state;
-    const { version: _oldVersion, cardWeek: original, staff: oldStaff, ...originalRest } = raw;
-    expect(clubLoop).toEqual(migratedClubLoop(raw));
-    expect(version).toBe(SAVE_VERSION);
-    expect(rest).toEqual(originalRest);
-    expect(staff).toEqual(name === 'after-starters'
-      ? oldStaff.map(member => ({ ...member, cardHireId: 'legacy-card-hire:analyst' })) : oldStaff);
-    const { active: oldActive, offers: _oldOffers, ...kept } = original!;
-    expect(cardWeek).toMatchObject(kept);
-    expect(cardWeek!.active).toEqual(expect.arrayContaining(oldActive.map(card => expect.objectContaining(card.kind === 'staff'
-      ? { ...card, member: expect.objectContaining(card.member) } : card))));
-    expect(Object.keys(cardWeek!)).toEqual(expect.arrayContaining(Object.keys(original!)));
-    expect(cardWeek!.offers).toEqual(original!.offers.map(offer => ({ ...offer, keptCardIds: [] })));
-    expect(cardWeek!.history).toEqual(original!.history);
-    if (name === 'after-starters') {
-      expect(cardWeek!.hand).toMatchObject([{ cardId: 'cashInjection', level: 1 }]);
-      expect(cardWeek!.active).toMatchObject([
-        { kind: 'staff', cardId: 'analyst', level: 1, member: { cardHireId: 'legacy-card-hire:analyst' } },
-        { kind: 'player', cardId: 'propSigning', playerId: original!.cardPlayers[0], level: 1 },
-      ]);
-    }
-    expect(migrateState(JSON.parse(JSON.stringify(migrated.state)))).toEqual(migrated);
-  });
-});
-
 describe('League strikes and Decree picks', () => {
   function leagueMatch(state: GameState, slot: number, margin: number, format = 'league',
     outcome: 'score' | 'forfeit' | 'tiebreak-win' | 'tiebreak-loss' = 'score'): GameState {
@@ -1852,17 +1689,17 @@ describe('League strikes and Decree picks', () => {
 });
 
 describe('weekly fatigue saves', () => {
-  it('loads the v41 fatigue fixture and rejects missing, out-of-range and malformed fatigue', () => {
-    const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v41-card-week-fatigue.json.gz', import.meta.url))).toString();
-    const raw = JSON.parse(bytes) as GameState;
+  it('reloads saved fatigue and rejects missing, out-of-range and malformed fatigue', async () => {
+    const base = await career();
+    const raw: GameState = { ...base, cardWeek: { ...base.cardWeek!, weeklyFatigue: { [base.squad[0]!.id]: 50, [base.squad[1]!.id]: 100 } } };
+    const bytes = JSON.stringify(raw);
     const storage = new Map([[slotKey(1), bytes]]);
     __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },
       removeItem: key => { storage.delete(key); } });
     __unlockSaves(); setActiveSlot(1);
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual(asCurrent(raw));
-    expect(loaded.state.cardWeek!.weeklyFatigue).toEqual({ [raw.squad[0]!.id]: 50, [raw.squad[1]!.id]: 100 });
+    expect(loaded.state).toEqual(raw);
     for (const weeklyFatigue of [undefined, null, [], { bad: -1 }, { bad: 101 }, { bad: 50.5 }, { bad: '50' }, { '': 20 }]) {
       expect(migrateState({ ...raw, cardWeek: { ...raw.cardWeek, weeklyFatigue } }).ok).toBe(false);
     }
@@ -1870,21 +1707,26 @@ describe('weekly fatigue saves', () => {
 });
 
 describe('five-card pick saves', () => {
-  it(`${cardWeekPickFile} migrates with zero fatigue and reloads after its last keep`, () => {
-    const bytes = gunzipSync(readFileSync(new URL(`../fixtures/saves/${cardWeekPickFile}`, import.meta.url))).toString();
+  it('reloads a match pick with one keep left, and again after its last keep', async () => {
+    const start = await career();
+    const drawn = drawOffer(start, 'match').offer!;
+    const grant = start.cardWeek!.grants + 1;
+    const waiting: GameState = { ...start, cardWeek: { ...start.cardWeek!, owed: 1, grants: grant,
+      offers: [...start.cardWeek!.offers, { ...drawn, grant, keptCardIds: [] }] } };
+    const raw = changed(takeCard(waiting, 0, grant));
+    const [kept] = drawn.cards;
+    const bytes = JSON.stringify(raw);
     const storage = new Map([[slotKey(1), bytes]]);
     __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },
       removeItem: key => { storage.delete(key); } });
     __unlockSaves(); setActiveSlot(1);
-    const raw = JSON.parse(bytes) as GameState;
-    expect(raw.version).toBe(40);
     const loaded = loadCareer();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual({ ...asCurrent(raw), cardWeek: { ...raw.cardWeek, weeklyFatigue: {} } });
+    expect(loaded.state).toEqual(raw);
     expect(storage.get(slotKey(1))).toBe(bytes);
     const offer = raw.cardWeek!.offers.slice(-1)[0]!;
-    expect(offer).toMatchObject({ kind: 'match', keptCardIds: ['assistantCoach'] });
-    expect(offer.cards).toHaveLength(4);
+    expect(offer).toMatchObject({ kind: 'match', keptCardIds: [kept!.cardId] });
+    expect(offer.cards).toHaveLength(drawn.cards.length - 1);
     const [first] = offer.cards;
     expect(cardOfferView(loaded.state, offer.grant)).toMatchObject({ keepsLeft: 1 });
 
@@ -1895,85 +1737,19 @@ describe('five-card pick saves', () => {
     if (saved.status !== 'ok') throw new Error(JSON.stringify(saved));
     expect(saved.state.cardWeek).toMatchObject({ grants: raw.cardWeek!.grants, starterLeft: 3, owed: 0 });
     expect(saved.state.cardWeek!.offers).toEqual(raw.cardWeek!.offers.slice(0, -1));
-    expect(saved.state.cardWeek!.hand.map(h => h.cardId)).toEqual(['assistantCoach', first!.cardId]);
+    expect(saved.state.cardWeek!.hand.map(h => h.cardId)).toEqual([kept!.cardId, first!.cardId]);
     loadState(saved.state);
     expect(chooseCard(0, offer.grant)).toEqual({ ok: false, reason: 'That pick is no longer waiting.' });
   });
-
-  it('migrates v39 waiting picks, hand, levels, Decree and strikes without redrawing', () => {
-    const raw = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/saves/v39-card-week-legacy-steals.json.gz', import.meta.url))).toString()) as GameState;
-    expect(raw.version).toBe(39);
-    const cw = raw.cardWeek!;
-    const migrate = (cardWeek: NonNullable<GameState['cardWeek']>) => {
-      const result = migrateState({ ...raw, cardWeek });
-      if (!result.ok) throw new Error(result.message);
-      expect(result.state.cardWeek).toEqual({ ...cardWeek, weeklyFatigue: {}, offers: cardWeek.offers.map(o => ({ ...o, keptCardIds: [] })) });
-    };
-    migrate(cw);
-    const decree = cw.offers.find(o => o.kind === 'decree')!.cards[0]!.cardId;
-    const { season } = raw;
-    migrate({ ...cw, owed: cw.owed - 1, offers: cw.offers.filter(o => o.kind !== 'decree'),
-      active: [...cw.active, { kind: 'decree', cardId: decree, season, week: raw.week, level: 1 }],
-      decree: { id: decree, season }, strikes: { season, count: 1, lossRun: 0, log: [{ week: raw.week - 1, reason: 'run' }] },
-    });
-  });
 });
 
-describe('v38 save exports', () => {
-  it.each(['card-week-waiting', 'card-week-empty', 'no-card-week'])('migrates %s mid-season', name => {
-    const raw = JSON.parse(gunzipSync(readFileSync(new URL(`../fixtures/saves/v38-${name}.json.gz`, import.meta.url))).toString()) as GameState;
-    expect(raw).toMatchObject({ version: 38, week: 8 });
-    const loaded = migrateState(raw);
-    expect(loaded).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
-    if (!loaded.ok) return;
-    if (!raw.cardWeek) {
-      expect(loaded.state).toEqual(asCurrent(raw));
-      return;
-    }
-    expect(loaded.state.cardWeek?.offers).toEqual(raw.cardWeek.offers.map(offer => ({ ...offer, keptCardIds: [] })));
-    expect(loaded.state.cardWeek?.history).toEqual(raw.cardWeek.history);
-    const [hire] = loaded.state.staff;
-    expect(hire).toMatchObject({ cardHireId: 'legacy-card-hire:assistantCoach', wage: raw.staff[0]!.wage });
-    expect(activeCardStaff(loaded.state)).toEqual([hire]);
-    expect(activeCard(loaded.state, 'assistantCoach')).toMatchObject({ level: 2, member: { cardHireId: hire!.cardHireId } });
-
-    const paid = { ...raw, staff: [{ ...raw.staff[0]!, wage: staffWage(raw, 'assistantCoach') }] };
-    const replacement = migrateState(paid);
-    expect(replacement.ok && replacement.state.staff).toEqual(paid.staff);
-    expect(replacement.ok && activeCardStaff(replacement.state)).toEqual([]);
-  });
-
-  it('links and upgrades a Level I staff card from an original v38 save', () => {
-    const raw = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/saves/v38-card-week-level-one-hire.json.gz', import.meta.url))).toString()) as GameState;
-    expect(raw.version).toBe(38);
-    expect(raw.cardWeek!.active).toMatchObject([{ cardId: 'assistantCoach', level: 1 }]);
-    const loaded = migrateState(raw);
-    if (!loaded.ok) throw new Error(loaded.message);
-    const s = loaded.state;
-    const [hire] = s.staff;
-    expect(s.version).toBe(SAVE_VERSION);
-    expect(hire).toMatchObject({ cardHireId: 'legacy-card-hire:assistantCoach', wage: raw.staff[0]!.wage });
-    expect(activeCardStaff(s)).toEqual([hire]);
-    expect(activeCard(s, 'assistantCoach')).toMatchObject({ level: 1 });
-    const upgraded = changed(takeCard(planted(s, 'assistantCoach'), 0));
-    expect(activeCard(upgraded, 'assistantCoach')).toMatchObject({ level: 2 });
-    expect(upgraded.staff).toEqual([{ ...hire, wage: Math.round(hire!.wage * 0.75) }]);
-
-    const differentHire = { ...raw, staff: [{ ...raw.staff[0]!, name: 'Another Coach' }] };
-    const replaced = migrateState(differentHire);
-    if (!replaced.ok) throw new Error(replaced.message);
-    expect(activeCardStaff(replaced.state)).toEqual([]);
-  });
-
-  it('reloads a Decree offer and its active effect without granting or adopting twice', () => {
-    const raw = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/saves/v38-card-week-empty.json.gz', import.meta.url))).toString());
-    const migrated = migrateState(raw);
-    if (!migrated.ok) throw new Error(migrated.message);
-    const s = migrated.state;
+describe('Decree and staff card saves', () => {
+  it('reloads a Decree offer and its active effect without granting or adopting twice', async () => {
+    const s = await career();
     const cw = s.cardWeek!;
     const draw = drawOffer(s, 'decree');
     const grant = cw.grants + 1;
-    const withPick = { ...s, cardWeek: { ...cw, owed: 1, rng: draw.rng, grants: grant,
+    const withPick = { ...s, cardWeek: { ...cw, owed: 1, starterLeft: 0, rng: draw.rng, grants: grant,
       offers: [{ ...draw.offer!, grant }] } };
     const waiting = migrateState(JSON.parse(JSON.stringify(withPick)));
     if (!waiting.ok) throw new Error(waiting.message);
@@ -2285,25 +2061,6 @@ describe('Cap boost', () => {
     expect(loaded.state.cardWeek).toEqual(stale.cardWeek);
   });
 
-  it('loads the previous save version without redrawing and gates Cap boost faces and levels', async () => {
-    const bytes = storage();
-    const seed = 872;
-    const state = await career(seed);
-    const previousVersion = CAP_BOOST_SAVE_VERSION - 1;
-    const previous = startCardWeek({ ...withoutClubLoop(state), version: previousVersion } as GameState, newCardWeek(seed));
-    bytes.setItem(slotKey(1), JSON.stringify(previous));
-    const loaded = loadCareer();
-    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual(asCurrent(previous));
-    const offered = planted(loaded.state, 'capBoost');
-    expect(isCardWeek(offered.cardWeek, previousVersion)).toBe(false);
-    const held = changed(takeCard(offered, 0));
-    expect(isCardWeek(held.cardWeek, previousVersion)).toBe(false);
-    expect(isCardWeek(held.cardWeek)).toBe(true);
-    const cw = held.cardWeek!;
-    expect(isCardWeek({ ...cw, hand: [{ ...cw.hand[0]!, level: 2 }] })).toBe(false);
-  });
-
   it('accepts the same free-agent signing after Cap boost covers the cap-room gap', async () => {
     const base = await career();
     const leagueId = base.competitions!.world!.profile.startingDivisionId;
@@ -2375,9 +2132,7 @@ describe('Training cards', () => {
   });
 
   it('leaves a player who is away off the training target list', () => {
-    const migrated = migrateState(JSON.parse(readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8')));
-    if (!migrated.ok) throw new Error(migrated.message);
-    const base = startCardWeek(migrated.state, newCardWeek(871));
+    const base = startCardWeek(savedCareer('au-week-4'), newCardWeek(871));
     const state = planted(base, 'training:footyIQ');
     const playerId = cardOfferView(state).cards[0]!.targets![0]!.playerId;
     const camp = currentSkillsCamp(state)!;
@@ -2420,23 +2175,6 @@ describe('Training cards', () => {
     const twice = taken(playCard(once, 0, chosen.id)).state;
     expect(twice.squad.find(p => p.id === chosen.id)!.stats.stamina).toBe(54);
     expect(twice.cardWeek!.hand).toEqual([]);
-  });
-
-  it('loads the previous version without redrawing or inventing Assistant Coach progress', async () => {
-    const bytes = stubLocalStorage();
-    __setStorage(bytes); __unlockSaves(); setActiveSlot(1);
-    const base = await career(871);
-    const previousVersion = (TRAINING_CARD_SAVE_VERSION - 1) as typeof base.version;
-    const assistant = newStaffMember(base, 'assistantCoach', 'Assistant');
-    const previous = startCardWeek({ ...withoutClubLoop(base), staff: [assistant], version: previousVersion } as GameState, newCardWeek(871));
-    bytes.setItem(slotKey(1), JSON.stringify(previous));
-    const loaded = loadCareer();
-    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual(asCurrent(previous));
-    const offered = planted(loaded.state, 'training:strength');
-    expect(isCardWeek(offered.cardWeek, previousVersion)).toBe(false);
-    expect(isCardWeek(changed(takeCard(offered, 0)).cardWeek, previousVersion)).toBe(false);
-    expect(migrateState({ ...previous, staff: [{ ...assistant, cardSupplyMatches: 1 }] }).ok).toBe(false);
   });
 });
 

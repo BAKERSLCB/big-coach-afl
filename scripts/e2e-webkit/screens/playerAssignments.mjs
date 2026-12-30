@@ -1,7 +1,8 @@
 // Real trial and league simulation, production camp commands and durable reports.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, openNav, openLeaguePanel, skipFromPill, log, waitForClubForm, holdDate } from '../common.mjs';
+import { savedText } from '../savedCareer.mjs';
 
 const SAVE = 'aussie-sim-save-slot-1';
 const SIDECAR = 'aussie-live-match-1';
@@ -11,7 +12,7 @@ const saved = page => page.evaluate(key => localStorage.getItem(key), SAVE);
 const camp = s => s.competitions.assignments?.find(r => r.season === s.season);
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const source = (pack, week) => readFileSync(`tests/fixtures/saves/v33-assignments/v33-${pack}-week-${week}.json`, 'utf8');
+const source = (pack, week) => savedText(`${pack}-week-${week}`);
 
 async function continueCareer(page, raw) {
   await page.locator('[data-nrl-continue-1]').click();
@@ -110,7 +111,7 @@ export async function runPlayerAssignments(browser) {
     const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, serviceWorkers: 'block', hasTouch: true,
       ...(size[0] < 1000 ? { isMobile: true, userAgent: IPHONE_UA } : {}) });
     const page = await context.newPage();
-    const report = { name, ok: false, pageErrors: [], evidence: 'genuine v33 source, production migration and commands, actual simulated match results' };
+    const report = { name, ok: false, pageErrors: [], evidence: 'genuine saved career, production commands, actual simulated match results' };
     page.on('pageerror', e => report.pageErrors.push(e.message));
     await page.addInitScript(closeWeekSummary);
     const shot = label => page.screenshot({ path: join(out, `${name}-${label}.png`), animations: 'disabled' });

@@ -414,8 +414,8 @@ async function boot(): Promise<void> {
   trackDensity(g);
   setMatchSceneProbe(() => g.scene.isActive('Match')); // Developer settings waits for the match (#519)
   // `?e2e` exposes the game to the end-to-end playthrough (scripts/e2e-season.mjs),
-  // which checks what the grounds actually draw and dumps the live state for the
-  // save corpus (tests/fixtures/saves) before the first autosave. Nothing else reads these.
+  // which checks what the grounds actually draw and dumps the live state
+  // before the first autosave. Nothing else reads these.
   // Never in a release build (VITE_RELEASE).
   if (e2eHooksOn(location.search)) {
     const w = window as unknown as {

@@ -1,16 +1,13 @@
 // N14 (#262): a past season's books, opened from History. The closing balance is
 // derived (today's balance less every later season's net), so it holds only while
-// every money movement is booked: the corpus saves check that.
+// every money movement is booked: the played careers below check that.
 import { describe, it, expect } from 'vitest';
 import { seasonBooks, fmtNetClosing } from '../../../src/ui/screens/finance';
 import { fmtBooksHeading } from '../../../src/ui/screens/history';
 import { emptyFinance, FINANCE_LINES, type GameState, type SeasonFinance } from '../../../src/core/state';
 import { financeNet } from '../../../src/systems/economy';
 import { FINANCE_STARTING_CASH } from '../../../src/data/financeRules';
-import { STARTING_MONEY } from '../../../src/config';
-
-/** What a career from before v28 opened with, as a share of STARTING_MONEY. The game itself opens on FINANCE_STARTING_CASH. */
-const PRE_V28_CASH_FACTOR = { easy: 1.5, normal: 1, hard: 0.75 } as const;
+import { savedCareer } from '../../helpers/savedCareer';
 
 const books = (season: number, lines: Partial<SeasonFinance>): SeasonFinance => ({ ...emptyFinance(season), ...lines, season });
 const net = (f: SeasonFinance): number => {
@@ -52,25 +49,14 @@ describe("a season's books (N14)", () => {
   });
 });
 
-describe('historical corpus ledger data: season books add up to the balance', () => {
-  const saves = import.meta.glob('../../fixtures/saves/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
-  const modern = Object.keys(saves).filter((f) => Number(/\/v(\d+)-/.exec(f)?.[1]) >= 12);
-
-  it('has v12+ saves to read', () => {
-    expect(modern.length).toBeGreaterThan(0);
+describe('a played career: season books add up to the balance', () => {
+  it.each(['au-week-19', 'uk-week-19', 'au-next-season-choice', 'uk-next-season-choice'])('%s', (name) => {
+    const s = savedCareer(name);
+    for (const h of s.history) expect(seasonBooks(s, h.season), `season ${h.season}`).not.toBeNull();
+    // Every movement booked: the starting balance plus every season's net is today's balance.
+    expect(Math.round(FINANCE_STARTING_CASH[s.settings.difficulty] + s.finance.reduce((sum, f) => sum + net(f), 0))).toBe(Math.round(s.money));
+    // So the open season's books close on today's balance.
+    const open = s.finance[s.finance.length - 1]!;
+    expect(seasonBooks(s, open.season)!.closing).toBe(Math.round(s.money));
   });
-
-  for (const file of modern) {
-    it(file.slice(file.lastIndexOf('/') + 1), () => {
-      // Read frozen ledger data without loading the historical career.
-      const s = saves[file] as GameState;
-      for (const h of s.history) expect(seasonBooks(s, h.season), `season ${h.season}`).not.toBeNull();
-      // Every movement booked: the starting balance plus every season's net is today's balance.
-      const start = s.version >= 28 ? FINANCE_STARTING_CASH[s.settings.difficulty] : Math.round(STARTING_MONEY * PRE_V28_CASH_FACTOR[s.settings.difficulty]);
-      expect(Math.round(start + s.finance.reduce((sum, f) => sum + net(f), 0))).toBe(Math.round(s.money));
-      // So the open season's books close on today's balance.
-      const open = s.finance[s.finance.length - 1]!;
-      expect(seasonBooks(s, open.season)!.closing).toBe(Math.round(s.money));
-    });
-  }
 });

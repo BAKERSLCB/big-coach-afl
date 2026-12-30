@@ -1,16 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { isCardWeek } from '../../src/core/saveValidation';
-import { loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
-import { slotKey } from '../../src/core/storageKeys';
+import { loadState, type GameState } from '../../src/core/state';
 import { TRAINING_CARDS } from '../../src/data/cards';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { activeCard, cardHandView, cardOfferView, drawOffer, passCard, plantCard, playCard, playPickCard, recoveryCandidates, takeCard, type CardTake } from '../../src/systems/cardWeek';
 import { isSelectable } from '../../src/systems/lineup';
 import { weeklyFatigueOf } from '../../src/systems/weeklyFatigue';
-import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 
 let fresh: GameState;
 beforeEach(async () => { fresh = await prepareLeagueCareer({ clubName: 'Recovery Town', seed: 856, cardWeek: true }); });
@@ -102,22 +98,6 @@ describe('recovery card effects', () => {
 describe('holding and saving recovery cards', () => {
   const add = (s: GameState, id: string) => updated(takeCard(updated(plantCard(s, id)), 0));
 
-  it('loads the v42 recovery fixture with both held copies and the saved offer in order', () => {
-    const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v42-card-week-recovery.json.gz', import.meta.url))).toString();
-    const raw = JSON.parse(bytes) as GameState;
-    const storage = new Map([[slotKey(1), bytes]]);
-    __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },
-      removeItem: key => { storage.delete(key); } });
-    __unlockSaves(); setActiveSlot(1);
-    const loaded = loadSlot(1);
-    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.repairs).toEqual([]);
-    expect(loaded.state).toEqual(asCurrent(raw));
-    expect(loaded.state.cardWeek!.hand.filter(h => h.offered.kind === 'recovery').map(h => [h.cardId, h.level]))
-      .toEqual([['fatigueWipe', 1], ['fatigueWipe', 1]]);
-    expect(loaded.state.cardWeek!.offers[0]!.cards[0]).toEqual({ cardId: 'iceBaths', kind: 'recovery' });
-  });
-
   it('keeps duplicates separately, caps them at two, and allows direct play or pass without touching the hand', () => {
     const full = add(add(tired(), 'fatigueWipe'), 'fatigueWipe');
     expect(full.cardWeek!.hand.map(h => [h.cardId, h.level])).toEqual([['fatigueWipe', 1], ['fatigueWipe', 1]]);
@@ -131,8 +111,7 @@ describe('holding and saving recovery cards', () => {
     expect(after.cardWeek!.hand).toEqual(full.cardWeek!.hand.slice(1));
   });
 
-  it('admits v41 unchanged apart from version, and round-trips a saved offer and duplicate hand', () => {
-    expect(migrateState({ ...withoutClubLoop(fresh), version: 41 })).toMatchObject({ ok: true, state: fresh, repairs: [] });
+  it('round-trips a saved offer and duplicate hand', () => {
     const withCards = updated(plantCard(add(add(tired(), 'fatigueWipe'), 'fatigueWipe'), 'iceBaths'));
     const storage = new Map<string, string>();
     __setStorage({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, value); },
@@ -143,9 +122,8 @@ describe('holding and saving recovery cards', () => {
     for (const hand of [[...withCards.cardWeek!.hand, withCards.cardWeek!.hand[0]!],
       [{ ...withCards.cardWeek!.hand[0]!, level: 2 }]]) {
       const invalid = { ...withCards.cardWeek!, hand };
-      expect(isCardWeek(invalid, SAVE_VERSION)).toBe(false);
+      expect(isCardWeek(invalid)).toBe(false);
       expect(migrateState({ ...withCards, cardWeek: invalid }).ok).toBe(false);
     }
-    expect(isCardWeek(withCards.cardWeek, 41)).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { AU_PACK } from '../../src/content/au';
 import { UK_PACK } from '../../src/content/uk';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { UK_CAREER_PROFILE } from '../../src/content/career/uk';
-import { createNewGame, getState, SAVE_VERSION } from '../../src/core/state';
+import { createNewGame, getState } from '../../src/core/state';
 import { validateInput, isPlayer } from '../../src/core/saveValidation';
 import { validateCompetitions } from '../../src/data/competition';
 import { createDivisionWorld, divisionPairings, validateRegionalCareerProfile, type RegionalCareerProfile } from '../../src/data/divisions';
@@ -237,7 +237,7 @@ describe('dormant regional world construction', () => {
     const existing = createNewGame('Dormant', 9);
     const world = createDivisionWorld(AU_CAREER_PROFILE, AU_PACK, 9, player);
     const draft = { ...existing, clubName: player.name, squad: world.squad, league: { clubs: world.clubs, fixtures: [], ladder: [] }, competitions: { schemaVersion: 1, instances: world.instances } };
-    expect(validateInput(draft, SAVE_VERSION)).toBeNull();
+    expect(validateInput(draft)).toBeNull();
     expect(getState()).toBe(existing);
     expect(existing).not.toHaveProperty('competitions');
   });

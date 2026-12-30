@@ -5,7 +5,7 @@ import { validateCompetitions, type CompetitionCareerState } from '../data/compe
 import { canonicalLeagueJson } from '../data/leagueCareer';
 import { cupDefinition, offerIdentity, type CupChoice, type OpenCupOffer } from '../data/openCupEntry';
 import { leagueCareerStateProblem } from './leagueEntryValidation';
-import { drawOpenCup, isOpenCupInstance, knockedOutOfCup } from './openCup';
+import { drawOpenCup, knockedOutOfCup } from './openCup';
 import { expireImpossibleSponsorDeal } from './sponsorDeals';
 import { finaliseCalendarFixture, fixtureBridge, type CalendarFixture } from './competitionCalendar';
 
@@ -34,8 +34,7 @@ export function createOpenCupOffer(state: GameState): GameState {
   const dates = [...definition.stages[0]!.slotIds!];
   const prior = c.openCupEntry?.current;
   const retained = prior?.lifecycle === 'drawn' && c.instances.some(i => i.id === prior.instanceId) ? [prior] : [];
-  const existing = c.instances.some(i => i.season === state.season && isOpenCupInstance(i));
-  const resolution = existing ? 'legacy-cup' : state.week >= dates[0]! ? 'legacy-window-missed' : null;
+  const resolution = state.week >= dates[0]! ? 'window-missed' : null;
   const current: OpenCupOffer = {
     offerId: offerIdentity(definition.id, state.season),
     season: state.season,

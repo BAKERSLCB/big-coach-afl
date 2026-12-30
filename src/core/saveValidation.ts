@@ -12,8 +12,7 @@ import { isRogueliteSponsor, ROGUELITE_SPONSORS } from '../data/rogueliteSponsor
 import { validSponsorCalendar } from '../systems/rogueliteSponsors';
 // Save boundary only. Historical defaults belong to MIGRATIONS, never to ticks.
 import { validCareerCompletion } from '../systems/careerScore';
-import { FINANCE_LINES, SAVE_VERSION, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
-import { createCeilings } from '../systems/potential';
+import { FINANCE_LINES, type GameState, type Lineup, type Player, type PlayerStats, type PlacedFacility } from './state';
 import { POSITION_GROUPS, POSITIONS, shownStats } from '../data/player';
 import { CLUB_CURRENCIES, FACILITY_CATALOG } from '../data/facility';
 import { TRAIT_IDS } from '../data/traits';
@@ -30,7 +29,6 @@ import { deckCardById, expansionAllowed, openingIdFor, validDeckVersion } from '
 import { isPreparation } from '../data/roguelitePreparations';
 import { needsNominee, validLeagueBench } from '../data/rogueliteDecrees';
 import { ACADEMY_GOAL, OPENING_LIBRARY_PICKS, OPENING_PACK_SIZE, isCountedAcademyFixture } from '../data/roguelite';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, GEAR_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_DECK_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
 import { SUPPORTER_MILESTONE_IDS } from '../data/supporters';
 import { OUTREACH_DAY_IDS } from '../data/outreach';
 import { GEAR_IDS, GEAR_SOURCES, WHITE_BOOTS_PAYS_A_SEASON } from '../data/gear';
@@ -46,7 +44,7 @@ import { CLUB_EXPENSES, contribution } from '../data/clubExpenses';
 import { isLeagueMatch, ownLeague, ownsFixture, playedResult } from '../systems/sponsorFixture';
 import { FINANCE_TIERS, tierForRank } from '../data/financeRules';
 import { canonicalLeagueJson, validateLeagueHistory } from '../data/leagueCareer';
-import { holdsSeparateCopies, BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_RECOVERY, CARD_SPONSOR, CARD_WEEK, RECOVERY_CARD_SAVE_VERSION, SPONSOR_CARD_SAVE_VERSION, STAFF_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, WEEKLY_FATIGUE, coachedPlayCardId } from '../data/cards';
+import { holdsSeparateCopies, CARD_PASS, CARD_RECOVERY, CARD_SPONSOR, CARD_WEEK, WEEKLY_FATIGUE, coachedPlayCardId } from '../data/cards';
 
 export interface SaveRepair { field: string; problem: string; repair: string; rationale: string; notification: string }
 export const REPAIR_NOTICE = 'Career lineup repaired. The original save has been kept in recovery.';
@@ -70,26 +68,18 @@ export function isPlayerStats(v: unknown): v is PlayerStats {
 function tally(v: unknown): boolean {
   return record(v) && ['games', 'tries', 'tackles', 'lineBreaks'].every(k => integer(v[k])) && (v.sinBins === undefined || integer(v.sinBins));
 }
-export function isPlayer(v: unknown, version = SAVE_VERSION): v is Player {
+export function isPlayer(v: unknown): v is Player {
   if (!record(v) || !text(v.id) || !text(v.name) || !integer(v.age, 1) || !oneOf(v.position, POSITIONS) || !isPlayerStats(v.stats)
-    || (version < MINI_MISSIONS_SAVE_VERSION && 'learnedProp' in v)
     || (v.catalogueId !== undefined && !validCatalogueId(v.catalogueId))
     || (v.commentaryName !== undefined && !isCommentaryName(v.commentaryName))
     || (v.appearanceKey !== undefined && !validAppearanceKey(v.appearanceKey))) return false;
-  // Missing means a pre-ceiling v24 career. Present ceilings must be complete.
-  // Do not reject legacy v24 training above a stored ceiling. The weekly
-  // progression tick clamps those stats; never lift the stored ceiling.
-  if (v.ceilings !== undefined) {
-    const ceilings = v.ceilings;
-    if (!record(ceilings) || !Object.keys(ceilings).every(k => stats.includes(k as typeof stats[number]) && range(ceilings[k], 1, 100))
-      || !shownStats(v.position as Player['position']).every(k => range(ceilings[k], 1, 100))) return false;
-  }
+  const ceilings = v.ceilings;
+  if (!record(ceilings) || !Object.keys(ceilings).every(k => stats.includes(k as typeof stats[number]) && range(ceilings[k], 1, 100))
+    || !shownStats(v.position as Player['position']).every(k => range(ceilings[k], 1, 100))) return false;
   // Injury recovery is fractional; contracts and ages are not. Debt is a career
   // balance, never a reason to clamp a player's wage or fabricate a contract.
   if (!range(v.morale, 1, 100) || !range(v.injuryRisk, 0, 100) || !range(v.injuredWeeks, 0) || !range(v.wage, 0) || !integer(v.contractWeeks)) return false;
-  if (v.xp !== undefined && !range(v.xp, 0)) return false;
-  if (v.level !== undefined && !integer(v.level, 1)) return false;
-  if (v.unspentPoints !== undefined && !integer(v.unspentPoints)) return false;
+  if (!range(v.xp, 0) || !integer(v.level, 1) || !integer(v.unspentPoints)) return false;
   if (v.suspendedWeeks !== undefined && !integer(v.suspendedWeeks)) return false;
   if (['junior', 'departed'].some(k => v[k] !== undefined && typeof v[k] !== 'boolean')) return false;
   if (v.joinedSeason !== undefined && !integer(v.joinedSeason, 1)) return false;
@@ -97,7 +87,6 @@ export function isPlayer(v: unknown, version = SAVE_VERSION): v is Player {
   if (v.seasonStats !== undefined && (!tally(v.seasonStats) || !record(v.seasonStats) || !integer(v.seasonStats.season, 1)
     || [v.seasonStats.benched, v.seasonStats.leftOut].some(n => n !== undefined && !integer(n)))) return false;
   if (!Array.isArray(v.traits)) return false;
-  if (version <= 5) return v.traits.every(t => typeof t === 'string' || (record(t) && knownTrait(t.id) && integer(t.level, 1, 3)));
   return v.traits.every(t => record(t) && typeof t.id === 'string' && knownTrait(t.id) && integer(t.level, 1, 3)) && unique(v.traits.map(t => (t as Record<string, unknown>).id));
 }
 export function isPlacedFacility(v: unknown): v is PlacedFacility {
@@ -107,9 +96,6 @@ export function isPlacedFacility(v: unknown): v is PlacedFacility {
   return integer(v.x, 0, GRID_W - def.footprint.w) && integer(v.y, 0, GRID_H - def.footprint.h);
 }
 
-/** Finance gained its books in v10 and the overhead line in v17. Missing
- * historical overhead is defaulted by that migration; every other line must
- * already exist. Deltas are signed amounts, not nonnegative balances. */
 function isTerm(v: unknown, after?: number): boolean {
   return record(v) && integer(v.salary) && Number.isSafeInteger(v.salary)
     && integer(v.startSeason, after ?? 1) && integer(v.endSeason, v.startSeason as number)
@@ -150,11 +136,11 @@ function validProtection(account: Record<string, unknown>, players: unknown, sea
   return ids.length === (account.protectedIds as string[]).length && ids.every(id => (account.protectedIds as string[]).includes(id as string));
 }
 
-export function isSeasonFinance(v: unknown, version = SAVE_VERSION): v is SeasonFinance {
+/** Every line exists. Deltas are signed amounts, not nonnegative balances. */
+export function isSeasonFinance(v: unknown): v is SeasonFinance {
   // Totals consume every present line, including extra keys preserved by the UI.
   if (!record(v) || !integer(v.season, 1) || !Object.values(v).every(finite)) return false;
-  return FINANCE_LINES.every(line => line === 'overhead' && version < 17 && v[line] === undefined
-    ? true : finite(v[line]));
+  return FINANCE_LINES.every(line => finite(v[line]));
 }
 
 /** ActiveModifier persists ImmediateEffect[], rather than nested chance or
@@ -250,14 +236,12 @@ function cardDate(v: unknown): v is Record<string, unknown> {
   return record(v) && integer(v.season, 1) && integer(v.week, 1);
 }
 
-export const LEGACY_CARD_OFFER_SIZE = 3;
-
-function cardOffer(v: unknown, max: number, version: number, deck = 0): v is Record<string, unknown> & { cards: { cardId: string }[] } {
+function cardOffer(v: unknown, max: number, deck: number): v is Record<string, unknown> & { cards: { cardId: string }[] } {
   return cardDate(v) && Array.isArray(v.cards) && v.cards.length >= 1 && v.cards.length <= max
-    && v.cards.every(c => isOfferedCard(c, version, deck)) && unique(v.cards.map(c => c.cardId));
+    && v.cards.every(c => isOfferedCard(c, deck)) && unique(v.cards.map(c => c.cardId));
 }
 
-function cardWeekCommon(v: unknown, deck = 0): v is Record<string, unknown> {
+function cardWeekCommon(v: unknown, deck: number): v is Record<string, unknown> {
   if (!record(v) || !integer(v.rng, 0, 0xffffffff) || !integer(v.owed, 0, CARD_WEEK.MAX_OWED)) return false;
   if (!Array.isArray(v.history) || !v.history.every(h => cardDate(h) && text(h.cardId) && expansionAllowed(deck, h.cardId))) return false;
   if (!strings(v.cardPlayers) || !unique(v.cardPlayers)) return false;
@@ -278,12 +262,7 @@ function cardWeekCommon(v: unknown, deck = 0): v is Record<string, unknown> {
   return true;
 }
 
-export function isCardWeekV36(v: unknown): boolean {
-  return cardWeekCommon(v) && v.matchBoosters === undefined && v.sponsorDeal === undefined && v.sponsorResult === undefined
-    && (v.offer === null || cardOffer(v.offer, LEGACY_CARD_OFFER_SIZE, 36));
-}
-
-function isActiveCard(v: unknown, version: number, deck: number): boolean {
+function isActiveCard(v: unknown, deck: number): boolean {
   if (!record(v) || !text(v.cardId) || !integer(v.level, 1, 3)) return false;
   switch (v.kind) {
     case 'staff': {
@@ -295,7 +274,7 @@ function isActiveCard(v: unknown, version: number, deck: number): boolean {
           : v.member.role === 'attackCoach' && v.member.speciality === def.role.attackCoach);
     }
     case 'setPlay': return deckCardById(deck, v.cardId)?.kind === 'setPlay' && isBasePlayId(v.playId)
-      && (!v.cardId.startsWith('staff-play:') || (version >= STAFF_CARD_SAVE_VERSION && v.level === 1
+      && (!v.cardId.startsWith('staff-play:') || (v.level === 1
         && v.cardId === coachedPlayCardId(v.playId)));
     case 'player': case 'dilemma': case 'trait': return deckCardById(deck, v.cardId)?.kind === v.kind && text(v.playerId)
       && (v.fromClubId === undefined || v.kind === 'player' && v.cardId.startsWith('steal-player:') && text(v.fromClubId));
@@ -335,12 +314,12 @@ function validExpenseHistory(rows: Record<string, unknown>[], deck: number): boo
   return true;
 }
 
-export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0): boolean {
+export function isCardWeek(v: unknown, deck = 0): boolean {
   if (!cardWeekCommon(v, deck) || !integer(v.starterLeft, 0, CARD_WEEK.STARTER_PICKS) || !integer(v.owed, 0, CARD_WEEK.MAX_OWED)) return false;
   if (v.sponsorDeal !== undefined) {
     const d = v.sponsorDeal;
     const def = record(d) && text(d.cardId) ? deckCardById(deck, d.cardId) : undefined;
-    if (version < SPONSOR_CARD_SAVE_VERSION || !record(d) || def?.kind !== 'sponsor'
+    if (!record(d) || def?.kind !== 'sponsor'
       || !integer(d.season, 1) || !integer(d.payout, 1) || !integer(d.matchesLeft, 1) || !integer(d.wins)) return false;
     if (isRogueliteSponsor(def.id)) {
       const w = d.window;
@@ -356,13 +335,12 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
       || d.wins > CARD_SPONSOR.winningRun.matches - d.matchesLeft
       || d.wins + d.matchesLeft < CARD_SPONSOR.winningRun.wins : d.wins !== 0) return false;
   }
-  if (v.sponsorResult !== undefined && (version < SPONSOR_CARD_SAVE_VERSION || !cardDate(v.sponsorResult)
+  if (v.sponsorResult !== undefined && (!cardDate(v.sponsorResult)
     || !text(v.sponsorResult.cardId) || deckCardById(deck, v.sponsorResult.cardId)?.kind !== 'sponsor'
     || !integer(v.sponsorResult.payout))) return false;
-  if (version >= 41 && (!record(v.weeklyFatigue) || !Object.entries(v.weeklyFatigue)
-    .every(([id, fatigue]) => text(id) && integer(fatigue, WEEKLY_FATIGUE.MIN, WEEKLY_FATIGUE.MAX)))) return false;
-  if (v.matchBoosters !== undefined && (version < BOOSTER_CARD_SAVE_VERSION
-    || !Array.isArray(v.matchBoosters) || !v.matchBoosters.every(b => record(b) && text(b.playerId)
+  if (!record(v.weeklyFatigue) || !Object.entries(v.weeklyFatigue)
+    .every(([id, fatigue]) => text(id) && integer(fatigue, WEEKLY_FATIGUE.MIN, WEEKLY_FATIGUE.MAX))) return false;
+  if (v.matchBoosters !== undefined && (!Array.isArray(v.matchBoosters) || !v.matchBoosters.every(b => record(b) && text(b.playerId)
       && text(b.cardId) && deckCardById(deck, b.cardId)?.kind === 'booster' && integer(b.level, 1, 3))
     || !unique(v.matchBoosters.map(b => b.playerId)))) return false;
   const starterLeft = v.starterLeft;
@@ -378,24 +356,15 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
     const kind = o.kind;
     if ((kind !== 'starter' && kind !== 'match' && kind !== 'decree') || (i < starterLeft) !== (kind === 'starter')) return false;
     const { show, keep } = CARD_WEEK.PICKS[kind];
-    if (!cardOffer(o, version >= 40 ? show : LEGACY_CARD_OFFER_SIZE, version, deck)) return false;
+    if (!cardOffer(o, show, deck)) return false;
     const source = kind === 'starter' ? 0 : deck;
     if (o.cards.some(card => !expansionAllowed(source, card.cardId, kind === 'decree' ? 'decree' : 'match'))) return false;
-    if (version >= 40) {
-      const kept = o.keptCardIds;
-      if (!strings(kept) || !unique(kept) || kept.length >= keep || kept.length + o.cards.length > show
-        || kept.some(id => {
-          const def = deckCardById(source, id);
-          return !def || def.kind === 'decree' || (def.kind === 'recovery' && version < RECOVERY_CARD_SAVE_VERSION)
-            || (def.kind === 'blueprint' && version < BLUEPRINT_SAVE_VERSION)
-            || (def.kind === 'capBoost' && version < CAP_BOOST_SAVE_VERSION)
-            || (def.kind === 'training' && version < TRAINING_CARD_SAVE_VERSION)
-            || (def.kind === 'booster' && version < BOOSTER_CARD_SAVE_VERSION)
-            || (def.kind === 'sponsor' && version < SPONSOR_CARD_SAVE_VERSION)
-            || (id.startsWith('staff-play:') && version < STAFF_CARD_SAVE_VERSION)
-            || o.cards.some(card => card.cardId === id);
-        })) return false;
-    }
+    const kept = o.keptCardIds;
+    if (!strings(kept) || !unique(kept) || kept.length >= keep || kept.length + o.cards.length > show
+      || kept.some(id => {
+        const def = deckCardById(source, id);
+        return !def || def.kind === 'decree' || o.cards.some(card => card.cardId === id);
+      })) return false;
     const isDecree = kind === 'decree';
     if (isDecree && (decreeOffer || o.fromClubId !== undefined || o.cards.length !== show)) return false;
     decreeOffer ||= isDecree;
@@ -410,7 +379,7 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
     if (staffSources.length && (kind !== 'match' || !unique(staffSources))) return false;
     if (o.seen !== undefined && (o.seen !== true || !integer(o.grant, 1, seenGrant))) return false;
   }
-  if (!Array.isArray(v.hand) || v.hand.length > CARD_WEEK.HAND_CAP || !v.hand.every(h => record(h) && isOfferedCard(h.offered, version, deck)
+  if (!Array.isArray(v.hand) || v.hand.length > CARD_WEEK.HAND_CAP || !v.hand.every(h => record(h) && isOfferedCard(h.offered, deck)
     && record(h.offered) && h.offered.kind !== 'decree' && h.cardId === h.offered.cardId && integer(h.level, 1, 3)
     && ((!holdsSeparateCopies(h.offered.kind) && h.offered.kind !== 'blueprint' && h.offered.staffSource !== 'attackCoach') || h.level === 1)
     && integer(h.gotSeason, 1) && integer(h.gotWeek, 1))) return false;
@@ -421,7 +390,7 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
     && (h.action !== 'pass' || h.cardId === CARD_PASS) && (h.action !== 'expire' || oneOf(h.cardId, ['expired', 'decree-pick']))))) return false;
   if (!validExpenseHistory(v.history, deck)) return false;
   if (!Array.isArray(v.cardTraits) || !v.cardTraits.every(t => t.level === undefined || integer(t.level, 1, 3))) return false;
-  if (!Array.isArray(v.active) || !v.active.every(card => isActiveCard(card, version, deck))) return false;
+  if (!Array.isArray(v.active) || !v.active.every(card => isActiveCard(card, deck))) return false;
   if (!cardDate(v.rerolls) || !integer(v.rerolls.count)) return false;
   if (v.lastSettled !== undefined && !cardDate(v.lastSettled)) return false;
   if (!record(v.strikes) || !integer(v.strikes.season, 1) || !integer(v.strikes.lossRun, 0, CARD_WEEK.STRIKE_LOSS_RUN - 1)
@@ -438,15 +407,15 @@ export function isCardWeek(v: unknown, version: number = SAVE_VERSION, deck = 0)
     && (needsNominee(decree.cardId) ? text(v.decree.playerId) : v.decree.playerId === undefined);
 }
 
-function isOfferedCard(c: unknown, version: number, deck: number): boolean {
+function isOfferedCard(c: unknown, deck: number): boolean {
   if (!record(c) || !text(c.cardId)) return false;
   const def = deckCardById(deck, c.cardId);
-  if (!def || c.kind !== def.kind || (c.cardId === MICK_CARD && version < MICK_DERBY_SAVE_VERSION)) return false;
+  if (!def || c.kind !== def.kind) return false;
   const steal = c.cardId.startsWith('steal-');
   if (steal ? !text(c.fromClubId) : c.fromClubId !== undefined) return false;
   const taught = c.cardId.startsWith('staff-play:');
   if (c.staffSource !== undefined) {
-    if (version < STAFF_CARD_SAVE_VERSION || steal || !expansionAllowed(0, c.cardId)
+    if (steal || !expansionAllowed(0, c.cardId)
       || !(c.staffSource === 'welfare' && c.kind === 'recovery' || c.staffSource === 'attackCoach' && taught
         || c.staffSource === 'assistantCoach' && c.kind === 'training'
         || c.staffSource === 'analyst' && c.kind === 'booster')) return false;
@@ -459,100 +428,25 @@ function isOfferedCard(c: unknown, version: number, deck: number): boolean {
     case 'staff': return text(c.name);
     case 'setPlay': return isBasePlayId(c.playId) && (!steal || c.cardId === `steal-play:${c.playId}`)
       && (!taught || c.cardId === coachedPlayCardId(c.playId));
-    case 'trait': case 'cash': case 'decree': case 'preparation': return true;
-    case 'recovery': return version >= RECOVERY_CARD_SAVE_VERSION;
-    case 'blueprint': return version >= BLUEPRINT_SAVE_VERSION;
-    case 'capBoost': return version >= CAP_BOOST_SAVE_VERSION;
+    case 'trait': case 'cash': case 'decree': case 'preparation':
+    case 'recovery': case 'blueprint': case 'capBoost': case 'training': case 'booster': case 'sponsor': return true;
     case 'partnerDrill': return deck >= 10;
     case 'clubExpense': return deck >= 12;
-    case 'training': return version >= TRAINING_CARD_SAVE_VERSION;
-    case 'booster': return version >= BOOSTER_CARD_SAVE_VERSION;
-    case 'sponsor': return version >= SPONSOR_CARD_SAVE_VERSION;
   }
-}
-
-export function hasV33Fields(v: Record<string, unknown>): boolean {
-  if ('competitionRewards' in v) return true;
-  if (record(v.league) && Array.isArray(v.league.clubs) && v.league.clubs.some(c => record(c) && 'reputation' in c)) return true;
-  const c = v.competitions;
-  return record(c) && ('openCupEntry' in c || Array.isArray(c.instances) && c.instances.some(i =>
-    record(i) && record(i.definition) && Array.isArray(i.definition.rewards) && i.definition.rewards.some(p =>
-      record(p) && ['execution','basis','squad'].some(key => key in p))));
-}
-
-export function hasCompetitionCapRewardFields(v: Record<string, unknown>): boolean {
-  const capPolicy = (policy: unknown): boolean => record(policy) && policy.kind === 'capAllowance' && 'execution' in policy;
-  const hasPolicies = (snapshot: unknown): boolean => record(snapshot) && record(snapshot.definition)
-    && Array.isArray(snapshot.definition.rewards) && snapshot.definition.rewards.some(capPolicy);
-  if (Array.isArray(v.competitionRewards) && v.competitionRewards.some(reward => record(reward) && (
-    (Array.isArray(reward.policies) && reward.policies.some(item => record(item) && capPolicy(item.policy)))
-    || (Array.isArray(reward.receipts) && reward.receipts.some(receipt => record(receipt) && receipt.kind === 'capAllowance'))
-  ))) return true;
-  const c = v.competitions;
-  if (!record(c)) return false;
-  const entry = c.openCupEntry;
-  return (Array.isArray(c.instances) && c.instances.some(hasPolicies)) || (record(entry) && (
-    hasPolicies(entry.current) || (Array.isArray(entry.retained) && entry.retained.some(hasPolicies))
-  ));
-}
-
-export function hasLeagueTitlePrizeFields(v: Record<string, unknown>): boolean {
-  return (record(v.competitions) && record(v.competitions.leagueCareer) && 'titlePrizeStartSeason' in v.competitions.leagueCareer)
-    || (Array.isArray(v.history) && v.history.some(row =>
-      record(row) && record(row.league) && 'titlePrize' in row.league));
-}
-
-/** A season's record holding the squad that won its League title (#578). */
-export function hasTitleSquadFields(v: Record<string, unknown>): boolean {
-  return Array.isArray(v.history) && v.history.some(row => record(row) && record(row.league) && 'titleSquad' in row.league);
-}
-
-/** A club loop holding Stage 3a's missions or the scouts' count (#992). */
-export function hasMissionFields(v: Record<string, unknown>): boolean {
-  return record(v.clubLoop) && ('missions' in v.clubLoop || 'recruitRefresh' in v.clubLoop);
-}
-
-/** A club loop holding Stage 4's kit bag (#1006). */
-export function hasGearFields(v: Record<string, unknown>): boolean {
-  return record(v.clubLoop) && 'gear' in v.clubLoop;
-}
-
-/** A club loop holding Stage 2's supporter milestones or outreach markers (#984). */
-export function hasSupporterFields(v: Record<string, unknown>): boolean {
-  return record(v.clubLoop) && ('supporters' in v.clubLoop || 'outreach' in v.clubLoop);
-}
-
-/** A club loop holding Stage 3b's named sponsors (#1017). */
-export function hasSponsorFields(v: Record<string, unknown>): boolean {
-  return record(v.clubLoop) && 'sponsors' in v.clubLoop;
-}
-
-/** Fields introduced together in v65, including empty or malformed values. */
-export function hasEconomySinkFields(v: Record<string, unknown>): boolean {
-  return record(v.clubLoop) && ('camp' in v.clubLoop
-    || record(v.clubLoop.sponsors) && 'renewed' in v.clubLoop.sponsors);
-}
-
-export function hasBootDealFields(v: Record<string, unknown>): boolean {
-  return Array.isArray(v.matchIncome) && v.matchIncome.some(r => record(r) && record(r.receipt) && 'bootDeal' in r.receipt);
 }
 
 /** Exactly these keys, each present. */
 const sameKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
   Object.keys(v).length === keys.length && keys.every(k => k in v);
 
+const CLUB_LOOP_KEYS = ['lastPaidSlot', ...CLUB_CURRENCIES, 'missions', 'recruitRefresh', 'gear', 'sponsors', 'supporters', 'outreach', 'camp'];
+
 /** Whole-number balances and a paid-slot marker no later than the career's season
- *  (#963). From v56 the missions and the scouts' count are there too (#992), from
- *  v57 the kit bag (#1006), from v58 the sponsors (#1017) and from v59 the supporters
- *  and outreach (#984); the rest of their checks need the squad and calendar
+ *  (#963). The rest of the loop's checks need the squad and calendar
  *  (`clubLoopMissionsProblem`, `clubLoopGearProblem`, `clubLoopSponsorsProblem`,
  *  `clubLoopSupportersProblem`). */
-function validClubLoop(v: unknown, season: unknown, version: number): boolean {
-  const keys = ['lastPaidSlot', ...CLUB_CURRENCIES, ...(version >= MISSIONS_SAVE_VERSION ? ['missions', 'recruitRefresh'] : []),
-    ...(version >= GEAR_SAVE_VERSION ? ['gear'] : []), ...(version >= SPONSORS_SAVE_VERSION ? ['sponsors'] : []),
-    ...(version >= SUPPORTERS_SAVE_VERSION ? ['supporters', 'outreach'] : []),
-    ...(version >= ECONOMY_SINKS_SAVE_VERSION ? ['camp'] : [])];
-  if (!record(v) || !sameKeys(v, keys) || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
+function validClubLoop(v: unknown, season: unknown): boolean {
+  if (!record(v) || !sameKeys(v, CLUB_LOOP_KEYS) || !CLUB_CURRENCIES.every(c => integer(v[c]))) return false;
   const paid = v.lastPaidSlot;
   return record(paid) && Object.keys(paid).length === 2 && integer(paid.season, 1) && integer(paid.elapsedIntervals)
     && integer(season) && paid.season <= season;
@@ -682,18 +576,16 @@ function campWeekProblem(state: GameState): string | null {
  * and migration). More signed sponsors than sign spaces is fine: a board can be removed.
  * Like a mission's, a sit-down's slot belongs to its own season.
  */
-function clubLoopSponsorsProblem(state: GameState, version: number): string | null {
+function clubLoopSponsorsProblem(state: GameState): string | null {
   const loop = state.clubLoop as unknown as Record<string, unknown>;
   const p = loop.sponsors;
-  if (!record(p) || !Object.keys(p).every(k => oneOf(k, ['signed', 'steps', 'lastSitDown', 'quests', 'lunched', ...(version >= ECONOMY_SINKS_SAVE_VERSION ? ['renewed'] : [])]))
+  if (!record(p) || !Object.keys(p).every(k => oneOf(k, ['signed', 'steps', 'lastSitDown', 'quests', 'lunched', 'renewed']))
     || !['signed', 'steps', 'quests', 'lunched'].every(k => k in p)) return 'sponsors';
   const sponsor = (id: unknown): id is typeof SPONSOR_IDS[number] => oneOf(id, SPONSOR_IDS);
   const signed = p.signed;
   if (!Array.isArray(signed) || !signed.every(sponsor) || !unique(signed)) return 'sponsors signed';
-  if (version >= ECONOMY_SINKS_SAVE_VERSION) {
-    if (!record(p.renewed) || !Object.entries(p.renewed).every(([id, year]) =>
-      sponsor(id) && signed.includes(id) && integer(year, 1, state.season))) return 'sponsor renewals';
-  }
+  if (!record(p.renewed) || !Object.entries(p.renewed).every(([id, year]) =>
+    sponsor(id) && signed.includes(id) && integer(year, 1, state.season))) return 'sponsor renewals';
   const steps = p.steps;
   if (!record(steps) || !Object.entries(steps).every(([id, n]) => sponsor(id) && integer(n, 1, SPONSORS[id].sitDowns - 1)
     && !signed.includes(id))) return 'sponsor steps';
@@ -739,11 +631,6 @@ function clubLoopSupportersProblem(state: GameState): string | null {
   return null;
 }
 
-/** Validate structures a migration reads before it can spread/map/dereference
- * them. Required fields are version-aware; optional fields are checked if present.
- * Does not select a pack or pull the lazy UK chunk into the synchronous boundary.
- * These persisted season limits are AU 24+3 and UK 22+3 (content/au.ts, uk.ts).
- */
 function validAcademyCareer(state: GameState): boolean {
   const career = state.roguelite!;
   if (career.startingClub === 'academy') return career.academyStarts === undefined && career.academyStartsFromSeason === undefined;
@@ -773,13 +660,13 @@ function hasWeeklyChallenge(career: unknown): boolean {
   return record(career) && career.weeklyChallenge !== undefined;
 }
 
-function validRoguelite(v: unknown, state: Record<string, unknown>, version: number): boolean {
-  if (version < ROGUELITE_OPENING_SAVE_VERSION || !record(v) || !record(v.opening)
+function validRoguelite(v: unknown, state: Record<string, unknown>): boolean {
+  if (!record(v) || !record(v.opening)
     || !record(state.cardWeek) || state.cardWeek.starterLeft !== 0 || !record(state.competitions)
     || !record(state.competitions.leagueCareer)) return false;
   if (v.mick !== undefined) {
     const branch = v.mick;
-    if (version < MICK_DERBY_SAVE_VERSION || !record(branch) || !oneOf(branch.preset,['thin','ready']) || !text(branch.participantId)
+    if (!record(branch) || !oneOf(branch.preset,['thin','ready']) || !text(branch.participantId)
       || !oneOf(branch.decision,['pending','send','keep','expired'])
       || (branch.decision === 'expired' ? !text(branch.expiredReason) : branch.expiredReason !== undefined) || state.pack === 'uk'
       || state.competitions.leagueCareer.scheduleSeed !== MICK_SEED) return false;
@@ -789,15 +676,15 @@ function validRoguelite(v: unknown, state: Record<string, unknown>, version: num
     const booked = Array.isArray(records) && records.some(r => record(r) && r.editionId === 'showground' && r.season === 1);
     if ((branch.decision === 'send') !== booked) return false;
   }
-  // No global save-format bump. Membership of the additive catalogue is a
-  // per-career pin, never inferred from a card, the profile or an old save.
-  if (v.deckVersion !== undefined && (version < ROGUELITE_DECK_SAVE_VERSION || !validDeckVersion(v.deckVersion)
+  // Membership of the additive catalogue is a per-career pin, never inferred
+  // from a card, the profile or the save's version.
+  if (v.deckVersion !== undefined && (!validDeckVersion(v.deckVersion)
     || v.mick !== undefined || (state.pack ?? 'au') !== 'au' || !oneOf(v.startingClub, ['local', 'academy']))) return false;
   const deck = v.deckVersion ?? 0;
   const opening = v.opening;
   const faces = (value: unknown, library = false): value is { cardId: string; kind: string }[] => Array.isArray(value)
     && value.every(card => record(card) && text(card.cardId) && (openingIdFor(deck, card.cardId, library) || (library && card.cardId === MICK_CARD))
-      && card.staffSource === undefined && isOfferedCard(card, version, deck));
+      && card.staffSource === undefined && isOfferedCard(card, deck));
   if (!faces(opening.pack) || opening.pack.length !== OPENING_PACK_SIZE
     || !opening.pack.some(card => card.kind === 'player')
     || !opening.pack.some(card => card.kind === 'staff' || card.kind === 'blueprint')
@@ -842,8 +729,8 @@ export function validDeckForWrite(state: GameState): boolean {
   if (hasWeeklyChallenge(career)) return false;
   if (cw?.preparation !== undefined && (career?.deckVersion === undefined || cw.preparation.season !== state.season)) return false;
   if (career?.deckVersion !== undefined) {
-    return validRoguelite(career, state as unknown as Record<string, unknown>, state.version)
-      && isCardWeek(cw, state.version, career.deckVersion)
+    return validRoguelite(career, state as unknown as Record<string, unknown>)
+      && isCardWeek(cw, career.deckVersion)
       && validLeagueBench(state) && validRogueliteSponsorTerms(state) && validWagePromise(state, career.deckVersion);
   }
   const base = (c: { cardId: string }): boolean => expansionAllowed(0, c.cardId);
@@ -856,19 +743,21 @@ export function validDeckForWrite(state: GameState): boolean {
     && (!cw.decree || expansionAllowed(0, cw.decree.id));
 }
 
-export function validateInput(v: Record<string, unknown>, version: number, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): string | null {
+/** Validate structures the loader and ticks read before anything can spread, map
+ * or dereference them; optional fields are checked if present.
+ * Does not select a pack or pull the lazy UK chunk into the synchronous boundary.
+ * These persisted season limits are AU 24+3 and UK 22+3 (content/au.ts, uk.ts).
+ */
+export function validateInput(v: Record<string, unknown>, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): string | null {
   const fail = (field: string): string => `Invalid save data: ${field}.`;
   // JSON can decode 1e400 as Infinity. Include optional nested numeric fields,
-  // not only required scalars, before any migration uses or defaults them.
+  // not only required scalars, before anything uses them.
   const finiteTree = (value: unknown): boolean => typeof value === 'number' ? Number.isFinite(value)
     : Array.isArray(value) ? value.every(finiteTree) : record(value) ? Object.values(value).every(finiteTree) : true;
   if (!finiteTree(v)) return fail('non-finite number');
-  if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(v)) return fail('competition cap rewards');
-  if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(v)) return fail('league title prize format');
-  if (version < TITLE_SQUAD_SAVE_VERSION && hasTitleSquadFields(v)) return fail('league title squad format');
   if (hasWeeklyChallenge(v.roguelite)) return WEEKLY_IMPORT_NOTICE;
-  if (v.roguelite !== undefined && !validRoguelite(v.roguelite, v, version)) return fail('roguelite opening');
-  if (version < CLUB_LOOP_SAVE_VERSION ? 'clubLoop' in v : !validClubLoop(v.clubLoop, v.season, version)) return fail('club loop');
+  if (v.roguelite !== undefined && !validRoguelite(v.roguelite, v)) return fail('roguelite opening');
+  if (!validClubLoop(v.clubLoop, v.season)) return fail('club loop');
   if (v.pack !== undefined && !oneOf(v.pack, ['au', 'uk'])) return fail('pack');
   if (v.clubId !== 'player' || !text(v.clubName) || !finite(v.money) || !integer(v.season, 1) || !integer(v.week, 1) || !range(v.reputation, 1, 100) || !integer(v.rngSeed, 0, 0xffffffff)) return fail('career fields');
   if (v.preseason !== undefined && !oneOf(v.preseason, [0, 1, 2])) return fail('preseason');
@@ -882,8 +771,7 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
   if (v.home !== undefined && !validHome(v.home)) return fail('home');
   const ids = new Set<string>();
   const roster = (list: unknown): boolean => Array.isArray(list) && list.every(p => {
-    if (!isPlayer(p, version) || ids.has(p.id)) return false;
-    if (version < 30 && 'clubHistory' in p) return false;
+    if (!isPlayer(p) || ids.has(p.id)) return false;
     ids.add(p.id); return true;
   });
   if (!roster(v.squad)) return fail('squad');
@@ -905,33 +793,22 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     if ('reputation' in c && (c.id === 'player' || !range(c.reputation, 1, 100))) return fail('rival reputation');
     if (c.home !== undefined && !validHome(c.home)) return fail('club home');
     clubs.add(c.id);
-    // Pre-v8 catalogues had no rival squads. A missing current roster must not
-    // be regenerated; an empty league is legitimate before initLeague.
-    if ((c.squad !== undefined || (version >= 8 && c.id !== 'player')) && !roster(c.squad)) return fail('rival squad');
+    // A missing rival roster must not be regenerated.
+    if ((c.squad !== undefined || c.id !== 'player') && !roster(c.squad)) return fail('rival squad');
   }
-  if ('individualChallenges' in v || (version < 35 && record(v.competitions) && 'individualChallenges' in v.competitions)) return fail('individual challenge version');
-  if (version < 30 && 'playerPopulation' in v) return fail('player population version');
+  if ('individualChallenges' in v) return fail('individual challenge version');
   const deck = record(v.roguelite) && validDeckVersion(v.roguelite.deckVersion) ? v.roguelite.deckVersion : 0;
-  if (v.cardWeek !== undefined && (version < 36 || !(version === 36 ? isCardWeekV36(v.cardWeek) : isCardWeek(v.cardWeek, version, deck)) || !record(v.competitions) || v.competitions.leagueCareer === undefined)) return fail('card week');
+  if (v.cardWeek !== undefined && (!isCardWeek(v.cardWeek, deck) || !record(v.competitions) || v.competitions.leagueCareer === undefined)) return fail('card week');
   if (clubs.size && !clubs.has('player')) return fail('player club reference');
   if (v.competitions !== undefined) {
-    if (version < 25) return fail('competition metadata version');
-    if (record(v.competitions) && 'assignments' in v.competitions && version < 34) return fail('assignment version');
-    if (record(v.competitions) && v.competitions.calendar !== undefined && version < 26) return fail('competition calendar version');
-    if (record(v.competitions) && v.competitions.leagueCareer !== undefined && version < 31) return fail('league career version');
-    if (record(v.competitions) && v.competitions.world !== undefined && version < 27) return fail('division world version');
     const problem = validateCompetitions(v.competitions, { pack: v.pack === 'uk' ? 'uk' : 'au', season: v.season as number, week: v.week as number, clubIds: [...clubs], runningChallenge, clubId: v.clubId as string, ...(runningCamp ? {runningCamp} : {}) });
     if (problem) return fail(problem);
   }
-  if (version >= 30) {
-    // The competition/progression boundary above must verify the pending phase
-    // before management history may reach its target-year action date. Annual
-    // intake and retirement bounds remain tied to the raw source year.
-    const state = v as unknown as GameState;
-    const problem = validatePlayerPopulation(state, careerActionClock(state));
-    if (problem) return fail(problem);
-    if (version < MINI_MISSIONS_SAVE_VERSION && state.playerPopulation.retired.some(p => 'learnedProp' in p)) return fail('retired role');
-  }
+  // The competition/progression boundary above must verify the pending phase
+  // before management history may reach its target-year action date. Annual
+  // intake and retirement bounds remain tied to the raw source year.
+  const population = validatePlayerPopulation(v as unknown as GameState, careerActionClock(v as unknown as GameState));
+  if (population) return fail(population);
   if ((!record(v.competitions) || v.competitions.calendar === undefined) && !integer(v.week, 1, v.pack === 'uk' ? 25 : 27)) return fail('career fields');
   for (const f of v.league.fixtures) {
     if (!record(f) || !integer(f.round, -1, v.pack === 'uk' ? 25 : 27) || !text(f.homeId) || !text(f.awayId) || !clubs.has(f.homeId) || !clubs.has(f.awayId) || f.homeId === f.awayId || (f.result !== undefined && (!record(f.result) || !integer(f.result.homeScore) || !integer(f.result.awayScore)))) return fail('fixture');
@@ -943,71 +820,37 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
     ladderIds.push(row.clubId);
   }
   if (!unique(ladderIds)) return fail('duplicate ladder club');
-  if (!record(v.settings) || typeof v.settings.muted !== 'boolean' || typeof v.settings.tutorialDone !== 'boolean' || !range(v.settings.volume, 0, 1) || (version >= 3 && !oneOf(v.settings.difficulty, ['easy', 'normal', 'hard']))) return fail('settings');
+  if (!record(v.settings) || typeof v.settings.muted !== 'boolean' || typeof v.settings.tutorialDone !== 'boolean' || !range(v.settings.volume, 0, 1) || !oneOf(v.settings.difficulty, ['easy', 'normal', 'hard'])) return fail('settings');
   for (const key of ['coachCalls', 'liveRivals', 'keyMoments', 'weekSummary', 'teamLetters', 'spendPointsMyself', 'haptics']) if (v.settings[key] !== undefined && typeof v.settings[key] !== 'boolean') return fail(`settings.${key}`);
   if ((v.settings.playbackSpeed !== undefined && !oneOf(v.settings.playbackSpeed, [1, 2, 4, 8])) || (v.settings.textSize !== undefined && !oneOf(v.settings.textSize, ['normal', 'large', 'larger'])) || (v.settings.hintsSeen !== undefined && !strings(v.settings.hintsSeen)) || (v.settings.openingsSeen !== undefined && !strings(v.settings.openingsSeen))) return fail('settings preferences');
   if (!Array.isArray(v.history) || !v.history.every(record)) return fail('history');
-  if (version >= MISSIONS_SAVE_VERSION) {
-    const missions = clubLoopMissionsProblem(v as unknown as GameState);
-    if (missions) return fail(missions);
-    // The Long Lunch (#1002) needs the sponsors it is for: a format before them never held one.
-    const m = (v as unknown as GameState).clubLoop.missions;
-    if (version < SPONSORS_SAVE_VERSION && ('longLunch' in m.lastOffered
-      || [...m.offers, ...m.log, ...(m.out ? [m.out] : [])].some(e => e.missionId === 'longLunch')))
-      return fail('long lunch before sponsors');
-    // Show and Tell (#1001) follows an outreach day: a format before outreach never held one.
-    if (version < SUPPORTERS_SAVE_VERSION && ('showAndTell' in m.lastOffered
-      || [...m.offers, ...m.log, ...(m.out ? [m.out] : [])].some(e => e.missionId === 'showAndTell')))
-      return fail('show and tell before outreach');
-  }
-  if (version >= GEAR_SAVE_VERSION) {
-    const gear = clubLoopGearProblem(v as unknown as GameState);
-    if (gear) return fail(gear);
-  }
-  if (version >= SPONSORS_SAVE_VERSION) {
-    const sponsors = clubLoopSponsorsProblem(v as unknown as GameState, version);
-    if (sponsors) return fail(sponsors);
-  }
-  if (version >= ECONOMY_SINKS_SAVE_VERSION) {
-    const camp = campWeekProblem(v as unknown as GameState);
-    if (camp) return fail(camp);
-  }
-  if (version >= SUPPORTERS_SAVE_VERSION) {
-    const supporters = clubLoopSupportersProblem(v as unknown as GameState);
-    if (supporters) return fail(supporters);
-  }
-
-  if (version >= 5 && (!range(v.boardPatience, 0, BOARD.MAX_PATIENCE) || !Array.isArray(v.objectives) || !v.objectives.every(record))) return fail('board');
-  if (version >= 7 && (!record(v.eventDeck) || !integer(v.eventDeck.rng, 0, 0xffffffff) || !Array.isArray(v.eventDeck.pending) || !v.eventDeck.pending.every(record) || !Array.isArray(v.eventDeck.modifiers) || !v.eventDeck.modifiers.every(isActiveModifier) || !record(v.eventDeck.cooldowns) || !integer(v.eventDeck.lastDrawn))) return fail('eventDeck');
-  if (version >= 10 && (!Array.isArray(v.finance) || !v.finance.every(e => isSeasonFinance(e, version)))) return fail('finance');
-  if (version >= 21 && record(v.eventDeck) && !strings(v.eventDeck.flags)) return fail('eventDeck.flags');
-  if (record(v.eventDeck) && v.eventDeck.drawnSeason !== undefined && (!record(v.eventDeck.drawnSeason) || !Object.values(v.eventDeck.drawnSeason).every(n => integer(n, 1)))) return fail('eventDeck.drawnSeason');
-  if (record(v.eventDeck) && v.eventDeck.refusedBid !== undefined) {
+  const loop = v as unknown as GameState;
+  const loopProblem = clubLoopMissionsProblem(loop) ?? clubLoopGearProblem(loop) ?? clubLoopSponsorsProblem(loop)
+    ?? campWeekProblem(loop) ?? clubLoopSupportersProblem(loop);
+  if (loopProblem) return fail(loopProblem);
+  if (!range(v.boardPatience, 0, BOARD.MAX_PATIENCE) || !Array.isArray(v.objectives) || !v.objectives.every(record)) return fail('board');
+  if (!record(v.eventDeck) || !integer(v.eventDeck.rng, 0, 0xffffffff) || !Array.isArray(v.eventDeck.pending) || !v.eventDeck.pending.every(record) || !Array.isArray(v.eventDeck.modifiers) || !v.eventDeck.modifiers.every(isActiveModifier) || !record(v.eventDeck.cooldowns) || !integer(v.eventDeck.lastDrawn)) return fail('eventDeck');
+  if (!Array.isArray(v.finance) || !v.finance.every(isSeasonFinance)) return fail('finance');
+  if (!strings(v.eventDeck.flags)) return fail('eventDeck.flags');
+  if (v.eventDeck.drawnSeason !== undefined && (!record(v.eventDeck.drawnSeason) || !Object.values(v.eventDeck.drawnSeason).every(n => integer(n, 1)))) return fail('eventDeck.drawnSeason');
+  if (v.eventDeck.refusedBid !== undefined) {
     const bid = v.eventDeck.refusedBid;
     if (!record(bid) || !integer(bid.season, 1) || !text(bid.playerId) || !text(bid.clubId) || !integer(bid.fee, 0) || typeof bid.leaves !== 'boolean') return fail('eventDeck.refusedBid');
   }
   if (v.lineup !== undefined && !record(v.lineup)) return fail('lineup');
-  if (version >= 16 && (!record(v.training) || !oneOf(v.training.focus, ['balanced', ...stats]))) return fail('training');
-  if (version >= 18 && (!record(v.boardLoan) || !range(v.boardLoan.owed, 0))) return fail('boardLoan');
-  if (version >= 19 && (!Array.isArray(v.staff) || !v.staff.every(s => record(s) && oneOf(s.role, ['assistantCoach', 'analyst', 'welfare', 'attackCoach']) && text(s.name) && range(s.wage, 0) && integer(s.hiredSeason, 1) && (s.cardHireId === undefined || text(s.cardHireId)) && (s.speciality === undefined || oneOf(s.speciality, ['direct', 'width', 'kicking', 'razzle'])) && (s.cardSupplyMatches === undefined
-      || (version >= STAFF_CARD_SAVE_VERSION && record(v.cardWeek)
-        && (oneOf(s.role, ['welfare', 'attackCoach']) || (version >= TRAINING_CARD_SAVE_VERSION && s.role === 'assistantCoach')
-          || (version >= BOOSTER_CARD_SAVE_VERSION && s.role === 'analyst'))
-        && integer(s.cardSupplyMatches, 0, CARD_WEEK.STAFF_SUPPLY_MATCHES)))) || !unique(v.staff.map(s => s.role)))) return fail('staff');
-  if (version < BOOT_DEAL_SAVE_VERSION && hasBootDealFields(v)) return fail('boot deal');
-  if (version >= 29 && !validMatchIncome(v.matchIncome, { season: v.season as number, week: v.week as number, league: v.league as unknown as GameState['league'], competitions: v.competitions as GameState['competitions'], clubId: v.clubId as string, cardWeek: v.cardWeek })) return fail('match income');
-  if (version >= 33) {
-    const state = v as unknown as GameState;
-    const problem = competitionRewardsProblem(v.competitionRewards, state);
-    if (problem) return fail(problem);
-    const admission = settledCupProblem(state);
-    if (admission) return fail(admission);
-  }
-  if (v.careerCompletion !== undefined && (version < CAREER_SCORE_SAVE_VERSION || !record(v.competitions) || !v.competitions.leagueCareer
+  if (!record(v.training) || !oneOf(v.training.focus, ['balanced', ...stats])) return fail('training');
+  if (!record(v.boardLoan) || !range(v.boardLoan.owed, 0)) return fail('boardLoan');
+  if (!Array.isArray(v.staff) || !v.staff.every(s => record(s) && oneOf(s.role, ['assistantCoach', 'analyst', 'welfare', 'attackCoach']) && text(s.name) && range(s.wage, 0) && integer(s.hiredSeason, 1) && (s.cardHireId === undefined || text(s.cardHireId)) && (s.speciality === undefined || oneOf(s.speciality, ['direct', 'width', 'kicking', 'razzle'])) && (s.cardSupplyMatches === undefined
+      || (record(v.cardWeek)
+        && integer(s.cardSupplyMatches, 0, CARD_WEEK.STAFF_SUPPLY_MATCHES)))) || !unique(v.staff.map(s => s.role))) return fail('staff');
+  if (!validMatchIncome(v.matchIncome, { season: v.season as number, week: v.week as number, league: v.league as unknown as GameState['league'], competitions: v.competitions as GameState['competitions'], clubId: v.clubId as string, cardWeek: v.cardWeek })) return fail('match income');
+  const cupProblem = competitionRewardsProblem(v.competitionRewards, v as unknown as GameState) ?? settledCupProblem(v as unknown as GameState);
+  if (cupProblem) return fail(cupProblem);
+  if (v.careerCompletion !== undefined && (!record(v.competitions) || !v.competitions.leagueCareer
     || !record(v.careerCompletion))) return fail('career completion');
   if (record(v.competitions) && v.competitions.leagueCareer !== undefined) {
-    if (v.roguelite !== undefined && version >= ACADEMY_CLUB_SAVE_VERSION && !validAcademyCareer(v as unknown as GameState)) return fail('academy starts');
-    const problem = validateLeagueHistory(v as unknown as GameState, version);
+    if (v.roguelite !== undefined && !validAcademyCareer(v as unknown as GameState)) return fail('academy starts');
+    const problem = validateLeagueHistory(v as unknown as GameState);
     if (problem) return fail(problem);
     if (!validCareerCompletion(v as unknown as GameState)) return fail('career completion');
     const progress = (v as unknown as GameState).competitions!.leagueCareer!;
@@ -1022,27 +865,25 @@ export function validateInput(v: Record<string, unknown>, version: number, runni
       || sponsorResult.season === v.season && sponsorResult.week > (v.week as number))) return fail('sponsor result date');
     if (progress.phase === 'next-season-choice' && (v as unknown as GameState).matchIncome.some(r => r.season === v.season && !r.receipt)) return fail('league career unsettled income');
   }
-  if (version < MINI_MISSIONS_SAVE_VERSION ? 'miniMissions' in v : !validMiniMissions(v as unknown as GameState)) return fail('mini missions');
+  if (!validMiniMissions(v as unknown as GameState)) return fail('mini missions');
   // Replaying a past development award may read a discovery's original ceilings. Validate that proof first.
   const assignmentProblem = assignmentOwnerProblem(v as unknown as GameState) ?? individualChallengeOwnerProblem(v as unknown as GameState,runningChallenge);
   if (assignmentProblem) return fail(assignmentProblem);
-  if (version >= 28) {
-    if (!isCapAccount(v.capAccount)) return fail('cap');
-    const deals = (list: unknown, required: boolean): boolean => Array.isArray(list) && list.every(p => record(p) && (p.deal === undefined ? !required : isDeal(p.deal)));
-    if (!deals(v.squad, true) || !deals(v.freeAgents, false)) return fail('deals');
-    if (version >= 32 && !validProtection(v.capAccount as Record<string, unknown>, v.squad, v.season as number)) return fail('cap protection');
-    for (const c of v.league.clubs as Record<string, unknown>[]) {
-      if (c.id === 'player' || c.squad === undefined) continue;
-      if (!integer(c.cash) || !Number.isSafeInteger(c.cash) || !isCapAccount(c.capAccount) || !deals(c.squad, true)) return fail('rival account');
-      if (version >= 32 && !validProtection(c.capAccount as Record<string, unknown>, c.squad, v.season as number)) return fail('rival protection');
-    }
+  if (!isCapAccount(v.capAccount)) return fail('cap');
+  const deals = (list: unknown, required: boolean): boolean => Array.isArray(list) && list.every(p => record(p) && (p.deal === undefined ? !required : isDeal(p.deal)));
+  if (!deals(v.squad, true) || !deals(v.freeAgents, false)) return fail('deals');
+  if (!validProtection(v.capAccount as Record<string, unknown>, v.squad, v.season as number)) return fail('cap protection');
+  for (const c of v.league.clubs as Record<string, unknown>[]) {
+    if (c.id === 'player') continue;
+    if (!integer(c.cash) || !Number.isSafeInteger(c.cash) || !isCapAccount(c.capAccount) || !deals(c.squad, true)) return fail('rival account');
+    if (!validProtection(c.capAccount as Record<string, unknown>, c.squad, v.season as number)) return fail('rival protection');
   }
   return null;
 }
 
 export type ValidationResult = { ok: true; state: GameState; repairs: SaveRepair[] } | { ok: false; message: string };
 export function validateCurrent(v: Record<string, unknown>, runningCamp?: RunningCamp, runningChallenge?: IndividualChallengeRecord): ValidationResult {
-  const problem = validateInput(v, SAVE_VERSION, runningCamp, runningChallenge);
+  const problem = validateInput(v, runningCamp, runningChallenge);
   if (problem) return { ok: false, message: problem };
   const bad = (field: string): ValidationResult => ({ ok: false, message: `Invalid save data: ${field}.` });
   const tactics = (t: unknown): boolean => record(t) && isAttackPreset(t.attack as string) && isDefencePreset(t.defence as string);
@@ -1081,17 +922,5 @@ export function validateCurrent(v: Record<string, unknown>, runningCamp?: Runnin
       captain: lineup.captain,
     };
   }
-  // Compatible additions within format 24. Copy only players missing fields;
-  // preserve existing ceilings, raw input, selections and all RNG state.
-  let backfilled = false;
-  const roster = (players: Player[]): Player[] => players.map(p => {
-    if (p.ceilings !== undefined && p.xp !== undefined && p.level !== undefined && p.unspentPoints !== undefined) return p;
-    backfilled = true;
-    return { ...p, ceilings: p.ceilings ?? createCeilings(p), xp: p.xp ?? 0, level: p.level ?? 1, unspentPoints: p.unspentPoints ?? 0 };
-  });
-  const squad = roster(state.squad);
-  const freeAgents = roster(state.freeAgents);
-  const clubs = state.league.clubs.map(c => c.squad ? { ...c, squad: roster(c.squad) } : c);
-  const compatible = backfilled ? { ...state, squad, freeAgents, league: { ...state.league, clubs } } : state;
-  return { ok: true, state: repairs.length ? { ...compatible, lineup } : compatible, repairs };
+  return { ok: true, state: repairs.length ? { ...state, lineup } : state, repairs };
 }

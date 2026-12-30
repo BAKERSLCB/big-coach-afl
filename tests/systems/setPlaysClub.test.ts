@@ -2,20 +2,17 @@
 // §10 phase 2 "done when", §11): a new club hires the direct coach, buys the
 // block play, takes it in, and its half calls it in the match ("Smith calls
 // the block play"); the club's sheet carries the three it owns, in order, and
-// nothing when it takes none; a killed app resumes the match with them; a v22
-// export loads with no coach and no plays; and the soak's v22 save lacks both.
+// nothing when it takes none; a killed app resumes the match with them.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createLegacyGame } from '../helpers/legacyGame';
 import { bus, type LiveMatchData } from '../../src/core/events';
 import { createNewGame, getState, setState, type Fixture } from '../../src/core/state';
-import { importSave, migrateState, MIGRATIONS } from '../../src/core/save';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { hireAttackCoach, releaseStaff } from '../../src/systems/staff';
 import { buyPlay, ownedPlays, togglePlay } from '../../src/systems/playbook';
-import { asOldSave } from '../../src/qa/soak';
 import { MatchRecorder, runMatch } from '../../src/match/league/match';
 import { Runner } from '../../src/match/core/engine';
 import { LiveSim } from '../../src/match/league/live';
@@ -219,40 +216,4 @@ describe('a killed app resumes the match with the plays (plan §8)', () => {
     const done = watch(again);
     expect(done.result).toEqual(runMatch(first.home, first.away, { seed: first.live.seed, ...asPlayed(first.live) }));
   }, 60_000);
-});
-
-describe('save v23 (plan §2.3, §8)', () => {
-  beforeEach(() => newClub());
-
-  it('one migration step, v22 → v23, fills an empty playbook and an empty three', () => {
-    expect(MIGRATIONS.filter((m) => m.from === 22 && m.to === 23)).toHaveLength(1);
-    const step = MIGRATIONS.find((m) => m.from === 22)!;
-    const raw = { version: 22, lineup: { starters: [], bench: [] }, staff: [] };
-    const out = step.run(raw);
-    expect(out).toEqual({ version: 22, lineup: { starters: [], bench: [], plays: [] }, staff: [], playbook: { owned: [] } });
-    expect(raw).toEqual({ version: 22, lineup: { starters: [], bench: [] }, staff: [] }); // never mutates
-  });
-
-  it('a v22 export requires a new career without installing plays', () => {
-    const old = JSON.stringify(asOldSave(getState(), 22));
-    const before = getState();
-    expect(importSave(old)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    expect(getState()).toBe(before);
-  });
-
-  it('asOldSave strips the playbook and the three below 23 and keeps both at 23', () => {
-    hireAttackCoach('direct');
-    buyPlay('block-play');
-    setState({ lineup: togglePlay(getState().lineup, 'block-play', ownedPlays(getState())) });
-    const at23 = asOldSave(getState(), 23);
-    expect(at23.playbook).toEqual({ owned: ['block-play'] });
-    expect((at23.lineup as { plays: PlayId[] }).plays).toEqual(['block-play']);
-    for (const v of [22, 14, 12]) {
-      const old = asOldSave(getState(), v);
-      expect(old, `v${v}`).not.toHaveProperty('playbook');
-      if (old.lineup) expect(old.lineup as object, `v${v}`).not.toHaveProperty('plays');
-      const back = migrateState(old);
-      expect(back).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    }
-  });
 });

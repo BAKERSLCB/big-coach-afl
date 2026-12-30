@@ -3,7 +3,6 @@
 // approached, the one-a-week wait, a full board, the step that signs, the one
 // verified save through the active slot, the drill holds, nothing else moving, and
 // the two rules The Long Lunch (#1002) will use.
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -19,8 +18,8 @@ import {
   addSponsorSteps, previewSitDown, sitDownUsed, sponsorBlockText, sponsorOptions, sponsorPerkOn, sponsorReadyForLunch,
   sponsorSigned, sponsorSteps, type SitDownPreview,
 } from '../../src/systems/sponsors';
+import { savedText } from '../helpers/savedCareer';
 
-const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'sit-down-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
 const ALL_MILESTONES = ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'] as const;
 
@@ -38,7 +37,7 @@ function setup({ snags = 200, boardLevel = 1, sponsors = {}, unlockAll = false }
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(savedText('au-week-6'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const loop = s.clubLoop;
@@ -198,7 +197,7 @@ describe('a sit-down', () => {
     // No cash, supporters, squad, Protein, Electrolytes or dice.
     expect({ ...mid, clubLoop: null }).toEqual({ ...start, clubLoop: null });
     expect({ ...mid.clubLoop, snags: 0, sponsors: null }).toEqual({ ...start.clubLoop, snags: 0, sponsors: null });
-    expect(validateInput(JSON.parse(JSON.stringify(mid)), mid.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(mid)))).toBeNull();
     expect(captureSitDownPreview('dazzasUtes')).toMatchObject({ ok: false, reason: 'too-soon' });
 
     // The week's match and its settled slot.
@@ -218,7 +217,7 @@ describe('a sit-down', () => {
     expect(sponsorPerkOn(after, 'dazzasUtes')).toBe(true);
     expect({ ...after, clubLoop: null }).toEqual({ ...beforeSecond, clubLoop: null });
     expect({ ...after.clubLoop, snags: 0, sponsors: null }).toEqual({ ...beforeSecond.clubLoop, snags: 0, sponsors: null });
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
 
     const reloaded = loadSlot(1);
     if (reloaded.status !== 'ok') throw Error('expected the saved career');
@@ -237,7 +236,7 @@ describe('a sit-down', () => {
     expect(sponsorsNow()).toMatchObject({ signed: ['dummyHalfPizza', 'bigRegs'], steps: { shedsFm: 1 } });
     expect(sponsorsNow().steps).not.toHaveProperty('bigRegs');
     expect(sponsorSteps(getState(), 'bigRegs')).toBe(6);
-    expect(validateInput(JSON.parse(JSON.stringify(getState())), getState().version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(getState())))).toBeNull();
   });
 
   it('a step short of the last signs nobody', () => {
@@ -356,7 +355,7 @@ describe('confirming', () => {
   it('refuses confirm while a parked match owns the career', () => {
     const { bytes } = setup({ snags: 40 });
     const preview = capture('dazzasUtes');
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
     expect(parkedLeagueFixture(getState())).toBe(true);
     const saved = bytes.get(slotKey(1));
     expect(confirmSitDown(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('sit-down') });
@@ -374,7 +373,7 @@ describe('addSponsorSteps (for The Long Lunch, #1002)', () => {
     expect({ ...after, clubLoop: null }).toEqual({ ...before, clubLoop: null });
     expect({ ...after.clubLoop, sponsors: null }).toEqual({ ...before.clubLoop, sponsors: null });
     expect(sitDownUsed(after)).toBe(false);
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
   });
 
   it('signs the sponsor when it finishes the bar and a sign space is free', () => {
@@ -383,7 +382,7 @@ describe('addSponsorSteps (for The Long Lunch, #1002)', () => {
     expect(after.clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes', 'crackinBacks'], steps: { shedsFm: 1 } });
     expect(after.clubLoop.sponsors.steps).not.toHaveProperty('crackinBacks');
     expect(after.clubLoop.sponsors.lastSitDown).toBeUndefined();
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
   });
 
   it('loses steps past the end of the bar', () => {
@@ -399,7 +398,7 @@ describe('addSponsorSteps (for The Long Lunch, #1002)', () => {
     expect(after.clubLoop.sponsors).toMatchObject({ signed: ['dazzasUtes', 'wanderingDimSim', 'dummyHalfPizza'], steps: { crackinBacks: 3 } });
     // Already one short: nothing more to add.
     expect(addSponsorSteps(after, 'crackinBacks', 2)).toBe(after);
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
   });
 
   it('changes nothing for a signed sponsor, no steps, or a Card Week career', () => {

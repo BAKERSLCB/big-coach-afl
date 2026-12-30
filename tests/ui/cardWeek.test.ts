@@ -3,22 +3,16 @@
 // the title's option behind the Labs switch.
 vi.mock('../../src/art/coachFace', () => ({ coachFaceDataUrl: () => 'data:image/png;base64,face' }));
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
-import { __unlockSaves, loadCareer, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { CORRUPT_SAVE_KEY, slotKey } from '../../src/core/storageKeys';
-import { isCardWeek } from '../../src/core/saveValidation';
+import { __unlockSaves } from '../../src/core/save';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { __setLabs } from '../../src/labs/flags';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { releasedState } from '../../src/systems/freeagency';
 import { PLAYS_BY_ID } from '../../src/data/plays';
-import { commitment, publishedCap } from '../../src/systems/cap';
-import { validatePlayerPopulation } from '../../src/systems/playerCareer';
-import { RIVAL_POSITION_MIN } from '../../src/systems/rivals';
-import { cardOfferView, cardWeekTick, chooseCard, plantCard, playChosenCard, playPickCard, rerollCard, takeCard } from '../../src/systems/cardWeek';
+import { cardOfferView, cardWeekTick, chooseCard, plantCard, playChosenCard, playPickCard, takeCard } from '../../src/systems/cardWeek';
 import { closeModal, closeScreen, dialogOpen, el, openModal } from '../../src/ui/dom';
 import { initCardWeekPick, lastMatchView, openCardPick, picksWaitingText } from '../../src/ui/cardWeek';
 import { cardFacts, faceLines, replacesLine, traitStepLabel, cardTargetRows } from '../../src/ui/cardWeekPresentation';
@@ -39,7 +33,6 @@ import { boardWantsBlock } from '../../src/ui/boardGoals';
 import { showTitleFlow } from '../../src/ui/title';
 import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from './stubDom';
-import { withoutClubLoop } from '../helpers/clubLoop';
 
 const body = () => document.body as unknown as StubNode;
 const tierWord = { common: 'Common', rare: 'Rare', gold: 'Gold' } as const;
@@ -146,8 +139,6 @@ describe('the view model', () => {
       expect(r.suited).toBe(TRAITS.playmaker.fit!.includes(p.position));
     }
   });
-
-
 });
 
 describe('the pick', () => {
@@ -545,128 +536,6 @@ describe('Cards and new grants', () => {
     vi.advanceTimersByTime(400);
     expect(pick().getAttribute('data-card-grant')).toBe('4');
     stop();
-  });
-
-});
-
-describe('legacy Cards saves', () => {
-  const fixture = () => gunzipSync(readFileSync(new URL('../fixtures/saves/v39-card-week-legacy-steals.json.gz', import.meta.url))).toString();
-
-  it.each(['pick', 'hand'] as const)('loads, shows and plays a stolen recruit via the %s and a held stolen set play', async source => {
-    const storage = stubLocalStorage();
-    __unlockSaves();
-    setActiveSlot(1);
-    const original = fixture();
-    storage.setItem(slotKey(1), original);
-    const base = JSON.parse(original) as GameState;
-
-    const continueFromSlot = async () => {
-      loadState(await fresh());
-      const root = new StubNode('div');
-      const title = showTitleFlow(root as unknown as HTMLElement);
-      root.querySelector('[data-nrl-continue-1]')!.click();
-      expect(await title).toEqual({ mode: 'continue' });
-      const loaded = loadCareer();
-      if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-      loadState(loaded.state);
-      expect(getState().week).toBe(13);
-      return loaded;
-    };
-
-    expect(await continueFromSlot()).toMatchObject({ outcome: 'valid', repairs: [] });
-    expect(storage.getItem(slotKey(1))).toBe(original);
-    expect(getState().cardWeek).toEqual({
-      ...base.cardWeek, weeklyFatigue: {}, offers: base.cardWeek!.offers.map(offer => ({ ...offer, keptCardIds: [] })),
-    });
-
-    const winPick = base.cardWeek!.offers.slice(-1)[0]!;
-    const index = winPick.cards.findIndex(card => card.fromClubId);
-    const recruit = winPick.cards[index];
-    const setPlay = base.cardWeek!.hand[0]?.offered;
-    if (recruit?.kind !== 'player' || setPlay?.kind !== 'setPlay') throw new Error('Missing legacy cards');
-    const id = recruit.player.id;
-    const rival = base.league.clubs.find(club => club.id === recruit.fromClubId)!;
-    expect(base.playbook.owned).not.toContain(setPlay.playId);
-
-    openCardPick();
-    const label = pick().querySelector(`[data-pick-offer="${winPick.grant}"]`)!.words();
-    expect(label).toMatch(/^Match pick.*Latest/);
-    expect(label).not.toContain(rival.name);
-    closeModal();
-    openCardHand();
-    const heldPlay = body().querySelector(`[data-hand-card="${setPlay.cardId}"]`)!;
-    expect(heldPlay.words()).toContain(PLAYS_BY_ID[setPlay.playId].name);
-    expect(heldPlay.words()).toContain(`From ${rival.name}`);
-    body().querySelector('[data-hand-play="0"]')!.click();
-    expect(getState().playbook.owned).toContain(setPlay.playId);
-    closeModal();
-
-    openCardPick(winPick.grant);
-    const face = pick().querySelectorAll('.nrl-card-face')[index]!;
-    expect(face.words()).toContain('Reece Fenuamea');
-    expect(face.words()).toContain(`From ${rival.name}`);
-    if (source === 'hand') {
-      selectCard(index);
-      pick().querySelector(`[data-card-choice="${index}"]`)!.click();
-      expect(getState().league.clubs.find(club => club.id === rival.id)).toEqual(rival);
-      closeModal();
-      openCardHand();
-      const heldRecruit = body().querySelector(`[data-hand-card="${recruit.cardId}"]`)!;
-      expect(heldRecruit.words()).toContain('Reece Fenuamea');
-      body().querySelector('[data-hand-play="0"]')!.click();
-      body().querySelector('[data-card-confirm]')!.click();
-      closeModal();
-    } else {
-      selectCard(index);
-      pick().querySelector(`[data-card-play-now="${index}"]`)!.click();
-      pick().querySelector('[data-card-confirm]')!.click();
-      closeModal();
-    }
-
-    const saved = JSON.parse(storage.getItem(slotKey(1))!) as GameState;
-    expect(saved.cardWeek!.hand).toHaveLength(0);
-    expect(saved.cardWeek!.cardPlayers).toEqual([id]);
-    expect(saved.playbook.owned).toContain(setPlay.playId);
-    expect(isCardWeek(saved.cardWeek)).toBe(true);
-    expect(saved.squad.find(player => player.id === id)?.clubHistory?.spells.map(spell => spell.clubId))
-      .toEqual([saved.clubId, rival.id, saved.clubId]);
-    const updated = saved.league.clubs.find(club => club.id === rival.id)!;
-    expect(updated.squad).toHaveLength(rival.squad!.length);
-    expect(updated.squad!.some(p => p.id === id)).toBe(false);
-    expect(updated.squad!.filter(p => !rival.squad!.some(old => old.id === p.id))).toMatchObject([{ position: recruit.player.position }]);
-    expect(updated.squad!.filter(p => p.position === recruit.player.position && p.injuredWeeks === 0 && !p.suspendedWeeks).length)
-      .toBeGreaterThanOrEqual(RIVAL_POSITION_MIN);
-    expect(commitment(updated.squad!, saved.season)).toBeLessThanOrEqual(publishedCap(updated.capAccount!));
-    expect(validatePlayerPopulation(saved)).toBeNull();
-    expect(saved.rngSeed).toBe(base.rngSeed);
-    expect(saved.eventDeck).toEqual(base.eventDeck);
-    expect(await continueFromSlot()).toMatchObject({ outcome: 'valid', repairs: [] });
-    expect(getState().cardWeek!.cardPlayers).toEqual([id]);
-    expect(getState().squad.find(player => player.id === id)?.name).toBe('Reece Fenuamea');
-
-    // Recreate the metadata written by the earlier v38 build and keep its bytes in recovery.
-    const duplicate = JSON.stringify({ ...withoutClubLoop(saved), version: 38, cardWeek: { ...saved.cardWeek!, cardPlayers: [id, id] } });
-    storage.setItem(slotKey(1), duplicate);
-    expect(await continueFromSlot()).toMatchObject({ outcome: 'repaired', repairs: [{ field: 'cardWeek.cardPlayers' }] });
-    expect(storage.getItem(slotKey(1))).toBe(duplicate);
-    expect(storage.getItem(CORRUPT_SAVE_KEY)).toContain(id);
-    expect(saveIfChanged(getState())).toBe(true);
-    expect(await continueFromSlot()).toMatchObject({ outcome: 'valid', repairs: [] });
-  });
-
-  it('rerolls a saved steal into a normal match pick and keeps the hand', () => {
-    const loaded = migrateState(JSON.parse(fixture()));
-    if (!loaded.ok) throw new Error(loaded.message);
-    const base = loaded.state;
-    const winPick = base.cardWeek!.offers.slice(-1)[0]!;
-    const rerolled = rerollCard(base, winPick.grant);
-    if (typeof rerolled === 'string') throw new Error(rerolled);
-    const next = rerolled.cardWeek!.offers.slice(-1)[0]!;
-    expect(next).toMatchObject({ kind: 'match', season: winPick.season, week: winPick.week, grant: winPick.grant });
-    expect(next.fromClubId).toBeUndefined();
-    expect(next.cards.every(card => !card.fromClubId)).toBe(true);
-    expect(rerolled.cardWeek!.hand).toEqual(base.cardWeek!.hand);
-    expect(isCardWeek(rerolled.cardWeek)).toBe(true);
   });
 });
 

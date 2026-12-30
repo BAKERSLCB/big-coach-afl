@@ -1,9 +1,6 @@
 // Independent of the expansion so the same probe can run on the 55-card revision.
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { bus } from '../src/core/events';
-import { importSave } from '../src/core/save';
 import { createNewGame, getState, loadState, type GameState } from '../src/core/state';
 import { CHALLENGE_EDITIONS } from '../src/data/individualChallengeRules';
 import { MICK_NAME } from '../src/data/mickDerby';
@@ -84,7 +81,7 @@ async function silverCity(mickPreset: 'thin' | 'ready', send: boolean) {
 export async function controls(runs: number, reset: () => void) {
   const states = {
     management: digest(), cardWeek: digest(), classic: digest(), legacy: digest(), thin: digest(), ready: digest(),
-    pinned: digest(), imports: digest(), weeks: digest(), derbies: digest(),
+    pinned: digest(), weeks: digest(), derbies: digest(),
   };
   for (let seed = 1; seed <= runs; seed++) {
     const options = { clubName: 'Study', seed, difficulty: 'normal' as const };
@@ -102,12 +99,6 @@ export async function controls(runs: number, reset: () => void) {
       states.pinned.add(await prepareLeagueCareer({ ...options, pinnedPlaytest: true, cardWeek: true }));
     }
     if (seed % 100 === 0) console.error('excluded', seed);
-  }
-  const dir = 'tests/fixtures/saves';
-  for (const name of readdirSync(dir).filter(n => /^v(3[7-9]|4[0-7])-.*card-week.*\.json\.gz$/.test(n)).sort()) {
-    const loaded = importSave(gunzipSync(readFileSync(`${dir}/${name}`)).toString('utf8'));
-    if (!loaded.ok) throw new Error(`${name}: ${loaded.message}`);
-    states.imports.add(loaded.state);
   }
   // Pass each pick after hashing it so replacements never hide a difference.
   for (const seed of new Set([1, Math.ceil(runs / 2), runs])) for (const cardWeek of [false, true]) {

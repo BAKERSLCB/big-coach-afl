@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { advanceUntil } from '../../src/core/advance';
 import { bus, type Events } from '../../src/core/events';
@@ -40,6 +39,7 @@ import { subjectCandidates } from '../../src/systems/events';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import * as jobs from '../../src/systems/matchJobs';
 import * as rivals from '../../src/systems/rivalRound';
+import { savedText } from '../helpers/savedCareer';
 
 const score: MatchResult = {
   homeScore: 12,
@@ -51,7 +51,7 @@ const score: MatchResult = {
   momentumTimeline: []
 };
 function boundary(week: number) {
-  const raw = readFileSync(new URL(`../fixtures/saves/v33-assignments/v33-au-week-${week}.json`, import.meta.url), 'utf8');
+  const raw = savedText(`au-week-${week}`);
   const result = migrateState(JSON.parse(raw));
   if (!result.ok) throw Error(result.message);
   return result.state;

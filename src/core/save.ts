@@ -1,11 +1,8 @@
 import { awaitingCampReplay, CHALLENGE_REPLAY_PROBLEM, inconsistentChallengeReplay, parkedLeagueFixture } from '../systems/parkedLeagueFixture';
 import { leagueCareerStateProblem } from '../systems/leagueEntryValidation';
 import { repairClosedSeasonTrip } from '../systems/leagueTripRepair';
-import { migrateObservedProtection } from '../systems/cap';
-import { initialPlayerPopulation, installPlayerHistory } from '../systems/playerCareer';
-import { createOpenCupOffer } from '../systems/openCupEntry';
-import { prepareOpenCup } from '../systems/openCupCareer';
 import { prepareDivisionFinals } from '../systems/divisionCareer';
+import { prepareOpenCup } from '../systems/openCupCareer';
 import { hasExecutableCupRewards, reconcileMatchEffects, reconcileMatchIncome } from '../systems/matchIncome';
 import { currentRound } from './season';
 import { careerNamespace } from './storage/local';
@@ -25,23 +22,10 @@ import { currentCalendarFixtures, fixtureBridge, hasStructuralCalendar, recoverU
 // localStorage, or over a Map-backed fake a Node-env unit test injects. Every key
 // comes from src/core/storageKeys.ts, frozen whatever the game is called.
 
-import { fillCardOffers, identifyCardOffers } from '../systems/cardWeek';
-import { BOOSTER_CARD_SAVE_VERSION, CARD_PASS, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARD_SAVE_VERSION, cardDefById } from '../data/cards';
-import type { ActiveCard, CardHistoryEntry, CardOffer, CardWeekState, Fixture, GameState } from './state';
+import type { Fixture, GameState } from './state';
 import { reconcileRogueliteProfile } from './rogueliteProfile';
-import { divisionForClub } from '../data/competitionDivisions';
-import { LEGACY_CHALLENGE_RULE_VERSION } from '../data/individualChallengeRules';
-import { isCountedAcademyFixture } from '../data/roguelite';
-import { milestonesPassed } from '../data/supporters';
-import { savedSupporterCount } from '../systems/supporters';
-import { backfillCareerCompletion } from '../systems/careerScore';
-import { ACADEMY_CLUB_SAVE_VERSION, BOOT_DEAL_SAVE_VERSION, CAREER_SCORE_SAVE_VERSION, CLUB_LOOP_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION, COMPETITION_CAP_REWARD_SAVE_VERSION, FIXED_GROUNDS_SAVE_VERSION, GEAR_SAVE_VERSION, HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, LEAGUE_TITLE_PRIZE_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, MISSIONS_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION, SPONSORS_SAVE_VERSION, SUPPORTERS_SAVE_VERSION } from './saveVersions';
-import { hasBootDealFields, hasCompetitionCapRewardFields, hasEconomySinkFields, hasGearFields, hasLeagueTitlePrizeFields, hasMissionFields, hasSponsorFields, hasSupporterFields, hasTitleSquadFields, hasV33Fields, isCardWeek, isCardWeekV36, LEGACY_CARD_OFFER_SIZE, validDeckForWrite, validateInput, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
-import { emptyFinance, getState, hasCareer, openClubLoop, openGear, openMiniMissions, openMissions, openOutreach, openSponsors, openSupporters, SAVE_VERSION, setState, stateInstallation } from './state';
-import { fromLegacy, isTraitId, traitLevel, type TraitInstance } from '../data/traits';
-import { withRivalSquads } from '../systems/rivals';
-import { autoPick } from '../systems/lineup';
-import { DEFAULT_TACTICS } from '../match/league/presets';
+import { validDeckForWrite, validateCurrent, WEEKLY_IMPORT_NOTICE, type SaveRepair } from './saveValidation';
+import { getState, hasCareer, SAVE_GAME, SAVE_VERSION, setState, stateInstallation } from './state';
 import { bus } from './events';
 import { registerTickHook, TICK_ORDER, unregisterTickHook, weekHeld, activePaidCupCheckpoint, leagueIntervalSaveHeld, failedIntervalProblem, failedIntervalCheckpoint, type IntervalCheckpoint } from './time';
 import { clearLiveMatch, isLiveMatchRecord, savedCardsBelong, parseLiveMatch, LIVE_MATCH_EXPORT_FIELD, peelLiveMatchExport, readLiveMatch, writeLiveMatch } from '../systems/liveMatchRecord';
@@ -54,7 +38,6 @@ import { RENAME_UNSAVED_TEXT, keepGrandfathered } from '../commercial/demo';
 import { allPlayers, renameClubsPatch, renamePlayersPatch, validClubColors, type ClubEdit } from '../systems/rename';
 import { browserStorage, inCareerNamespace, LocalSaveStore, SaveWriteConflictError, type StorageLike } from './storage/local';
 import { checksumOf, nextMeta, parseMeta } from './storage/meta';
-import { placeSavedGrounds } from './groundsMigration';
 import { deliverFile } from './storage/native';
 import { confirmNativeClassicArchive, nativeCheckpointRequired } from './storage/nativeCheckpoint';
 import { canWriteSlot, releaseAllSlotWriterLeases, withSlotWriter } from './storage/writerSession';
@@ -114,11 +97,9 @@ function getStore(): LocalSaveStore | null {
 
 // ── Migration ────────────────────────────────────────────────────────────────
 //
-// v24 exception (Leon, 10 Nov 2026): new careers only. v28 (Leon, 15 Nov 2026)
-// is the finance boundary: saves at LAST_PRE_FINANCE_VERSION and earlier are
-// rejected before any of these historical steps can run. There is no converter
-// for old cash, wages or contracts. A later SAVE_VERSION bump migrates v28
-// careers with a normal step; it does not refuse them.
+// Saves start at version 1 here. Every save carries this game's mark (SAVE_GAME in
+// state.ts); one without it comes from another Big Coach game and is refused, never
+// converted, whatever its version says.
 //
 // HOW TO ADD A STATE CHANGE (e.g. new GameState fields):
 //   1. Bump SAVE_VERSION in state.ts (N → N+1) and update GameState + createNewGame.
@@ -130,9 +111,6 @@ function getStore(): LocalSaveStore | null {
 // v1 save passes through every step. Each step must be pure and only know about
 // its own version pair. Saves newer than SAVE_VERSION are refused, not touched.
 
-/** Saves at this version or earlier are pre-finance. The cutoff does not move when SAVE_VERSION does. */
-export const LAST_PRE_FINANCE_VERSION = 27;
-
 type RawState = Record<string, unknown>;
 
 interface MigrationStep {
@@ -141,457 +119,15 @@ interface MigrationStep {
   run(old: RawState): RawState;
 }
 
-type CardWeekV36 = Pick<CardWeekState, 'rng' | 'owed' | 'history' | 'cardPlayers' | 'cardTraits' | 'lastMatch'>
-  & { offer: Omit<CardOffer, 'kind' | 'grant' | 'seen' | 'keptCardIds'> | null };
+/** Empty at version 1. Every later change of shape appends one step. */
+export const MIGRATIONS: readonly MigrationStep[] = [];
 
-function migrateCardWeek(old: RawState): RawState {
-  if (old.cardWeek === undefined) return old;
-  if (!isCardWeekV36(old.cardWeek)) throw new Error('Invalid v36 card week.');
-  const legacy = old.cardWeek as CardWeekV36;
-  const state = old as unknown as GameState;
-  const { offer, ...kept } = legacy;
-  const history = legacy.history.map((h): CardHistoryEntry => ({ ...h, action: h.cardId === CARD_PASS ? 'pass' : 'take' }));
-  // Preserve a resolved pick even if the old counter did not count it.
-  const waiting = Math.max(legacy.owed, offer ? 1 : 0);
-  const starterLeft = Math.min(waiting, Math.max(0, CARD_WEEK.STARTER_PICKS - history.length));
-  // v36 records the staff card ID and date, but no identity for the person
-  // hired. A paid hire can fill the same role later in the same season.
-  const cardTraits = legacy.cardTraits.map((entry) => {
-    const player = state.squad.find((p) => p.id === entry.playerId);
-    const level = player && traitLevel(player.traits, entry.trait);
-    return level ? { ...entry, level } : entry;
-  });
-  const grants = history.length + waiting;
-  return { ...old, cardWeek: fillCardOffers({ ...state, cardWeek: {
-    ...kept, starterLeft, owed: waiting - starterLeft, weeklyFatigue: {},
-    offers: offer ? [{ ...offer, kind: starterLeft > 0 ? 'starter' : 'match', keptCardIds: [] }] : [],
-    grants, seenGrant: 0, history, cardTraits, hand: [], active: [], decree: null,
-    rerolls: { season: state.season, week: state.week, count: 0 },
-    strikes: { season: state.season, count: 0, lossRun: 0, log: [] },
-  } }, LEGACY_CARD_OFFER_SIZE).cardWeek };
-}
-
-function migrateCardLevels(old: RawState): RawState {
-  if (!isCardWeek(old.cardWeek, 37)) return old;
-  const state = old as unknown as GameState;
-  const cw = state.cardWeek!;
-  const levels = new Map<string, ActiveCard>();
-  const played = cw.history.filter(h => h.action === 'play');
-  let recruit = Math.max(0, cw.cardPlayers.length - played.filter(entry => {
-    const kind = cardDefById(entry.cardId)?.kind;
-    return kind === 'player' || kind === 'dilemma';
-  }).length);
-  const plays = played.filter(h => h.cardId === 'setPlay');
-  // v37 recorded recruits in application order, but recorded no set-play identity.
-  // Attribute a play only when its history accounts for every owned play.
-  for (const entry of played) {
-    const def = cardDefById(entry.cardId);
-    let card: ActiveCard | undefined;
-    if (def?.kind === 'player' || def?.kind === 'dilemma') {
-      const playerId = cw.cardPlayers[recruit++];
-      if (playerId && state.squad.some(p => p.id === playerId)) {
-        card = { kind: def.kind, cardId: def.id, playerId, level: 1 };
-      }
-    }
-    if (def?.kind === 'cash') card = { kind: 'cash', cardId: def.id, level: 1 };
-    if (card) levels.set(card.cardId, card);
-  }
-  if (plays.length && plays.length === state.playbook.owned.length) {
-    levels.set('setPlay', { kind: 'setPlay', cardId: 'setPlay', playId: state.playbook.owned[plays.length - 1]!, level: 1 });
-  }
-  for (const entry of cw.cardTraits) {
-    const player = state.squad.find(p => p.id === entry.playerId);
-    const card = cardDefById(entry.trait);
-    const level = player && traitLevel(player.traits, entry.trait);
-    if (card?.kind === 'trait' && level) levels.set(card.id, { kind: 'trait', cardId: card.id, playerId: entry.playerId, level });
-  }
-  const added = [...levels.values()].filter(c => !cw.active.some(saved => saved.cardId === c.cardId));
-  // An older save can resume a parked match from this squad and playbook.
-  return { ...old, cardWeek: { ...cw, active: [...cw.active, ...added] } };
-}
-
-function migrateCardHires(old: RawState): RawState {
-  if (!Array.isArray(old.staff) || !old.cardWeek || typeof old.cardWeek !== 'object') return old;
-  const state = old as unknown as GameState;
-  const cw = state.cardWeek!;
-  if (!Array.isArray(cw.cardPlayers) || !isCardWeek({ ...cw, cardPlayers: [...new Set(cw.cardPlayers)] }, 38)) return old;
-  const staff = [...state.staff];
-  const active = cw.active.map((card): ActiveCard => {
-    if (card.kind !== 'staff') return card;
-    const { member } = card;
-    const wage = Math.round(member.wage * CARD_WEEK.STAFF_WAGE_FACTOR[card.level]);
-    // Level I waived the fee only. For higher levels the saved discount
-    // distinguishes the card hire from a full-wage paid replacement.
-    const matches = staff.flatMap((m, index) => m.role === member.role && m.speciality === member.speciality
-      && m.name === member.name && m.hiredSeason === member.hiredSeason
-      && (card.level === 1 || (wage < member.wage && m.wage === wage)) ? [index] : []);
-    if (matches.length !== 1) return card;
-    const index = matches[0]!;
-    const cardHireId = `legacy-card-hire:${card.cardId}`;
-    staff[index] = { ...staff[index]!, cardHireId };
-    return { ...card, member: { ...member, cardHireId } };
-  });
-  return { ...old, staff, cardWeek: { ...cw, active } };
-}
-
-function migrateCardPicks(old: RawState): RawState {
-  if (old.cardWeek === undefined) return old;
-  const cw = old.cardWeek as CardWeekState;
-  if (!Array.isArray(cw?.offers) || cw.offers.some(o => !Array.isArray(o?.cards) || o.cards.length > LEGACY_CARD_OFFER_SIZE)) {
-    throw new Error('Invalid saved card offers.');
-  }
-  // Older picks were spent in one action, so no waiting pick has used a keep.
-  return { ...old, cardWeek: { ...cw, offers: cw.offers.map(offer => ({ ...offer, keptCardIds: [] })) } };
-}
-
-export const MIGRATIONS: readonly MigrationStep[] = [
-  // v1 → v2: storage moved to save slots; the state shape itself is unchanged.
-  { from: 1, to: 2, run: (old) => ({ ...old }) },
-  // v2 → v3: settings.difficulty (GitHub #48). Existing saves play as Normal.
-  {
-    from: 2,
-    to: 3,
-    run: (old) => ({
-      ...old,
-      settings: { ...((old.settings as RawState | undefined) ?? {}), difficulty: 'normal' },
-    }),
-  },
-  // v3 → v4: player career tallies, join season and extended history (GitHub #46).
-  {
-    from: 3,
-    to: 4,
-    run: (old) => {
-      const season = typeof old.season === 'number' ? old.season : 1;
-      const fillPlayers = (list: unknown): unknown =>
-        Array.isArray(list)
-          ? list.map((p: RawState) => ({
-              ...p,
-              career: p.career ?? { games: 0, tries: 0, tackles: 0, lineBreaks: 0 },
-              joinedSeason: p.joinedSeason ?? season,
-            }))
-          : list;
-      return {
-        ...old,
-        squad: fillPlayers(old.squad),
-        freeAgents: fillPlayers(old.freeAgents),
-        history: Array.isArray(old.history)
-          ? old.history.map((h: RawState) => ({
-              wins: 0, losses: 0, draws: 0, pointsFor: 0, pointsAgainst: 0, ...h,
-            }))
-          : old.history,
-      };
-    },
-  },
-  // v4 → v5: board patience + objectives for the current season (GitHub #47).
-  // Old saves get sensible defaults; the board sets fresh goals next season.
-  {
-    from: 4,
-    to: 5,
-    run: (old) => {
-      const season = typeof old.season === 'number' ? old.season : 1;
-      return {
-        ...old,
-        boardPatience: old.boardPatience ?? 5,
-        objectives: old.objectives ?? [
-          { id: `s${season}-finals`, kind: 'finals', text: 'Finish in the top 8', target: 8, status: 'pending' },
-          { id: `s${season}-solvent`, kind: 'solvent', text: 'Finish the season with cash in the bank', target: 0, status: 'pending' },
-        ],
-      };
-    },
-  },
-  // v5 → v6: traits become levelled instances { id, level } (BAK-208 §3). Old
-  // names map to level I; hardMan was renamed hitman; unknown names are dropped.
-  {
-    from: 5,
-    to: 6,
-    run: (old) => {
-      const fillPlayers = (list: unknown): unknown =>
-        Array.isArray(list)
-          ? list.map((p: RawState) => ({ ...p, traits: migrateTraits(p.traits) }))
-          : list;
-      return { ...old, squad: fillPlayers(old.squad), freeAgents: fillPlayers(old.freeAgents) };
-    },
-  },
-  // v6 → v7: the random events deck (GitHub #75). Old saves start with an empty
-  // deck whose stream is derived from the save's rngSeed.
-  {
-    from: 6,
-    to: 7,
-    run: (old) => ({
-      ...old,
-      eventDeck: old.eventDeck ?? {
-        rng: ((typeof old.rngSeed === 'number' ? old.rngSeed : 1) ^ 0x9e3779b9) >>> 0,
-        pending: [], cooldowns: {}, lastDrawn: 0, modifiers: [],
-      },
-    }),
-  },
-  // v7 → v8: rival clubs get real squads (GitHub #74), generated to match each
-  // club's current strength and seeded per club from the save's rngSeed.
-  // (Uses the live generator: a later Player change must keep its own step.)
-  {
-    from: 7,
-    to: 8,
-    run: (old) => {
-      const league = old.league as RawState | undefined;
-      if (!league || !Array.isArray(league.clubs)) return { ...old };
-      const seed = typeof old.rngSeed === 'number' ? old.rngSeed : 1;
-      return { ...old, league: { ...league, clubs: withRivalSquads(league.clubs as GameState['league']['clubs'], seed) } };
-    },
-  },
-  // v8 → v9: optional GameState.kit (GitHub #79). Old saves have no design, which
-  // keeps the look derived from their club colours, so nothing is filled in.
-  { from: 8, to: 9, run: (old) => ({ ...old }) },
-  // v9 → v10: GameState.finance, the club's books by season (N6, #172). An old
-  // save starts with nothing booked for the season it is in.
-  { from: 9, to: 10, run: (old) => ({ ...old, finance: [emptyFinance(typeof old.season === 'number' ? old.season : 1)] }) },
-  // v10 → v11: GameState.lineup, the coach's nine and bench (GitHub #69). An old
-  // save gets today's auto pick: the side teamSheetFromSquad was already fielding.
-  { from: 10, to: 11, run: (old) => ({ ...old, lineup: old.lineup ?? autoPick(Array.isArray(old.squad) ? (old.squad as GameState['squad']) : []) }) },
-  // v11 → v12: the season review (N7, #190): SeasonRecord.review and the
-  // player-of-the-match tally, GameState.potmTally. Both optional, so an old
-  // save's past seasons simply have no review to reopen and the tally starts
-  // with the next award; nothing is filled in.
-  { from: 11, to: 12, run: (old) => ({ ...old }) },
-  // v12 → v13: settings.liveRivals, rival-v-rival matches on the live sim (N9.2).
-  // Optional and off when absent, so an old save keeps the cheap rival sim.
-  { from: 12, to: 13, run: (old) => ({ ...old }) },
-  // v13 → v14: Lineup.tactics, the coach's attack and defence presets (N11). An old
-  // save plays Balanced / Slide, as it always has.
-  {
-    from: 13,
-    to: 14,
-    run: (old) => {
-      const lineup = old.lineup as Partial<GameState['lineup']> | undefined;
-      return lineup ? { ...old, lineup: { ...lineup, tactics: lineup.tactics ?? { ...DEFAULT_TACTICS } } } : { ...old };
-    },
-  },
-  // v14 → v15 (N11): the coach picks a goal-kicker and a captain. An older save
-  // leaves both to the default: the best-kicking half and the smartest starter.
-  {
-    from: 14,
-    to: 15,
-    run: (old) => {
-      const lineup = old.lineup as Partial<GameState['lineup']> | undefined;
-      return lineup ? { ...old, lineup: { ...lineup, kicker: lineup.kicker ?? null, captain: lineup.captain ?? null } } : { ...old };
-    },
-  },
-  // v15 → v16 (N11): a squad training focus. An older save trains Balanced, as it always has.
-  { from: 15, to: 16, run: (old) => ({ ...old, training: { focus: 'balanced' } }) },
-  // v16 → v17: the books' thirteenth line, `overhead`, the club's running costs
-  // (N12.3). Every season an old save has booked paid none: it gets 0.
-  {
-    from: 16,
-    to: 17,
-    run: (old) => (Array.isArray(old.finance)
-      ? { ...old, finance: (old.finance as RawState[]).map((e) => ({ ...e, overhead: typeof e.overhead === 'number' ? e.overhead : 0 })) }
-      : { ...old }),
-  },
-  // v17 → v18 (N14.3): the board loan. An older save owes the board nothing.
-  { from: 17, to: 18, run: (old) => ({ ...old, boardLoan: { owed: 0 } }) },
-  // v18 → v19 (N14.5): staff. An older save has hired nobody.
-  { from: 18, to: 19, run: (old) => ({ ...old, staff: [] }) },
-  // v19 → v20: the legacy playbackSpeed setting is optional.
-  { from: 19, to: 20, run: (old) => ({ ...old }) },
-  // v20 → v21: bans and event-chain flags (#324, #325). An old save has nobody
-  // suspended and no follow-up waiting. suspendedWeeks stays optional in play
-  // (absent means 0); filling 0 keeps a migrated squad explicit.
-  {
-    from: 20,
-    to: 21,
-    run: (old) => {
-      const fill = (list: unknown): unknown =>
-        Array.isArray(list)
-          ? list.map((p: RawState) => ({ ...p, suspendedWeeks: typeof p.suspendedWeeks === 'number' ? p.suspendedWeeks : 0 }))
-          : list;
-      const league = old.league as RawState | undefined;
-      const deck = (old.eventDeck as RawState | undefined) ?? {};
-      return {
-        ...old,
-        squad: fill(old.squad),
-        freeAgents: fill(old.freeAgents),
-        ...(league
-          ? {
-              league: {
-                ...league,
-                clubs: Array.isArray(league.clubs)
-                  ? league.clubs.map((c: RawState) => ({
-                      ...c,
-                      ...(Array.isArray(c.squad) ? { squad: fill(c.squad) } : {}),
-                    }))
-                  : league.clubs,
-              },
-            }
-          : {}),
-        eventDeck: { ...deck, flags: Array.isArray(deck.flags) ? deck.flags : [] },
-      };
-    },
-  },
-  // v21 → v22: rivals learn only from league plans actually played (#469).
-  { from: 21, to: 22, run: (old) => ({ ...old, recentPlans: [] }) },
-  // v22 → v23 (#326): set plays. An older save has bought none and takes none into a match.
-  {
-    from: 22,
-    to: 23,
-    run: (old) => {
-      const lineup = old.lineup as RawState | undefined;
-      return { ...old, playbook: { owned: [] }, ...(lineup && typeof lineup === 'object' ? { lineup: { ...lineup, plays: [] } } : {}) };
-    },
-  },
-  // v24 → v25 (#570): optional competition metadata. Existing careers retain
-  // their league, people, RNG and absent metadata; no pyramid is constructed.
-  { from: 24, to: 25, run: (old) => ({ ...old }) },
-  // v26 adds explicit developer-only calendar activation; supported careers stay dormant.
-  { from: 25, to: 26, run: (old) => ({ ...old }) },
-  // v27 records optional regional world membership; existing careers retain it absent.
-  { from: 26, to: 27, run: (old) => ({ ...old }) },
-  // v30 preserves all people and observes current owners; no historical clubs are invented.
-  { from: 29, to: 30, run: old => {
-    const state = old as unknown as GameState;
-    const squad = state.squad.map(p => installPlayerHistory(p, state.clubId, state, 'observed'));
-    const freeAgents = state.freeAgents.map(p => installPlayerHistory(p, 'unsigned', state, 'observed'));
-    const league = { ...state.league, clubs: state.league.clubs.map(c => c.squad
-      ? { ...c, squad: c.squad.map(p => installPlayerHistory(p, c.id, state, 'observed')) } : c) };
-    return { ...old, squad, freeAgents, league, playerPopulation: initialPlayerPopulation({ ...state, squad, freeAgents, league }) };
-  } },
-  // v29 starts receipt-backed income without retroactive claims on v28 results.
-  { from: 28, to: 29, run: old => ({ ...old, matchIncome: [] }) },
-  // v31 adds optional progression; no historical titles or entry are inferred.
-  { from: 30, to: 31, run: old => ({ ...old }) },
-  { from: 32, to: 33, run: old => ({...old, competitionRewards: []}) },
-  // Absence of assignment records means the club has never booked a place.
-  { from: 33, to: 34, run: old => old },
-  { from: 34, to: 35, run: old => old },
-  // v36 adds the optional card week (#846): absent keeps a career as it was.
-  { from: 35, to: 36, run: old => old },
-  { from: 36, to: 37, run: migrateCardWeek },
-  { from: 37, to: 38, run: migrateCardLevels },
-  { from: 38, to: 39, run: migrateCardHires },
-  { from: 39, to: 40, run: migrateCardPicks },
-  { from: 40, to: 41, run: old => isCardWeek(old.cardWeek, 40)
-    ? { ...old, cardWeek: { ...old.cardWeek as CardWeekState, weeklyFatigue: {} } }
-    : old },
-  // v42 adds recovery faces to the existing saved offer and hand. Old cards are kept verbatim.
-  { from: 41, to: 42, run: old => old },
-  // Existing hires begin counting from their next League match; historical hires have no recorded match date.
-  { from: 42, to: 43, run: old => old },
-  // Card Week now uses its saved facility ledger for blueprints. An absent ledger already meant all open.
-  { from: 43, to: 44, run: old => {
-    const state = old as unknown as GameState;
-    const unlocks = state.unlocks;
-    if (!state.cardWeek || !Array.isArray(unlocks?.facilities) || !Array.isArray(state.facilities)) return old;
-    const built = new Set(state.facilities.flatMap(f => f?.defId ? [f.defId] : []));
-    const missing = [...built].filter(id => !unlocks.facilities.includes(id));
-    return missing.length ? { ...old, unlocks: { ...unlocks, facilities: [...unlocks.facilities, ...missing] } } : old;
-  } },
-  // v45 adds Cap boost to saved picks and hands. Existing cards and cap accounts carry over.
-  { from: 44, to: 45, run: old => old },
-  // v32 snapshots the agreement observed under v31 ID-only protection.
-  // Already recorded exact terms keep their provenance, including queued terms.
-  { from: 31, to: 32, run: old => {
-    const state = old as unknown as GameState;
-    return { ...old, capAccount: migrateObservedProtection(state.squad, state.capAccount, state.season),
-      league: { ...state.league, clubs: state.league.clubs.map(c => c.squad && c.capAccount
-        ? { ...c, capAccount: migrateObservedProtection(c.squad, c.capAccount, state.season) } : c) } };
-  } },
-  // Existing cards keep their saved faces. Assistant Coaches start counting at the next League match.
-  { from: 45, to: 46, run: old => old },
-  // Existing careers have no staged boosts. Analysts start counting at the next League match.
-  { from: 46, to: 47, run: old => old },
-  // Existing picks and hands carry over. Older careers have no running sponsor deal.
-  { from: 47, to: 48, run: old => old },
-  // Older careers carry over their existing reward receipts as written.
-  { from: COMPETITION_CAP_REWARD_SAVE_VERSION - 1, to: COMPETITION_CAP_REWARD_SAVE_VERSION, run: old => old },
-  { from: LEAGUE_TITLE_PRIZE_SAVE_VERSION - 1, to: LEAGUE_TITLE_PRIZE_SAVE_VERSION, run(old) {
-    const c = old.competitions;
-    if (!c || typeof c !== 'object' || Array.isArray(c) || !('leagueCareer' in c) || typeof old.season !== 'number') return old;
-    const progress = c.leagueCareer;
-    if (!progress || typeof progress !== 'object' || Array.isArray(progress) || !('phase' in progress)) return old;
-    // An already closed year keeps its sporting history and the original prize
-    // total. An active or initial year uses the rule when the final interval closes.
-    const titlePrizeStartSeason = old.season + (progress.phase === 'next-season-choice' ? 1 : 0);
-    return titlePrizeStartSeason === 1 ? old : { ...old, competitions: { ...c, leagueCareer: { ...progress, titlePrizeStartSeason } } };
-  } },
-  { from: ROGUELITE_OPENING_SAVE_VERSION - 1, to: ROGUELITE_OPENING_SAVE_VERSION, run: old => old },
-  // Nothing banked, and the slot the career is on counts as paid, so the first
-  // payout is the next slot to settle. From v51: 52 was never used.
-  { from: ROGUELITE_OPENING_SAVE_VERSION, to: CLUB_LOOP_SAVE_VERSION, run(old) {
-    const c = old.competitions;
-    const calendar = c && typeof c === 'object' && !Array.isArray(c) && 'calendar' in c ? c.calendar : undefined;
-    const elapsed = calendar && typeof calendar === 'object' && 'elapsedIntervals' in calendar ? calendar.elapsedIntervals : 0;
-    return { ...old, clubLoop: openClubLoop(old.season as number, elapsed as number) };
-  } },
-  { from: CLUB_LOOP_SAVE_VERSION, to: MICK_DERBY_SAVE_VERSION, run: old => old },
-  { from: MICK_DERBY_SAVE_VERSION, to: ACADEMY_CLUB_SAVE_VERSION, run(old) {
-    if (!old.roguelite) return old;
-    const state = old as unknown as GameState;
-    const competitions = state.competitions;
-    const membership = competitions?.world && divisionForClub(competitions.world, competitions.instances, state.clubId);
-    const playedLocal = membership && membership.division.id === competitions?.world?.profile.startingDivisionId
-      && membership.instance.fixtures.some(fixture => isCountedAcademyFixture(membership.instance, fixture, state.clubId));
-    const missedEvidence = competitions?.leagueCareer?.phase === 'next-season-choice' || !!playedLocal;
-    return { ...old, roguelite: { ...state.roguelite, startingClub: 'local', academyStarts: [],
-      academyStartsFromSeason: state.season + Number(missedEvidence) } };
-  } },
-  // No offers, nothing out, an empty log and no refreshes used this season. Nobody
-  // is sent anywhere and nothing is offered until the next slot settles.
-  { from: ACADEMY_CLUB_SAVE_VERSION, to: MISSIONS_SAVE_VERSION, run(old) {
-    const loop = old.clubLoop;
-    if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
-    return { ...old, clubLoop: { ...loop, missions: openMissions(), recruitRefresh: { season: old.season, used: 0 } } };
-  } },
-  // An empty kit bag. Wins and injuries from before gear existed hand out nothing.
-  { from: MISSIONS_SAVE_VERSION, to: GEAR_SAVE_VERSION, run(old) {
-    const loop = old.clubLoop;
-    if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
-    return { ...old, clubLoop: { ...loop, gear: openGear(old.season as number) } };
-  } },
-  // Nothing signed, no bar started, every quest at 0. A Physio Centre already placed
-  // completes its quest at the next settled slot; earlier outreach days are not counted.
-  { from: GEAR_SAVE_VERSION, to: SPONSORS_SAVE_VERSION, run(old) {
-    const loop = old.clubLoop;
-    if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
-    return { ...old, clubLoop: { ...loop, sponsors: openSponsors() } };
-  } },
-  // Every milestone the count already passes is marked reached, with no gift paid;
-  // the season started at the count now; no outreach has run. Snags stay as saved.
-  { from: SPONSORS_SAVE_VERSION, to: SUPPORTERS_SAVE_VERSION, run(old) {
-    const loop = old.clubLoop;
-    if (!loop || typeof loop !== 'object' || Array.isArray(loop)) return old;
-    const count = savedSupporterCount(typeof old.reputation === 'number' ? old.reputation : 30);
-    return { ...old, clubLoop: { ...loop, supporters: { ...openSupporters(count), reached: milestonesPassed(count) }, outreach: openOutreach() } };
-  } },
-  // Old match receipts stay as paid. Only a newly settled fixture can earn a boot deal.
-  { from: SUPPORTERS_SAVE_VERSION, to: BOOT_DEAL_SAVE_VERSION, run: old => old },
-  // Move and credit existing facilities only after the source career has passed validation.
-  { from: BOOT_DEAL_SAVE_VERSION, to: FIXED_GROUNDS_SAVE_VERSION, run: old => old },
-  { from: FIXED_GROUNDS_SAVE_VERSION, to: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, run: old => old },
-  // Once the old League save passes validation, backfill its first saved Series win.
-  { from: HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION, to: CAREER_SCORE_SAVE_VERSION, run: old => old },
-  // No old decision, season total or roster can prove an invitation or a start.
-  { from: CAREER_SCORE_SAVE_VERSION, to: MINI_MISSIONS_SAVE_VERSION,
-    run: old => ({ ...old, miniMissions: openMiniMissions(old.season as number) }) },
-  { from: MINI_MISSIONS_SAVE_VERSION, to: ECONOMY_SINKS_SAVE_VERSION, run(old) {
-    const loop = (old as unknown as GameState).clubLoop;
-    if (!Array.isArray(loop?.sponsors?.signed)) return old;
-    const renewed = Object.fromEntries(loop.sponsors.signed.map(id => [id, old.season]));
-    return { ...old, clubLoop: { ...loop, sponsors: { ...loop.sponsors, renewed },
-      camp: { season: old.season, used: 0, startedAt: null } } };
-  } },
-  // Nothing in an older save proves who was at the club for a past title, so none is given a squad.
-  { from: ECONOMY_SINKS_SAVE_VERSION, to: TITLE_SQUAD_SAVE_VERSION, run: old => old },
-];
-
-/** Old string traits → instances; instances already in the new shape pass through. */
-function migrateTraits(traits: unknown): TraitInstance[] {
-  if (!Array.isArray(traits)) return [];
-  const legacy = traits.filter((t): t is string => typeof t === 'string');
-  const kept = traits.filter((t): t is TraitInstance => !!t && typeof t === 'object' && isTraitId(String((t as TraitInstance).id)));
-  return [...kept.map((t) => ({ id: t.id, level: ([1, 2, 3] as const).includes(t.level) ? t.level : 1 })), ...fromLegacy(legacy)];
-}
+/** What a save from another Big Coach game is told, on import and in a slot. */
+export const OTHER_GAME_TEXT = 'This career belongs to another Big Coach game, and its players only know that code. It is safe where it came from. Start a new club to play footy here.';
 
 export type MigrateResult =
   | { ok: true; outcome: 'valid' | 'repaired'; state: GameState; repairs: SaveRepair[] }
-  | { ok: false; outcome: 'unrecoverable' | 'unsupported'; reason: 'corrupt' | 'future'; message: string };
+  | { ok: false; outcome: 'unrecoverable' | 'unsupported'; reason: 'corrupt' | 'future' | 'foreign'; message: string };
 
 /**
  * Upgrade a parsed save to the current version, one step at a time, then
@@ -599,20 +135,7 @@ export type MigrateResult =
  * Future-version saves are refused with a clear message (reason 'future').
  */
 export function migrateState(raw: unknown): MigrateResult {
-  try {
-    const result = migrateChecked(raw);
-    if (!result.ok) return result;
-    const layout = placeSavedGrounds(result.state);
-    if (layout.state === result.state) return result;
-    return {
-      ok: true, outcome: 'repaired', state: layout.state,
-      repairs: [...result.repairs, {
-        field: 'facilities', problem: 'Previous grounds layout', repair: 'Assigned fixed plots',
-        rationale: 'Kept facility levels and returned the recorded investment in duplicate buildings.',
-        notification: 'Your facilities have moved to fixed plots. The original save has been kept in recovery.',
-      }],
-    };
-  }
+  try { return migrateChecked(raw); }
   catch { return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'Save could not be migrated.' }; }
 }
 
@@ -625,6 +148,8 @@ function migrateChecked(raw: unknown): MigrateResult {
   if (typeof declared !== 'number' || !Number.isInteger(declared) || declared < 1) {
     return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'Save has no valid version.' };
   }
+  // Before the version: another game counts its own versions.
+  if (cur.game !== SAVE_GAME) return { ok: false, outcome: 'unsupported', reason: 'foreign', message: OTHER_GAME_TEXT };
   let version: number = declared;
   if (version > SAVE_VERSION) {
     return {
@@ -633,101 +158,6 @@ function migrateChecked(raw: unknown): MigrateResult {
       message: `This save is from a newer version of ${BRAND.name} (save v${version}, this game supports v${SAVE_VERSION}). Update the game to load it.`,
     };
   }
-  // Pre-finance careers are kept and are not converted. v28 and later migrate.
-  if ('individualChallenges' in cur || (version < 35 && cur.competitions && typeof cur.competitions === 'object' && 'individualChallenges' in cur.competitions))
-    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid individual challenge data for this save format.'};
-  if (version < CAREER_SCORE_SAVE_VERSION && 'careerCompletion' in cur)
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a career score from a later format.'};
-  if (version < MICK_DERBY_SAVE_VERSION && cur.roguelite && typeof cur.roguelite === 'object' && 'mick' in cur.roguelite)
-    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid derby camp data for this save format.'};
-  if (version < ROGUELITE_OPENING_SAVE_VERSION && 'roguelite' in cur)
-    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid roguelite data for this save format.'};
-  if (version < 36 && 'cardWeek' in cur)
-    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'Invalid card week data for this save format.'};
-  if (version <= LAST_PRE_FINANCE_VERSION) {
-    return { ok: false, outcome: 'unrecoverable', reason: 'corrupt',
-      message: `This save is from an older version of ${BRAND.name} (save v${version}). Please start a new career. Your original save has been kept.` };
-  }
-  if (version <= 32 && hasV33Fields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains Open Cup data from a later format.'};
-  if (version < COMPETITION_CAP_REWARD_SAVE_VERSION && hasCompetitionCapRewardFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains competition cap rewards from a later format.'};
-  if (version < LEAGUE_TITLE_PRIZE_SAVE_VERSION && hasLeagueTitlePrizeFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a League title prize from a later format.'};
-  if (version < CLUB_LOOP_SAVE_VERSION && 'clubLoop' in cur)
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains club loop balances from a later format.'};
-  if (version < MISSIONS_SAVE_VERSION && hasMissionFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains missions or the scouts\' count from a later format.'};
-  if (version < GEAR_SAVE_VERSION && hasGearFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a kit bag from a later format.'};
-  if (version < SPONSORS_SAVE_VERSION && hasSponsorFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains named sponsors from a later format.'};
-  if (version < SUPPORTERS_SAVE_VERSION && hasSupporterFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains supporter milestones or outreach days from a later format.'};
-  if (version < BOOT_DEAL_SAVE_VERSION && hasBootDealFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a boot deal from a later format.'};
-  if (version < MINI_MISSIONS_SAVE_VERSION && 'miniMissions' in cur)
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains goals from a later format.'};
-  if (version < ECONOMY_SINKS_SAVE_VERSION && hasEconomySinkFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains sponsor renewals or camp data from a later format.'};
-  if (version < TITLE_SQUAD_SAVE_VERSION && hasTitleSquadFields(cur))
-    return {ok:false, outcome:'unrecoverable', reason:'corrupt', message:'The save contains a title-winning squad from a later format.'};
-  const competitions = cur.competitions;
-  if (version <= 33 && ('assignments' in cur || competitions && typeof competitions === 'object' && 'assignments' in competitions))
-    return {ok:false,outcome:'unrecoverable',reason:'corrupt',message:'The save contains assignment data from a later format.'};
-  if (competitions && typeof competitions === 'object' && 'leagueCareer' in competitions) {
-    let state = cur as unknown as GameState;
-    const challenges = state.competitions?.individualChallenges;
-    if (version < HEAD_TO_HEAD_CHALLENGE_SAVE_VERSION && Array.isArray(challenges) && challenges.some(record =>
-      record?.contest && record.contest.engineVersion !== LEGACY_CHALLENGE_RULE_VERSION))
-      return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: 'This save format predates head-to-head contest rules.' };
-    if (version === 32) state = createOpenCupOffer({...structuredClone(state),version:SAVE_VERSION,competitionRewards:[]});
-    if (version === 33 || version === 34 || version === 35) state = {...state,version:SAVE_VERSION};
-    for (const step of MIGRATIONS.filter(m => m.from >= Math.max(36, version))) {
-      state = { ...step.run(state as unknown as RawState), version: step.to } as unknown as GameState;
-    }
-    const repairs: SaveRepair[] = [];
-    const cards = state.cardWeek;
-    if (version === 38 && cards && Array.isArray(cards.cardPlayers)) {
-      // Earlier v38 builds could record the same recruit twice when he returned via a steal.
-      const cardPlayers = [...new Set(cards.cardPlayers)];
-      if (cardPlayers.length < cards.cardPlayers.length) {
-        state = { ...state, cardWeek: { ...cards, cardPlayers } };
-        repairs.push({
-          field: 'cardWeek.cardPlayers', problem: 'Repeated recruit ID', repair: 'Kept one marker per recruit',
-          rationale: 'A returning recruit retains the same player ID.',
-          notification: 'Card recruits repaired. The original save has been kept in recovery.',
-        });
-      }
-    }
-    const problem = leagueCareerStateProblem(state);
-    // #837: a trip answered at the league choice. Kept only if the repaired career passes every check.
-    const trip = problem ? repairClosedSeasonTrip(state) : null;
-    const finishLoading = (loaded: GameState): GameState => {
-      if (loaded.cardWeek) return { ...loaded, cardWeek: identifyCardOffers(loaded.cardWeek) };
-      return version < CAREER_SCORE_SAVE_VERSION ? backfillCareerCompletion(loaded) : loaded;
-    };
-    const repairedTrip = trip && !leagueCareerStateProblem(trip.state) ? trip : null;
-    // Check the declared format before allowing the fields introduced by these migrations.
-    // The trip repair can make a previous save valid in its original format.
-    if ([TRAINING_CARD_SAVE_VERSION - 1, BOOSTER_CARD_SAVE_VERSION - 1, SPONSOR_CARD_SAVE_VERSION - 1].includes(version)
-      && (!problem || repairedTrip)) {
-      const candidate = repairedTrip?.state ?? state;
-      // The raw-source guard above already rejected a cutoff declared in an old
-      // format. Keep migration-generated fields out of the source recheck.
-      const { titlePrizeStartSeason: _cutoff, ...legacyProgress } = candidate.competitions!.leagueCareer!;
-      const { clubLoop: _clubLoop, miniMissions: _miniMissions, ...legacy } = candidate;
-      const previous = { ...legacy, version, competitions: { ...candidate.competitions!, leagueCareer: legacyProgress } };
-      const invalid = validateInput(previous, version);
-      if (invalid) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: invalid };
-    }
-    if (repairedTrip) return { ok: true, outcome: 'repaired', state: finishLoading(repairedTrip.state), repairs: [...repairs, repairedTrip.repair] };
-    return problem ? { ok: false, outcome: problem.reason === 'unsupported' ? 'unsupported' : 'unrecoverable',
-      reason: 'corrupt', message: problem.message }
-      : { ok: true, outcome: repairs.length ? 'repaired' : 'valid', state: finishLoading(state), repairs };
-  }
-  const inputProblem = validateInput(cur, version);
-  if (inputProblem) return { ok: false, outcome: 'unrecoverable', reason: 'corrupt', message: inputProblem };
   while (version < SAVE_VERSION) {
     const step = MIGRATIONS.find((m) => m.from === version);
     if (!step) {
@@ -735,6 +165,17 @@ function migrateChecked(raw: unknown): MigrateResult {
     }
     cur = { ...step.run(cur), version: step.to };
     version = step.to;
+  }
+  const competitions = cur.competitions;
+  if (competitions && typeof competitions === 'object' && 'leagueCareer' in competitions) {
+    const state = cur as unknown as GameState;
+    const problem = leagueCareerStateProblem(state);
+    // #837: a trip answered at the league choice. Kept only if the repaired career passes every check.
+    const trip = problem ? repairClosedSeasonTrip(state) : null;
+    if (trip && !leagueCareerStateProblem(trip.state)) return { ok: true, outcome: 'repaired', state: trip.state, repairs: [trip.repair] };
+    return problem ? { ok: false, outcome: problem.reason === 'unsupported' ? 'unsupported' : 'unrecoverable',
+      reason: 'corrupt', message: problem.message }
+      : { ok: true, outcome: 'valid', state, repairs: [] };
   }
   const checked = validateCurrent(cur);
   return checked.ok
@@ -786,7 +227,7 @@ export function setActiveSlot(slot: number): void {
   activeSlot = slot;
 }
 
-export type SlotStatus = 'empty' | 'ok' | 'future' | 'corrupt';
+export type SlotStatus = 'empty' | 'ok' | 'future' | 'foreign' | 'corrupt';
 
 export interface SlotSummary {
   careerScore?: number;
@@ -804,7 +245,7 @@ export interface SlotSummary {
   pack?: 'uk';
   /** A retired Classic career that shares its slot with League data (#819): occupied, never continued. */
   classic?: true;
-  /** Human-readable reason for 'future' / 'corrupt'. */
+  /** Human-readable reason for 'future' / 'foreign' / 'corrupt'. */
   message?: string;
 }
 
@@ -1252,7 +693,7 @@ function saveActiveSlot(state: GameState, skipIdentical: boolean): void {
 export type LoadResult =
   | { status: 'empty' }
   | { status: 'ok'; outcome: 'valid' | 'repaired'; state: GameState; repairs: SaveRepair[] }
-  | { status: 'corrupt' | 'future'; outcome: 'unrecoverable' | 'unsupported'; message: string };
+  | { status: 'corrupt' | 'future' | 'foreign'; outcome: 'unrecoverable' | 'unsupported'; message: string };
 
 /** Retry only from the durable active slot. */
 export function retryRogueliteProfile(): boolean {
@@ -1371,8 +812,8 @@ function captureSlotDetailed(slot: number, original?: string | null): InspectedS
     const decoded = decodeSave(raw);
     const result = classifySlot(store, slot, raw, decoded);
     // #1663: a save that is there but cannot be used. Empty and repaired-and-loaded are not failures.
-    if (result.status === 'corrupt' || result.status === 'future')
-      noteSaveFailure({ operation: 'save_load', code: result.status === 'future' ? 'unsupported' : 'corrupt' });
+    if (result.status !== 'empty' && result.status !== 'ok')
+      noteSaveFailure({ operation: 'save_load', code: result.status === 'corrupt' ? 'corrupt' : 'unsupported' });
     return { raw, source: decoded.source, result };
   } catch {
     noteSaveFailure({ operation: 'save_load', code: 'unreadable' });
@@ -1858,6 +1299,12 @@ export function importSave(text: string): MigrateResult {
   return parseSave(text);
 }
 
+/** True for a save file written by another Big Coach game. */
+export function isOtherGameSave(text: string): boolean {
+  const read = importSave(text);
+  return !read.ok && read.reason === 'foreign';
+}
+
 // ── Names file (#398) ───────────────────────────────────────────────────────
 // Every player's and club's name in a career, as a small JSON file the player
 // keeps and applies to another save of the same career (ids match). Local only:
@@ -2046,9 +1493,9 @@ function prepareSaveImport(text: string, slot: number, leaseValid: () => boolean
   // Record shape is validated here; absent/malformed engine identities remain
   // eligible for matchday's week-start restart after the career is installed.
   const peeled = peelLiveMatchExport(text);
-  if (peeled.bad) return { ok: false, message: 'the match in this file could not be read.' };
   const res = importSave(peeled.text);
   if (!res.ok) return res;
+  if (peeled.bad) return { ok: false, message: 'the match in this file could not be read.' };
   if (isClassicSave(peeled.text)) return { ok: false, message: CLASSIC_RETIRED_TEXT };
   if (peeled.live && !savedCardsBelong(peeled.live, res.state)) return { ok: false, message: 'This match uses cards from a different career.' };
   if (inconsistentChallengeReplay(res.state,peeled.live)) return {ok:false,message:CHALLENGE_REPLAY_PROBLEM};
@@ -2144,9 +1591,14 @@ export function importIntoSlotForPlayer(text: string, slot: number, showWeeklyNo
   return res instanceof Promise ? res.then(finish) : finish(res);
 }
 
+/** A refusal that already says what to do stands alone; the rest say the import failed. */
+export function importRefusalText(message: string): string {
+  return message === OTHER_GAME_TEXT || message === CLASSIC_RETIRED_TEXT ? message : `Import failed: ${message}`;
+}
+
 function reportImportedSave(res: ImportResult, slot: number): GameState | null {
   if (!res.ok) {
-    if (res.message) bus.emit('ui:notify', { text: res.message === CLASSIC_RETIRED_TEXT ? CLASSIC_RETIRED_TEXT : `Import failed: ${res.message}`, kind: 'danger' });
+    if (res.message) bus.emit('ui:notify', { text: importRefusalText(res.message), kind: 'danger' });
     return null;
   }
   bus.emit('ui:notify', { text: res.repairs.length ? res.repairs[0]!.notification : `Save imported into slot ${slot}`, kind: 'success' });

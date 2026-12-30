@@ -1,6 +1,5 @@
 // tests/ui/screens/kitBag.test.ts — the Kit bag as Squad gear cards (#1105) on the stand-in DOM:
 // owned and unowned cards, the bar's Give and Take off, and what a locked card says.
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../../src/core/save';
@@ -12,8 +11,9 @@ import { GEAR, GEAR_IDS } from '../../../src/data/gear';
 import { grantGear } from '../../../src/systems/gear';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
+import { savedText } from '../../helpers/savedCareer';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = savedText('au-week-6');
 const bytes = new Map<string, string>();
 
 /** A saved week-6 League career with one Paddock and the bank given. */

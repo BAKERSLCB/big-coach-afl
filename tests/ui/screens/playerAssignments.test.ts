@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bus } from '../../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, setActiveSlot } from '../../../src/core/save';
@@ -9,8 +8,9 @@ import { openFixturesScreen } from '../../../src/ui/screens/fixtures';
 import { openLineupScreen } from '../../../src/ui/screens/lineup';
 import { playerPageModel, squadNumbers } from '../../../src/ui/screens/player';
 import { StubNode, stubDocument } from '../stubDom';
+import { savedText } from '../../helpers/savedCareer';
 
-const fixture = readFileSync(new URL('../../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8');
+const fixture = savedText('au-week-4');
 const bytes = new Map<string, string>();
 
 function install(input = fixture, slot = 1): void {
@@ -80,7 +80,7 @@ it('reviews the named cover, fixture and development before committing a camp bo
   const original = structuredClone(getState());
   const d = openCamp();
   const id = choosePlayer(d);
-  expect(d.words()).toMatch(/Week 5.*Bendigo Bellbirds/);
+  expect(d.words()).toMatch(/Week 5.*Bundaberg Cane Cutters/);
   expect(d.words()).toMatch(/Starter.*covers/i);
   expect(d.querySelector('[data-fatigue-event-preview]')).toBeNull();
   expect(d.words()).toMatch(/70 base XP.*expected/i);
@@ -91,13 +91,13 @@ it('reviews the named cover, fixture and development before committing a camp bo
   expect(getState().competitions?.assignments?.[0]).toMatchObject({ status: 'booked', booking: { participantId: id } });
 });
 
-it('shows the fresh camp entrant at zero for the returning League match through booking review', () => {
+it('shows a starter’s match and camp fatigue for the returning League match through booking review', () => {
   const state = getState();
   loadState({ ...state, cardWeek: newCardWeek(855) });
   const d = openCamp();
   const id = choosePlayer(d);
   const text = d.querySelector(`[data-fatigue-event-preview="${id}"]`)!.words();
-  expect(text).toMatch(/Fatigue 0 → 20 at the event\. Kicks off Round 2 v .+ on 0, at 100% energy\./);
+  expect(text).toMatch(/Fatigue 10 → 30 at the event\. Kicks off Round 6 v .+ on 10, at 96% energy\./);
   d.querySelector('[data-camp-review]')!.click();
   expect(d.querySelector(`[data-fatigue-event-preview="${id}"]`)!.words()).toBe(text);
   expect(d.querySelector('[data-camp-confirm]')?.getAttribute('aria-describedby')).toBe('nrl-booking-fatigue');
@@ -126,7 +126,7 @@ it('hides camp focus in manual mode and explains the automatic fallback', () => 
 
 
 it('does not show an offer when loading a legacy Week 5 save without a booking', () => {
-  install(readFileSync(new URL('../../fixtures/saves/v33-assignments/v33-au-week-5.json', import.meta.url), 'utf8'));
+  install(savedText('au-week-5'));
   const league = openFixturesScreen() as unknown as StubNode;
   expect(league.querySelector('[data-camp-card]')).toBeNull();
   expect(getState().competitions?.assignments ?? []).toEqual([]);

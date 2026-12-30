@@ -1,12 +1,11 @@
 // npx vite-node scripts/qa-player-assignments.ts [--pack au|uk] [--difficulty normal]
 //   [--role starter|bench|reserve] [--mode auto|saved-manual|qa-manual] [--out e2e-output/player-assignments]
 import './primeField';
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { runPlayerAssignmentQA, type AssignmentQAOptions } from '../src/qa/playerAssignments';
-import manifest from '../tests/fixtures/saves/v33-assignments/manifest.json';
+import { runPlayerAssignmentQA } from '../src/qa/playerAssignments';
+import { deepSquadText } from '../tests/helpers/savedCareer';
 
 const { values } = parseArgs({ options: {
   pack: { type: 'string' }, difficulty: { type: 'string' }, role: { type: 'string' }, mode: { type: 'string' },
@@ -31,20 +30,11 @@ if (!values.mode) {
   pairs.push(...manualChecks.filter(pair => packs.includes(pair.pack) && difficulties.includes(pair.difficulty) && roles.includes(pair.role)));
 }
 
-function sourceFor(pack: AssignmentQAOptions['pack']): AssignmentQAOptions['source'] {
-  const boundary = manifest.regions[pack].boundaries.find(item => item.week === 4);
-  if (!boundary) throw new Error(`missing immutable Week 4 capture for ${pack}`);
-  const { slot, rng_state: rngSeed } = boundary;
-  const original = readFileSync(new URL(`../tests/fixtures/saves/v33-assignments/${slot.filename}`, import.meta.url));
-  const sha256 = createHash('sha256').update(original).digest('hex');
-  if (sha256 !== slot.sha256 || original.length !== slot.bytes) throw new Error(`source capture changed: ${slot.filename}`);
-  return { text: original.toString('utf8'), filename: slot.filename, sha256, rngSeed,
-    commit: manifest.source_commit, careerSeed: manifest.career_seed };
-}
-
-const sources = new Map(packs.map(pack => [pack, sourceFor(pack)]));
 const results = [];
-for (const pair of pairs) results.push(await runPlayerAssignmentQA({ ...pair, source: sources.get(pair.pack)! }));
+for (const pair of pairs) {
+  const filename = `${pair.pack}-week-4`;
+  results.push(await runPlayerAssignmentQA({ ...pair, source: { filename, text: deepSquadText(filename) } }));
+}
 mkdirSync(values.out!, { recursive: true });
 writeFileSync(join(values.out!, 'report.json'), JSON.stringify(results, null, 2) + '\n');
 for (const result of results) {

@@ -1,12 +1,11 @@
 // tests/systems/kickerCaptain.test.ts — the goal-kicker and the captain (N11 item 4,
-// docs/plans/N10-N12.md): the coach names them on the Lineup screen (save v15),
+// docs/plans/N10-N12.md): the coach names them on the Lineup screen,
 // the sheet carries them (defaults: the best-kicking half, the smartest starter),
 // the kicker takes the conversions, penalty goals and field goals, and the
 // captain's Footy IQ and Hothead move the penalty call. A sheet that names
 // neither plays exactly as before.
 import { describe, it, expect } from 'vitest';
 import { createNewGame } from '../../src/core/state';
-import { migrateState } from '../../src/core/save';
 import { autoPick, resolveLineup, setCaptain, setKicker } from '../../src/systems/lineup';
 import { kickerAndCaptain, teamSheetFromSquad } from '../../src/match/league/sheets';
 import { runMatch } from '../../src/match/league/match';
@@ -46,7 +45,7 @@ describe('the goal-kicker and the captain (N11)', () => {
     expect(kickerAndCaptain(nine.filter((p) => p.position !== 'five-eighth' && p.position !== 'halfback')).kicker).toBe('fb');
   });
 
-  it('the lineup keeps the picks (tap again for the default); the sheet carries them; old saves require a new career', () => {
+  it('the lineup keeps the picks (tap again for the default); the sheet carries them', () => {
     const s = game();
     const lineup = autoPick(s.squad);
     expect(lineup.kicker).toBeNull();
@@ -60,11 +59,6 @@ describe('the goal-kicker and the captain (N11)', () => {
     expect(sheet).toMatchObject({ kicker: wing, captain: wing });
     // A man who has left the club goes back to the default.
     expect(resolveLineup(picked, s.squad.filter((p) => p.id !== wing)).lineup.kicker).toBeNull();
-    const { kicker: _k, captain: _c, ...v14Lineup } = s.lineup;
-    void _k;
-    void _c;
-    const res = migrateState({ ...s, version: 14, lineup: v14Lineup as never });
-    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
   });
 
   it('a sheet naming the slot-5 kicker and a neutral captain plays exactly as one naming neither', () => {

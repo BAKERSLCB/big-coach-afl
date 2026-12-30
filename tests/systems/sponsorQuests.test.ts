@@ -90,7 +90,7 @@ describe('win three league or finals matches', () => {
     } } };
     expect(sponsorQuestDone(won, 'winDerby')).toBe(true);
     expect(sponsorUnlocked(won, 'dummyHalfPizza')).toBe(true);
-    expect(validateInput(JSON.parse(JSON.stringify(won)), won.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(won)))).toBeNull();
   });
 
   it('counts nothing for a trial or a Cup tie regardless of opponent in a saved v1 year', async () => {

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { __setStorage, deleteSlotForPlayer, importSave, inspectSlots, retireClassicSaves, SLOT_COUNT, writeSlot } from '../../src/core/save';
 import { initLeague } from '../../src/systems/fixtures';
 import { createNewGame, SAVE_VERSION } from '../../src/core/state';
 import { LEGACY_SAVE_KEY, liveMatchKey, slotKey, saveMetaKey } from '../../src/core/storageKeys';
 import { LocalSaveStore, type StorageLike } from '../../src/core/storage/local';
 import { metaFor } from '../../src/core/storage/meta';
+import { savedText } from '../helpers/savedCareer';
 
 function fakeStorage(): StorageLike & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -17,9 +17,9 @@ let payloads: string[];
 
 function seedThree(matchingMeta: boolean): void {
   payloads = [];
-  const fixtures = ['v32-au-week-19', 'v32-uk-week-7', 'v32-au-active'];
+  const fixtures = ['au-week-19', 'uk-week-7', 'au-active'];
   for (let slot = 1; slot <= SLOT_COUNT; slot++) {
-    const imported = importSave(readFileSync(`tests/fixtures/saves/league-career/${fixtures[slot - 1]}.json`, 'utf8'));
+    const imported = importSave(savedText(fixtures[slot - 1]!));
     if (!imported.ok) throw new Error(imported.message);
     const payload = JSON.stringify(imported.state);
     payloads.push(payload);
@@ -75,7 +75,7 @@ describe('title slot inspection (#1248)', () => {
     const first = inspectSlots();
     expect(first.summaries[0]?.status).toBe('ok');
     const before = storage.map.get(slotKey(1));
-    const candidate = importSave(readFileSync('tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8'));
+    const candidate = importSave(savedText('au-week-19'));
     if (!candidate.ok) throw new Error(candidate.message);
     expect(writeSlot(1, candidate.state)).toBe(false);
     expect(storage.map.get(slotKey(1))).toBe(before);

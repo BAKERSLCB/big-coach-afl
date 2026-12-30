@@ -5,12 +5,10 @@ import * as calendar from '../../src/systems/competitionCalendar';
 import { preparePack } from '../../src/content';
 import { advanceUntil } from '../../src/core/advance';
 import { bus, type Events } from '../../src/core/events';
-import { getState, loadState, SAVE_VERSION, setState } from '../../src/core/state';
+import { getState, loadState, setState } from '../../src/core/state';
 import { loadSlot, migrateState, pendingLeagueSaveProblem, retryPendingLeagueSave } from '../../src/core/save';
-import { validateInput } from '../../src/core/saveValidation';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { advanceWeek, failedIntervalProblem, weekHeld, registerTickHook, TICK_ORDER, withFastForward, unregisterTickHook } from '../../src/core/time';
-import { withoutMiniMissions } from '../helpers/clubLoop';
 import { registerAllSystems } from '../../src/qa/soak';
 import { startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -20,7 +18,6 @@ import { competitionHonours } from '../../src/systems/competitionRewards';
 import { closingEventOpportunities, eventOpportunities } from '../../src/systems/eventOpportunities';
 import { getCurrentFixture } from '../../src/systems/fixtures';
 import { openCupByes } from '../../src/systems/openCup';
-import { createOpenCupOffer } from '../../src/systems/openCupEntry';
 import { captureGearPreview, confirmGear } from '../../src/systems/gearCommit';
 import { bytes, firstTieSeed, installCupTestHooks } from '../helpers/openCupCareer';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
@@ -97,34 +94,6 @@ function play(outcome: 'win' | 'loss' = 'win') {
 function until(week: number) {
   while (getState().week < week) play();
 }
-
-it('validates and loads a v62 Championship win booked at the original $80,000', async () => {
-  await start('au', firstTieSeed(), 'decline');
-  until(getState().competitions!.calendar!.slots.length);
-  play();
-  enterLeague(1);
-  until(getState().competitions!.calendar!.slots.length);
-  play();
-  // Reconstruct the pre-retune save with the original receipt, books and cash.
-  const { clubLoop, ...current } = withoutMiniMissions(structuredClone(getState()));
-  const { camp: _camp, sponsors, ...loop } = clubLoop;
-  const { renewed: _renewed, ...deals } = sponsors;
-  const saved = { ...current, version: 62, clubLoop: { ...loop, sponsors: deals } };
-  const year = saved.history[1]!;
-  const receipt = year.league!.titlePrize!;
-  const difference = 80_000 - receipt.amount;
-  receipt.amount = 80_000;
-  saved.finance.find(b => b.season === 2)!.prize += difference;
-  year.review!.money!.in += difference;
-  saved.money += difference;
-  bytes.set(slotKey(1), JSON.stringify(saved));
-  expect(validateInput(JSON.parse(bytes.get(slotKey(1))!), 62)).toBeNull();
-  expect(loadSlot()).toMatchObject({
-    status: 'ok', state: { version: SAVE_VERSION, money: saved.money, history: saved.history, finance: saved.finance },
-  });
-  receipt.amount = 50_000;
-  expect(migrateState(saved).ok).toBe(false);
-}, 30_000);
 
 it('wins two normal Australian cups across a league change and preserves both honours', async () => {
   await start('au', firstTieSeed(), 'enter');
@@ -240,31 +209,6 @@ it('wins two normal Australian cups across a league change and preserves both ho
   badVersion.competitionRewards.find(r => r.season === 1)!.definitionVersion++;
   expect(migrateState(badVersion).ok).toBe(false);
 }, 90000);
-
-it('earns gear on the next played win in a legacy Cup without back-paying a past win', async () => {
-  await start('au', firstTieSeed(), 'enter');
-  until(7);
-  const legacy = structuredClone(getState());
-  legacy.competitions!.instances.find(i => i.id === cup().id)!.definition.rewards = [];
-  delete legacy.competitions!.openCupEntry;
-  loadState(createOpenCupOffer(legacy));
-  expect(offer().resolution).toBe('legacy-cup');
-  play();
-  expect(getState().clubLoop.gear.owned).toMatchObject([{ gearId: 'nogginBucket', source: 'openCupTie' }]);
-  expect(getState().competitionRewards).toEqual([]);
-
-  const old = structuredClone(getState());
-  old.clubLoop.gear.owned = [];
-  const loaded = migrateState(old);
-  if (!loaded.ok) throw Error(loaded.message);
-  expect(loaded.state.clubLoop.gear.owned).toEqual([]);
-  loadState(loaded.state);
-  until(10);
-  expect(getState().clubLoop.gear.owned).toEqual([]);
-  play();
-  expect(getState().clubLoop.gear.owned).toMatchObject([{ gearId: 'nogginBucket', source: 'openCupTie', elapsedIntervals: 9 }]);
-  expect(getState().competitionRewards).toEqual([]);
-}, 30000);
 
 it('completes a declined British cup with the AI champion and leaves the player league active', async () => {
   await start('uk', 573, 'decline');

@@ -223,15 +223,15 @@ src/
   utils/                   # rng, hash, money (fmtMoney, fmtMoneyShort; the only place a "$" is glued to a number, guarded by tests/moneyGuard.test.ts), ordinal (1st, 2nd, 11th; one copy, guarded by tests/ordinalGuard.test.ts), …
   vendor/phaser-slim.js    # the Phaser the production build ships (#400)
 scripts/
-  e2e-season.mjs           # Chromium playthrough of a season (dumps the save corpus)
+  e2e-season.mjs           # Chromium playthrough of a season (dumps its saves)
   e2e-perf.mjs             # phone performance budget (perf-budget.json); --native: the app build's match playback
   android-device-perf.mjs  # live-match frame times of the test APK on a USB Android phone (npm run device:perf)
   e2e-webkit.mjs           # WebKit layout/portrait checks; GROUPS maps sections to CI shards
   e2e-webkit/              # the sections, by shard: match/, text/, screens/, portrait/
                            #   (common.mjs: sizes, server, logging)
   balance.ts               # the balance harness's rugby league entry (npm run balance)
-tests/                     # Vitest specs mirroring src/; tests/qa/ (corpus, soak);
-                           #   tests/fixtures/saves/ (the save corpus, §4)
+tests/                     # Vitest specs mirroring src/; tests/qa/ (the soak);
+                           #   tests/fixtures/saves/ (careers part-way through, §4)
 docs/specs/                # per-ticket technical specs
 docs/hub/                  # project hub: overview, features, roadmap
 android/, ios/             # the Capacitor app shells (capacitor.config.ts): the Android test
@@ -296,25 +296,22 @@ Store API: `getState()`, `setState(patch)` (publishes `state:changed`),
 League parity (N5, #140): a new game on Normal starts the player's best nine level
 with the rival mean (`LEAGUE.MEAN`, 55 in the AU pack), not above it.
 
-**Career compatibility.** Start with [`SAVE_VERSION`](../src/core/state.ts)
-and [the format constants](../src/core/saveVersions.ts). [The loader](../src/core/save.ts)
-refuses pre-finance saves through v27 and future saves. Being in range does
-not guarantee the content is valid or that the title offers Continue.
+**Career compatibility.** Start with [`SAVE_GAME` and `SAVE_VERSION`](../src/core/state.ts).
+[The loader](../src/core/save.ts) refuses a save without this game's mark and any
+future version. Being in range does not guarantee the content is valid or that
+the title offers Continue.
 The regular player flow opens League careers. The [Classic classifier](../src/core/classicSave.ts)
 also recognises retired saves that the compatibility tests can still read.
 
-When a persistent change needs a new format, update the relevant version
-constant, state type and initialisation. Preserve the original on migration.
-Follow the actual dispatch in `migrateChecked`. A League career follows its
-own compatibility branch and [League validation](../src/systems/leagueEntryValidation.ts).
-The general path validates the declared input and follows the explicit
-`from` and `to` values in `MIGRATIONS`. Version 51 advances directly to 53.
-Version 52 was never issued.
+When a persistent change needs a new format, raise `SAVE_VERSION`, update the
+state type and initialisation, and add the step to `MIGRATIONS`, which is empty
+at version 1. Preserve the original on migration. Follow the actual dispatch in
+`migrateChecked`. A League career is checked by [League validation](../src/systems/leagueEntryValidation.ts),
+any other by the general validator.
 
 Add tests for the prior format, the current state and the next playable action
-after reload. [Historical fixtures](../tests/fixtures/saves/README.md) are
-immutable. Add new captures alongside them. Some prove refusal and byte
-preservation, others exercise supported loads, advancement, decisions or
+after reload. The [saved careers](../tests/fixtures/saves/README.md) are today's
+format, rewritten by a script; they cover loads, decisions and
 [parked matches](../src/systems/liveMatchRecord.ts). See the [validation
 and recovery rules](specs/save-validation.md) before editing any of these paths.
 

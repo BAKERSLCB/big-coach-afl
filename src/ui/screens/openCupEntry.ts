@@ -2,7 +2,7 @@ import { getState, type GameState } from '../../core/state';
 import { isExecutableCompetitionRewardPolicy, type CompetitionInstance } from '../../data/competition';
 import type { OpenCupOffer } from '../../data/openCupEntry';
 import { leagueFixtureView } from '../../systems/leagueSeasonView';
-import { isOpenCupInstance, knockedOutOfCup, openCupByes } from '../../systems/openCup';
+import { knockedOutOfCup, openCupByes } from '../../systems/openCup';
 import {
   captureOpenCupEntryPreview, confirmOpenCupChoice, confirmOpenCupWithdrawal,
   type OpenCupEntryConfirmationResult,
@@ -23,13 +23,11 @@ const choiceLabel = { unanswered: 'No decision yet', enter: 'Entered', decline: 
 const NEXT_OFFER = 'A fresh offer follows next season’s league choice.';
 
 function cupInstance(state: GameState, offer: Offer): CompetitionInstance | undefined {
-  return state.competitions?.instances.find(instance => instance.id === offer.instanceId ||
-    (offer.resolution === 'legacy-cup' && instance.season === offer.season && isOpenCupInstance(instance)));
+  return state.competitions?.instances.find(instance => instance.id === offer.instanceId);
 }
 
 function cupStatus(state: GameState, offer: Offer, cup: CompetitionInstance | undefined): string {
-  if (offer.resolution === 'legacy-window-missed') return 'Entry window missed';
-  if (offer.resolution === 'legacy-cup') return 'Cup from an earlier save';
+  if (offer.resolution === 'window-missed') return 'Entry window missed';
   if (offer.lifecycle === 'open') return choiceLabel[offer.choice];
   if (offer.withdrawal?.fulfilled) return 'Withdrawn';
   if (offer.withdrawal) return 'Withdrawal queued';
@@ -46,7 +44,7 @@ export function buildOpenCupCard(state: GameState, findOpener: () => HTMLElement
   const offer = state.competitions?.openCupEntry?.current;
   if (!offer || state.competitions?.leagueCareer?.phase === 'initial-choice') return null;
   const registrationOpen = openCupRegistrationOpen(state, offer);
-  if (!registrationOpen && offer.choice !== 'enter' && offer.lifecycle !== 'drawn' && offer.resolution !== 'legacy-cup') return null;
+  if (!registrationOpen && offer.choice !== 'enter' && offer.lifecycle !== 'drawn') return null;
   ensureCupStyles();
   const open = button('Cup details', () => openOpenCupEntry(findOpener));
   open.setAttribute('data-open-cup-details', '');
@@ -60,8 +58,7 @@ export function buildOpenCupCard(state: GameState, findOpener: () => HTMLElement
 }
 
 function statusDetail(state: GameState, offer: OpenCupEntryPreview, cup: CompetitionInstance | undefined): string {
-  if (offer.resolution === 'legacy-window-missed') return `The entry window had already closed when this save was updated. ${NEXT_OFFER}`;
-  if (offer.resolution === 'legacy-cup') return `This season keeps the Open Cup already in the save. ${NEXT_OFFER}`;
+  if (offer.resolution === 'window-missed') return `The entry window had already closed. ${NEXT_OFFER}`;
   if (offer.lifecycle === 'open') return `You can enter, decline or change your choice in Week ${offer.deadline - 1}. The draw is made before play in Week ${offer.deadline}.`;
   if (offer.withdrawal?.fulfilled) return `Your Week ${offer.withdrawal.fulfilled.slot} tie was forfeited. You keep any prizes already won. ${NEXT_OFFER}`;
   if (offer.withdrawal) {
@@ -112,11 +109,9 @@ function bracket(state: GameState, cup: CompetitionInstance): HTMLElement {
   const name = (id: string) => id === state.clubId ? state.clubName : state.league.clubs.find(c => c.id === id)?.name ?? id;
   const dates = cup.definition.stages[0]?.slotIds ?? [];
   const fixtures = cup.fixtures.map(f => leagueFixtureView(cup, f));
-  const openingRound = Math.min(...fixtures.map(f => f.fixture.round));
-  const byes = fixtures.length ? openCupByes(cup) : [];
-  const rounds = dates.flatMap((date, index) => {
+  const byes = openCupByes(cup);
+  const rounds = dates.map((date, index) => {
     const round = index + 1;
-    if (round < openingRound) return [];
     const rows = fixtures.filter(f => f.fixture.round === round).map(f => {
       const { homeId, awayId, result, neutral } = f.fixture;
       const teams = result ? `${name(homeId)} ${result.homeScore}–${result.awayScore} ${name(awayId)}`
@@ -132,12 +127,12 @@ function bracket(state: GameState, cup: CompetitionInstance): HTMLElement {
     return el('section', { class: 'nrl-cup-round' },
       el('h4', { text: `${roundName(round, dates.length)} · Week ${date}` }),
       ...(rows.length ? [el('ul', {}, ...rows)] : [el('p', { text: cup.status === 'withdrawn' ? 'Round cancelled' : 'Ties to be decided' })]),
-      ...(round === openingRound && byes.length ? [el('p', { text: `Opening byes: ${byes.map(name).join(', ')}.` })] : []));
+      ...(round === 1 && byes.length ? [el('p', { text: `Opening byes: ${byes.map(name).join(', ')}.` })] : []));
   });
   return el('section', { class: 'nrl-cup-panel nrl-cup-bracket', attrs: { 'data-open-cup-bracket': '' } },
     el('h3', { text: 'Cup bracket' }),
     ...(cup.winnerId ? [el('p', { class: 'nrl-cup-champion', text: `Champion: ${name(cup.winnerId)}` })] : []),
-    ...(rounds.length ? rounds : [el('p', { text: 'No ties were drawn for this cup.' })]));
+    ...rounds);
 }
 
 const refusal: Record<Exclude<OpenCupEntryConfirmationResult, { ok: true }>['reason'], string> = {

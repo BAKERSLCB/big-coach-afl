@@ -30,7 +30,7 @@ beforeEach(() => setCareerNamespace(null));
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const count = (s: GameState = getState()): number => s.competitions!.calendar!.elapsedIntervals;
 const saved = (): GameState => JSON.parse(bytes.get(slotKey(1))!) as GameState;
-const valid = (s: GameState = getState()) => validateInput(clone(s) as never, s.version);
+const valid = (s: GameState = getState()) => validateInput(clone(s) as never);
 const lastReceipt = (s: GameState): MissionReceipt => s.clubLoop.missions.log[s.clubLoop.missions.log.length - 1]!;
 const owns = (s: GameState): boolean => s.clubLoop.gear.owned.some(o => o.gearId === 'nansScarf');
 const CANTEEN: PlacedFacility = { id: 'scarf-canteen', defId: 'canteen', level: 1, x: 0, y: 14 };

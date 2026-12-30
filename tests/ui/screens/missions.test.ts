@@ -6,7 +6,6 @@
 // CALL HOME; the receipts; the camp and contest rows opening their existing screens; the
 // Events list's mission rows; Lineup, Squad and the player page naming the mission and
 // the week he is back for; and the Scout Office's and the Guide's lines.
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as time from '../../../src/core/time';
 import * as advance from '../../../src/core/advance';
@@ -37,8 +36,8 @@ import { openPlayerPage, playerPageModel } from '../../../src/ui/screens/player'
 import { openLineupScreen } from '../../../src/ui/screens/lineup';
 import { openSquadScreen } from '../../../src/ui/screens/squad';
 import { StubNode, stubDocument } from '../stubDom';
+import { savedText } from '../../helpers/savedCareer';
 
-const fixture = (path: string) => readFileSync(new URL(`../../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
 const body = (): StubNode => document.body as unknown as StubNode;
 const screen = (): StubNode | null => body().querySelector('[data-missions-screen]');
@@ -52,7 +51,7 @@ const count = (s: GameState = getState()): number => s.competitions!.calendar!.e
  */
 function install(opts: { offers?: MissionId[]; scout?: 0 | 1 | 2 | 3; smarts?: number; extra?: (s: GameState) => Partial<GameState> } = {}): void {
   const { offers = ['roundabout', 'bushBus'], scout = 1, smarts = 40 } = opts;
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(savedText('au-week-6'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const now = count(s);
@@ -287,7 +286,7 @@ describe('mission refreshes during an advance', () => {
     const original = offerCard('roundabout');
     bus.emit('state:changed', state);
     expect(offerCard('roundabout')).toBe(original);
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
     bus.emit('league:fixtures-settled', { before: state, after: state });
     expect(q('[data-mission-send="roundabout"]')!.disabled).toBe(true);
     bytes.delete(liveMatchKey(1));
@@ -348,18 +347,18 @@ describe('the screen lists', () => {
 
   it('a week that is settling (a parked match) holds every offer, and says so', () => {
     install();
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
     open();
     expect(offerCard('roundabout').querySelector('[data-mission-why]')!.textContent).toBe('Finish the current match and week before sending anyone away.');
     expect(select('roundabout').disabled).toBe(true);
   });
 
   it.each([
-    ['skills-camp', '../v33-assignments/v33-au-week-4.json'],
-    ['showground', '../v34-challenges/v34-au-week-5.json'],
-    ['invitational', '../v34-challenges/v34-au-week-13.json'],
+    ['skills-camp', 'au-week-4'],
+    ['showground', 'au-week-5'],
+    ['invitational', 'au-week-13'],
   ])('%s opens its existing screen during its registration week', (id, path) => {
-    expect(installImportedSave(fixture(path), 1).ok).toBe(true);
+    expect(installImportedSave(savedText(path), 1).ok).toBe(true);
     reload();
     const view = missionsView(getState());
     expect(view.events.map(e => e.id)).toEqual([id]);
@@ -528,7 +527,7 @@ describe('sending one', () => {
     open();
     send('roundabout');
     pick(ace().id);
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
     const before = getState();
     confirm()!.querySelector('[data-mission-confirm]')!.click();
     expect(confirm()).toBeNull();

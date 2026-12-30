@@ -3,7 +3,6 @@
 // reason, a confirm that names no one, Cancel that spends nothing, a confirm that spends
 // the Electrolytes, marks the new faces and survives a reload, and the Build, facility card and
 // Guide lines that say what the scouts do.
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -18,8 +17,8 @@ import { CLUB_PAGES, guidePageForCareer } from '../../src/ui/guide/pages';
 import { facilityBlurb, openBuildScreen, openFacilityPopup } from '../../src/ui/screens/build';
 import { openRecruitScreen, scoutsBackText, scoutsCountText } from '../../src/ui/screens/recruit';
 import { StubNode, stubDocument } from './stubDom';
+import { savedText } from '../helpers/savedCareer';
 
-const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const bytes = new Map<string, string>();
 const body = (): StubNode => document.body as unknown as StubNode;
 const screen = (): StubNode => body().querySelector('[data-screen-key="recruit"]') ?? body();
@@ -31,7 +30,7 @@ const rows = (): string[] => body().querySelectorAll('[data-row-player]').map(r 
 
 /** A saved week-6 League career with a Scout Office at `level` (0: none) and `smarts` in the bank. */
 function install(level: 0 | 1 | 2 | 3, smarts: number, extra: Partial<GameState> = {}): void {
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(savedText('au-week-6'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const others = s.facilities.filter(f => f.defId !== 'scoutOffice');
@@ -129,7 +128,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
     openRecruitScreen();
     scouts().click();
     expect(dialog()).not.toBeNull();
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
     const saved = bytes.get(slotKey(1));
     dialog()!.querySelector('[data-scouts-confirm]')!.click();
     expect(dialog()).toBeNull();
@@ -230,7 +229,7 @@ describe('SEND THE SCOUTS on Recruit', () => {
 describe('a Bush Bus recruit on Recruit (#998)', () => {
   /** A saved career whose last receipt, from `season`, names an unsigned man off the shortlist. */
   function found(): { id: string; name: string } {
-    const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+    const result = installImportedSave(savedText('au-week-6'), 1);
     if (!result.ok) throw Error(result.message);
     const s = result.state;
     // An ordinary unsigned man, taken off the shortlist so only the pin can list him.

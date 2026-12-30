@@ -1,20 +1,16 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { appearanceFor, castLooks } from '../../src/art/prototype/player';
 import { teamSheetFromSquad } from '../../src/match/league/sheets';
 import { isSelectable } from '../../src/systems/lineup';
 import { migrateState } from '../../src/core/save';
+import type { GameState } from '../../src/core/state';
+import { savedCareer, savedText } from '../helpers/savedCareer';
 import { profileAppearanceKey } from '../../src/data/playerAppearance';
 import { chibiLook, referenceLook, type Subject } from '../../src/labs/art/chibi/identity';
 
 const profile = profileAppearanceKey('v1-local-043');
 
-function weekSix() {
-  const file = new URL('../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url);
-  const migrated = migrateState(JSON.parse(readFileSync(file, 'utf8')));
-  if (!migrated.ok) throw new Error('Week 6 legacy career should migrate');
-  return migrated.state;
-}
+const weekSix = () => savedCareer('au-week-6');
 
 describe('chibi identity adapter', () => {
   it('keeps a fixed profile look across career IDs and uses a generated rival name', () => {
@@ -30,17 +26,17 @@ describe('chibi identity adapter', () => {
     expect(chibiLook(rival)).toEqual(appearanceFor(rival.name, rival.position));
   });
 
-  it('keeps the legacy player appearance through migration and a serialized reload', () => {
-    const state = weekSix();
-    const findThornwell = (s: typeof state) => s.squad.find(p => p.name === 'Lachie Thornwell')!;
-    const beforeReload = findThornwell(state);
-    const reloaded = migrateState(JSON.parse(JSON.stringify(state)));
-    expect(reloaded.ok).toBe(true);
-    if (!reloaded.ok) throw new Error('Migrated career should reload');
-    const afterReload = findThornwell(reloaded.state);
-    expect(beforeReload.id).toBe('p_1j3e39a_407240');
-    expect(chibiLook(beforeReload)).toEqual(chibiLook(afterReload));
-    expect(chibiLook(afterReload)).toEqual(appearanceFor(afterReload.id, afterReload.position));
+  it('draws a player with no saved look from his id, the same after a reload', () => {
+    // The capture's halfback, with an id that pins the look below and his profile look taken off.
+    const id = 'p_1j3e39a_407240';
+    const state = JSON.parse(savedText('au-week-6').split('opening:fx:v1-local-186').join(id)) as GameState;
+    const halfback = (s: GameState) => s.squad.find(p => p.id === id)!;
+    delete halfback(state).appearanceKey;
+    const reloaded = migrateState(structuredClone(state));
+    if (!reloaded.ok) throw new Error(reloaded.message);
+    const afterReload = halfback(reloaded.state);
+    expect(chibiLook(halfback(state))).toEqual(chibiLook(afterReload));
+    expect(chibiLook(afterReload)).toEqual(appearanceFor(id, 'halfback'));
     expect(chibiLook(afterReload)).toMatchObject({ head: 'braids', jaw: 'narrow', facialHair: 'moustache' });
   });
 

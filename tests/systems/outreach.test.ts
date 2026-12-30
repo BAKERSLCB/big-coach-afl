@@ -1,8 +1,7 @@
-// Outreach days (#985) on a saved week-6 League career (a home game against the
-// Diggers this week): the catalogue, each day's unlock, both waits, the home-game
+// Outreach days (#985) on a saved week-6 League career (moved to a home game this
+// week): the catalogue, each day's unlock, both waits, the home-game
 // rule, too few Snags, the 3,300 top, a milestone a day reaches, the one verified
 // save through the active slot, the drill holds, and nothing else moving.
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -17,8 +16,8 @@ import { captureOutreachPreview, confirmOutreach } from '../../src/systems/outre
 import { bookCheapestOutreach } from '../../src/qa/personas/policy';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { supporterCount } from '../../src/systems/supporters';
+import { savedMatch, savedText } from '../helpers/savedCareer';
 
-const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 const building = (defId: PlacedFacility['defId'], i = 0): PlacedFacility => ({ id: `outreach-${defId}-${i}`, defId, level: 1, x: i * 4, y: 14 });
 
 /** A saved week-6 League career (calendar count 5) with `snags` and `extra` written into the save. */
@@ -33,9 +32,9 @@ function setup(snags = 200, extra: (s: GameState) => Partial<GameState> = () => 
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(savedText('au-week-6'), 1);
   if (!result.ok) throw Error(result.message);
-  const s = result.state;
+  const s = { ...result.state, ...atVenue(result.state, true) };
   const installed: GameState = { ...s, clubLoop: { ...s.clubLoop, snags }, ...extra(s) };
   const reinstalled = installImportedSave(JSON.stringify(installed), 1);
   if (!reinstalled.ok) throw Error(reinstalled.message);
@@ -53,11 +52,11 @@ function capture(id: OutreachDayId): OutreachPreview {
 
 const blockOf = (id: OutreachDayId) => outreachOptions(getState()).find(o => o.day.id === id)!.block;
 
-/** The club's fixture this week, played at the other club's ground instead. */
-function awayThisWeek(s: GameState): Partial<GameState> {
+/** The club's fixture this week, played at its own ground or the other club's. */
+function atVenue(s: GameState, home: boolean): Partial<GameState> {
   const c = s.competitions!;
   return { competitions: { ...c, instances: c.instances.map(i => ({ ...i, fixtures: i.fixtures.map(f =>
-    f.slot === s.week && f.homeId === s.clubId ? { ...f, homeId: f.awayId, awayId: f.homeId } : f) })) } };
+    f.slot === s.week && (home ? f.awayId : f.homeId) === s.clubId ? { ...f, homeId: f.awayId, awayId: f.homeId } : f) })) } };
 }
 
 afterEach(() => {
@@ -134,7 +133,7 @@ describe('what can run', () => {
   it('runs Bring Your Nan Day only in a home week', () => {
     setup(200, s => ({ facilities: [...s.facilities, building('grandstand')] }));
     expect(blockOf('nanDay')).toBeNull();
-    setState(awayThisWeek(getState()));
+    setState(atVenue(getState(), false));
     expect(homeGameThisWeek(getState())).toBe(false);
     expect(blockOf('nanDay')).toEqual({ reason: 'no-home-game' });
     expect(blockOf('chaosHour')).toBeNull();
@@ -179,7 +178,7 @@ describe('running a day', () => {
     const counted = { ...before.clubLoop.sponsors, quests: { ...before.clubLoop.sponsors.quests, outreachDays: 1 } };
     expect({ ...after.clubLoop, snags: 0, outreach: null }).toEqual({ ...before.clubLoop, snags: 0, outreach: null, sponsors: counted });
     expect(after.rngSeed).toBe(before.rngSeed);
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
     const reloaded = loadSlot(1);
     if (reloaded.status !== 'ok') throw Error('expected the saved career');
     expect(reloaded.state.reputation).toBe(31);
@@ -329,7 +328,8 @@ describe('confirming', () => {
   it('refuses confirm while a parked match owns the career', () => {
     const { bytes } = setup(40);
     const preview = capture('chaosHour');
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    const match = savedMatch('au-week-6');
+    bytes.set(liveMatchKey(1), JSON.stringify({ ...match, homeId: match.awayId, awayId: match.homeId }));
     expect(parkedLeagueFixture(getState())).toBe(true);
     const saved = bytes.get(slotKey(1));
     expect(confirmOutreach(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('outreach') });

@@ -8,10 +8,9 @@ type PersonHistory = { clubHistory?: PlayerCareerHistory };
 export function playerHistoryLines(person: PersonHistory, state: Pick<GameState, 'clubId' | 'clubName' | 'league'>): string[] {
   return (person.clubHistory?.spells ?? []).map(spell => {
     const name = spell.clubId === state.clubId ? state.clubName : state.league.clubs.find(c => c.id === spell.clubId)?.name ?? spell.clubId;
-    const arrival = spell.arrival === 'observed' ? 'At this club when records began'
-      : spell.arrival === 'opening' ? 'Opening squad' : spell.arrival === 'emergency' ? 'Emergency scholarship'
+    const arrival = spell.arrival === 'opening' ? 'Opening squad' : spell.arrival === 'emergency' ? 'Emergency scholarship'
       : spell.arrival === 'transfer' ? 'Transferred in' : 'Signed';
-    const from = spell.arrival === 'observed' ? `records from season ${spell.start.season}, week ${spell.start.week}` : `season ${spell.start.season}, week ${spell.start.week}`;
+    const from = `season ${spell.start.season}, week ${spell.start.week}`;
     const end = spell.end ? `${spell.departure} · season ${spell.end.season}, week ${spell.end.week}` : 'Current club';
     const fee = spell.transferFee === undefined ? '' : ` · fee ${fmtMoney(spell.transferFee)}`;
     return `${name} — ${arrival} · ${from}${fee} · ${end}`;

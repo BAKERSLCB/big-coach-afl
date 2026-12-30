@@ -37,7 +37,7 @@ export interface OpenCupOffer {
   lifecycle: 'open' | 'drawn' | 'unavailable';
   choice: CupChoice;
   lastChoice: CupChoiceReceipt | null;
-  resolution: 'entered' | 'declined' | 'expired' | 'legacy-window-missed' | 'legacy-cup' | null;
+  resolution: 'entered' | 'declined' | 'expired' | 'window-missed' | null;
   instanceId: string | null;
   withdrawal: CupWithdrawal | null;
 }
@@ -204,12 +204,7 @@ export function validateOpenCupEntry(value: unknown, c: CompetitionCareerState, 
         return 'Open Cup registration window';
     } else if (o.lifecycle === 'unavailable') {
       if (index || o.choice !== 'unanswered' || o.withdrawal !== null || o.instanceId !== null) return 'Open Cup unavailable';
-      if (
-        o.resolution === 'legacy-cup'
-          ? cups.length !== 1 || executable.includes(cups[0]!)
-          : o.resolution !== 'legacy-window-missed' || week < o.deadline || cups.length
-      )
-        return 'Open Cup legacy reason';
+      if (o.resolution !== 'window-missed' || week < o.deadline || cups.length) return 'Open Cup missed window';
     } else if (o.lifecycle === 'drawn') {
       const instance = cups[0];
       const expectedId = competitionInstanceId(definition.id, o.season, 0);

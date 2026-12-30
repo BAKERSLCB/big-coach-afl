@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, IPHONE_UA, OUT_ROOT, cardOverlapProblems, log, openNav, pictureProblems, reachProblems, resizeScreen } from '../common.mjs';
+import { savedText } from '../savedCareer.mjs';
 
-const SAVE = readFileSync(new URL('../../../tests/fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const SAVE = savedText('au-week-6');
 
 const CASES = [
   [844, 390, 'normal', 1, 'landscape'],

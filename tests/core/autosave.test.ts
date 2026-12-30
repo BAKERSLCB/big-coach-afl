@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableAutosave, exportRecoverySaves, exportSave, deleteSlot, downloadSave, EXPORT_HELD_FAILED_TEXT, getActiveSlot, getSlotMeta, getSlotSummaries, capturePlayerSlot, importIntoSlot, importIntoSlotForPlayer, importSave, load, loadCareer, retryRogueliteProfile, save, saveSettledLeagueMatch, setActiveSlot, slotKey, __setStorage, type StorageLike } from '../../src/core/save';
@@ -23,6 +22,7 @@ const asLeague = (): void => {
   loadState(state);
 };
 import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, resumeWeek, weekHeld } from '../../src/core/time';
+import { savedCareer, savedText } from '../helpers/savedCareer';
 
 // QA finding 21: a change made between weeks (here, money) was saved only by the next
 // week's advance, so a phone that dropped the tab lost it. The page going away saves it,
@@ -293,11 +293,15 @@ describe('enableAutosave (QA finding 21)', () => {
     expect(getSlotMeta(1)?.revision).toBe(1);
   });
 
-  it('keeps the original pre-migration bytes when both lifecycle events fire', () => {
-    const raw = readFileSync('tests/fixtures/saves/league-career/v32-au-week-19.json', 'utf8');
+  it('keeps the original bytes of a repaired save when both lifecycle events fire', () => {
+    // The end-of-season trip answered at the league choice (#837): the one League save a load repairs.
+    const closed = savedCareer('au-next-season-choice');
+    const raw = JSON.stringify({ ...closed, boardPatience: closed.boardPatience - 1,
+      eventDeck: { ...closed.eventDeck, pending: [], flags: [...closed.eventDeck.flags, 'baliIncident'] } });
     store.set(slotKey(1), raw);
     const result = loadCareer(1);
     if (result.status !== 'ok') throw Error(result.status);
+    expect(result.repairs).toHaveLength(1);
     loadState(result.state);
     const page = fakePage();
     off = enableAutosave({ doc: page.doc, win: page.win });
@@ -476,7 +480,7 @@ describe('export and import during a held week', () => {
   });
 
   function loadLeagueMatchWeek(): void {
-    const raw = readFileSync('tests/fixtures/saves/league-career/v32-au-week-6.json', 'utf8');
+    const raw = savedText('au-week-6');
     const loaded = importSave(raw);
     if (!loaded.ok) throw new Error(loaded.message);
     loadState(loaded.state);

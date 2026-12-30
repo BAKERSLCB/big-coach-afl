@@ -1,11 +1,8 @@
-// The squad behind each League title, recorded from save v66 (#578).
+// The squad behind each League title (#578).
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { migrateState, MIGRATIONS } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
-import { ECONOMY_SINKS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION } from '../../src/core/saveVersions';
-import { loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { loadState, type GameState } from '../../src/core/state';
 import { generateLeagueCareerUIFixtures } from '../../src/qa/leagueCareer';
-import { asOldSave } from '../../src/qa/soak';
 import { closeScreen } from '../../src/ui/dom';
 import { openHistoryScreen } from '../../src/ui/screens/history';
 import { stubDocument, type StubNode } from '../ui/stubDom';
@@ -47,35 +44,23 @@ describe('recording it', () => {
   });
 });
 
-describe('older saves', () => {
-  it('follows v65, and an old title gets no squad', () => {
-    expect(SAVE_VERSION).toBeGreaterThanOrEqual(TITLE_SQUAD_SAVE_VERSION);
-    expect(MIGRATIONS.find(m => m.to === TITLE_SQUAD_SAVE_VERSION)?.from).toBe(ECONOMY_SINKS_SAVE_VERSION);
-    const old = clone(closed(2)) as Omit<GameState, 'version'> & { version: number };
-    for (const row of old.history) delete row.league!.titleSquad;
-    old.version = ECONOMY_SINKS_SAVE_VERSION;
-    const loaded = migrateState(old);
-    if (!loaded.ok) throw Error(loaded.message);
-    expect(loaded.outcome).toBe('valid');
-    expect(loaded.state).toEqual({ ...old, version: SAVE_VERSION });
-    const titles = trophies(loaded.state).querySelectorAll('[data-league-title]');
-    expect(titles).toHaveLength(2);
-    for (const title of titles) {
-      expect(title.words()).toContain('No squad on record for this one.');
-      expect(title.querySelector('[data-trophy-player-id]')).toBeNull();
-    }
-  });
+it('shows a title with no squad recorded', () => {
+  const s = closed(2);
+  for (const row of s.history) delete row.league!.titleSquad;
+  const titles = trophies(s).querySelectorAll('[data-league-title]');
+  expect(titles).toHaveLength(2);
+  for (const title of titles) {
+    expect(title.words()).toContain('No squad on record for this one.');
+    expect(title.querySelector('[data-trophy-player-id]')).toBeNull();
+  }
+});
 
-  it('refuses a squad labelled with an older format, a squad without a title and a broken one', () => {
-    const early = { ...closed(), version: ECONOMY_SINKS_SAVE_VERSION };
-    expect(migrateState(early)).toMatchObject({ ok: false, reason: 'corrupt', message: expect.stringMatching(/title-winning squad from a later format/) });
-    expect(asOldSave(closed(), ECONOMY_SINKS_SAVE_VERSION).history).not.toEqual(closed().history);
-    for (const bad of [[], [['id']], [['id', '']], [['a', 'A'], ['a', 'B']], [['a', 'A', 1]], 'squad']) {
-      const s = closed();
-      (s.history[0]!.league as unknown as Record<string, unknown>).titleSquad = bad;
-      expect(validateInput(s as unknown as Record<string, unknown>, SAVE_VERSION)).toBeTruthy();
-    }
-  });
+it('refuses a broken squad', () => {
+  for (const bad of [[], [['id']], [['id', '']], [['a', 'A'], ['a', 'B']], [['a', 'A', 1]], 'squad']) {
+    const s = closed();
+    (s.history[0]!.league as unknown as Record<string, unknown>).titleSquad = bad;
+    expect(validateInput(s as unknown as Record<string, unknown>)).toBeTruthy();
+  }
 });
 
 it('shows each title with its squad under Trophies, newest first, and changes nothing', () => {

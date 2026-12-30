@@ -38,7 +38,7 @@ const sponsors = () => getState().clubLoop.sponsors;
 const lastReceipt = () => missions().log[missions().log.length - 1]!;
 /** The Long Lunch's own offer: a Roundabout can be open in the same week. */
 const lunchOffers = () => missions().offers.filter(o => o.missionId === 'longLunch');
-const valid = (s: GameState = getState()) => validateInput(clone(s) as never, s.version);
+const valid = (s: GameState = getState()) => validateInput(clone(s) as never);
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'lunch-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
 const ALL_MILESTONES = ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'] as const;
 

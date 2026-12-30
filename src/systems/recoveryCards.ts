@@ -1,6 +1,6 @@
 // #856: one-shot, free squad recovery, kept separate from persistent card upgrades.
 import type { GameState, Player } from '../core/state';
-import { CARD_RECOVERY, RECOVERY_CARDS, RECOVERY_CARD_SAVE_VERSION, WEEKLY_FATIGUE, type RecoveryCardDef, type RecoveryCardId } from '../data/cards';
+import { CARD_RECOVERY, RECOVERY_CARDS, WEEKLY_FATIGUE, type RecoveryCardDef, type RecoveryCardId } from '../data/cards';
 import { weeklyFatigueOf } from './weeklyFatigue';
 
 function recoveryPlayers(state: GameState, card: RecoveryCardId): Player[] {
@@ -11,7 +11,7 @@ function recoveryPlayers(state: GameState, card: RecoveryCardId): Player[] {
 
 /** Eligible faces even when the hand is full; they can still be played from the pick. */
 export function recoveryCandidates(state: GameState): RecoveryCardDef[] {
-  if (!state.cardWeek || state.version < RECOVERY_CARD_SAVE_VERSION) return [];
+  if (!state.cardWeek) return [];
   return RECOVERY_CARDS.filter(card => recoveryPlayers(state, card.id).length > 0);
 }
 

@@ -172,14 +172,14 @@ function verifiedPending(finance?: GameState['finance']): GameState {
   if(finance) s.finance=finance;
   return closeLeagueSeason(s);
 }
-const inputProblem = (s:GameState) => validateInput(s as unknown as Record<string,unknown>,s.version);
+const inputProblem = (s:GameState) => validateInput(s as unknown as Record<string,unknown>);
 describe('verified pending history upper bound', () => {
   it('keeps source-year emergency vacancy metadata legal while the annual owners wait', () => {
     const s=verifiedPending();const p=s.squad[0]!;const source=s.freeAgents[0]!;
     p.deal={salary:1000,startSeason:1,endSeason:1};
     p.emergencyDealEndSeason=1;p.emergencyForPlayerId=source.id;
     p.clubHistory!.spells.slice(-1)[0]!.arrival='emergency';
-    source.clubHistory={academyDiscountUsed:true,spells:[{clubId:s.clubId,start:{season:1,week:1},end:{season:1,week:1},arrival:'observed',departure:'expiry'}]};
+    source.clubHistory={academyDiscountUsed:true,spells:[{clubId:s.clubId,start:{season:1,week:1},end:{season:1,week:1},arrival:'signing',departure:'expiry'}]};
     expect(inputProblem(s)).toBeNull();setState(s);
     const notices:string[]=[];bus.on('ui:notify',n=>notices.push(n.text));
     expect(releasePlayer(s,p.id).ok).toBe(true);

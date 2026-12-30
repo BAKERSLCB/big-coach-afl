@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { runPlayerAssignmentQA, type AssignmentQAMode, type AssignmentQARole } from '../../src/qa/playerAssignments';
-import manifest from '../fixtures/saves/v33-assignments/manifest.json';
+import type { GameState } from '../../src/core/state';
+import { deepSquadText } from '../helpers/savedCareer';
 
 const pairs = [
   { pack: 'au', difficulty: 'normal', role: 'starter', mode: 'auto' },
@@ -13,18 +13,13 @@ const pairs = [
 
 describe('production Skills Camp QA', () => {
   it.each(pairs)('$pack $difficulty $role uses its matched decline career in $mode mode', async options => {
-    const { slot, rng_state: rngSeed } = manifest.regions[options.pack].boundaries[0]!;
-    const result = await runPlayerAssignmentQA({
-      ...options,
-      source: {
-        text: readFileSync(new URL(`../fixtures/saves/v33-assignments/${slot.filename}`, import.meta.url), 'utf8'),
-        filename: slot.filename, sha256: slot.sha256, commit: manifest.source_commit,
-        careerSeed: manifest.career_seed, rngSeed,
-      },
-    });
+    const filename = `${options.pack}-week-4`;
+    // Every player is most of the way to a level, so the camp earns a point to spend.
+    const state = JSON.parse(deepSquadText(filename)) as GameState;
+    const text = JSON.stringify({ ...state, squad: state.squad.map(p => ({ ...p, xp: 60 })) });
+    const result = await runPlayerAssignmentQA({ ...options, source: { filename, text } });
     expect(result.problems).toEqual([]);
     expect(result.evidence).toBe('actual-paired-matches');
-    expect(result.source).toMatchObject({ version: 33, originalDifficulty: 'normal', careerSeed: 573 });
     expect(result.camp).toMatchObject({ intervals: 2, endWeek: 6, roundTrips: 2 });
     expect(result.decline).toMatchObject({ intervals: 2, endWeek: 6, roundTrips: 1 });
     expect(result.camp?.openingMatch.starters).toHaveLength(9);

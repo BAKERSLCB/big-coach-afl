@@ -1,7 +1,7 @@
 import type { Player } from '../core/state';
 
 export interface CareerDate { season: number; week: number }
-export type ClubArrival = 'opening' | 'observed' | 'signing' | 'transfer' | 'emergency';
+export type ClubArrival = 'opening' | 'signing' | 'transfer' | 'emergency';
 export type ClubDeparture = 'transfer' | 'release' | 'expiry' | 'retirement';
 export interface ClubSpell {
   clubId: string;

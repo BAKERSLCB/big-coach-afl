@@ -8,15 +8,13 @@ import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, exportRecoverySaves, flushSaveMeta, loadCareer, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { validateInput } from '../../src/core/saveValidation';
 import { elapsedInterval } from '../../src/core/season';
-import { createNewGame, getState, loadState, openMiniMissions, setState, type GameState } from '../../src/core/state';
+import { createNewGame, getState, loadState, setState, type GameState } from '../../src/core/state';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, clearHeldWeek, clearSeasonHooks, clearTickHooks, withFastForward } from '../../src/core/time';
-import { TRAINING_CARD_SAVE_VERSION } from '../../src/data/cards';
 import { earnMoney } from '../../src/data/club';
 import { cardById } from '../../src/data/events';
 import { registerAllSystems } from '../../src/qa/soak';
-import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import { chooseEvent, isEligible, resolveEvent } from '../../src/systems/events';
 import { previewLeagueEntry } from '../../src/systems/leagueEntry';
 import { confirmLeagueEntry } from '../../src/systems/leagueEntryCommit';
@@ -24,7 +22,7 @@ import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidatio
 import { TRIP_REPAIR_NOTICE } from '../../src/systems/leagueTripRepair';
 import { commitUndo } from '../../src/systems/undo';
 import { advancesLeft, deadlineText, decisionChipItems, decisionViews } from '../../src/ui/decisions';
-import { migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
+import { leaguePrototype } from '../helpers/leaguePrototype';
 
 const slot = 2;
 const saveKey = DEV_TEST_PREFIX + slotKey(slot);
@@ -62,7 +60,7 @@ async function closedSeason(): Promise<{ bytes: Map<string, string>; closed: Gam
   const bytes = storage();
   createNewGame('Closed season', 573);
   await preparePack('au');
-  const state = setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573, undefined, { enterOpenCup: false });
+  const state = leaguePrototype(AU_CAREER_PROFILE, 573);
   const c = state.competitions!;
   setState({ competitions: { ...c, leagueCareer: {
     version: 1, scheduleSeed: 573, clubId: state.clubId, phase: 'initial-choice',
@@ -77,12 +75,12 @@ async function closedSeason(): Promise<{ bytes: Map<string, string>; closed: Gam
   const closed = getState();
   expect(closed.competitions!.leagueCareer!.phase).toBe('next-season-choice');
   expect(closed.eventDeck.pending.some(p => p.cardId === 'baliTrip')).toBe(true);
-  expect(validateInput(closed as unknown as Record<string, unknown>, closed.version)).toBeNull();
+  expect(validateInput(closed as unknown as Record<string, unknown>)).toBeNull();
   return { bytes, closed };
 }
 
 const trip = (s: GameState) => s.eventDeck.pending.find(p => p.cardId === 'baliTrip')!;
-const valid = (s: GameState) => validateInput(s as unknown as Record<string, unknown>, s.version);
+const valid = (s: GameState) => validateInput(s as unknown as Record<string, unknown>);
 /** The first season's review, frozen at its close. */
 const closedReview = (s: GameState) => s.history.find(h => h.season === 1)!.review!;
 
@@ -230,27 +228,8 @@ describe('the deck at the League choice (#837)', () => {
     expect({ ...repaired, history: stuck.history }).toEqual(stuck);
     expect(valid(repaired)).toBeNull();
 
-    const withoutTitleCash = (src: GameState): GameState => {
-      const state = structuredClone(src), row = state.history[0]!;
-      const prize = row.league!.titlePrize;
-      delete row.league!.titlePrize;
-      delete row.league!.titleSquad; // Saves this old never named the title squad.
-      state.money -= prize?.amount ?? 0;
-      if (prize) {
-        state.finance.find(b => b.season === row.season)!.prize = prize.prizeBefore;
-        row.review!.money!.in -= prize.amount;
-      }
-      return state;
-    };
-    const previousRaw = JSON.stringify({ ...withoutClubLoop(withoutTitleCash(stuck)), version: TRAINING_CARD_SAVE_VERSION - 1 });
-    const expected = withoutTitleCash(repaired);
-    expected.competitions!.leagueCareer!.titlePrizeStartSeason = expected.season + 1;
-    expected.clubLoop = migratedClubLoop(stuck);
-    expected.miniMissions = openMiniMissions(expected.season);
-    bytes.set(saveKey, previousRaw);
     const reopened = loadCareer(slot);
-    expect(reopened).toMatchObject({ status: 'ok', outcome: 'repaired', state: expected });
-    expect(exportRecoverySaves(slot)).toContain(previousRaw);
+    expect(reopened).toMatchObject({ status: 'ok', outcome: 'repaired', state: repaired });
 
     // The repaired career chooses its league and plays on.
     if (reopened.status !== 'ok') throw new Error('not reopened');

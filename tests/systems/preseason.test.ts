@@ -13,7 +13,7 @@ import { weekSnapshot, weekSummary } from '../../src/ui/weekSummary';
 
 beforeEach(() => { bus.clear(); clearTickHooks(); clearSeasonHooks(); clearHeldWeek(); });
 
-it('preserves optional phase on save/reload and leaves a v21 legacy season unchanged forever', () => {
+it('preserves optional phase on save/reload and leaves a season without one unchanged forever', () => {
   createNewGame('Trials', 42);
   initLeague(getState());
   for (const phase of [1, 2, 0] as const) {

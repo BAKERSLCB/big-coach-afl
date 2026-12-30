@@ -27,11 +27,15 @@ The two games can be open on one web origin and installed on one phone.
   workflow runs by hand only. `fork-ci.yml` is the one that runs by itself.
 - No analytics key is set anywhere.
 
+- Every save carries this game's mark (`SAVE_GAME` in `src/core/state.ts`). A save without it, such as
+  one exported from the league game, is refused with a friendly line, whatever its version. The mark is
+  checked before the version, so this holds as both games' formats move on.
+
 `src/brand.ts` still calls the game Big Coach, which is the family name. The disclaimer and the
 export filename are this game's own.
 
-**Not isolated yet:** a save file exported from the league game can still be imported here.
-B1 resets the save format and must refuse it. Do not start a career you want to keep before then.
+Saves start again at version 1 here. Save version numbers in the older specs, plans and status
+notes are the league game's. A career started here before the mark existed is refused too.
 
 ## Patches from the league game
 
@@ -49,21 +53,20 @@ git cherry-pick -x <commit>
 |---|---|---|
 | none yet | | |
 
-## The removals still to do
+## The removals
 
-The plan lists B1–B6 before the first sport. They wait here until A1 passes its phone check,
-because A1 decides whether this game goes ahead and needs none of them. They come before any
+The plan lists B1–B6 before the first sport. The match came first here, so they come before any
 club work.
 
 | Step | Removes | Status |
 |---|---|---|
-| B1 | Old saves: version 1, no upgrade steps, and league saves refused | To do |
+| B1 | Old saves: version 1, no upgrade steps, and league saves refused | Done |
 | B2 | The old 16-club season | To do |
 | B3 | The UK pack | To do |
 | B4 | One-on-one challenges | To do |
 | B5 | Grand Final Week and BIFF | To do |
 | B6 | Roguelite, then Card Week | To do |
-| B7 | Identity | Done, apart from the save import above |
+| B7 | Identity | Done |
 
 Until the club switch-over, everything outside `src/match/aussie/` is still rugby league, and so
 is every doc that this page, the README and the Aussie rules specs do not mention.

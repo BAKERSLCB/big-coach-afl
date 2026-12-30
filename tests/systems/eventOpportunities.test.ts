@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import type { GameState } from '../../src/core/state';
@@ -7,9 +6,10 @@ import { eventOpportunities, closingEventOpportunities } from '../../src/systems
 import { changeChallenge } from '../../src/systems/individualChallenges';
 import { chooseOpenCupEntry, previewOpenCupEntry } from '../../src/systems/openCupEntry';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
+import { savedCareer } from '../helpers/savedCareer';
 
 function state(week = 4): GameState {
-  return { ...JSON.parse(readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8')), week };
+  return { ...savedCareer('au-week-4'), week };
 }
 const ids = (s: GameState, span = 1, seen?: ReadonlySet<string>) => closingEventOpportunities(s, span, seen).map(e => e.id);
 it('shows unentered opportunities only in the week before each event', () => {
@@ -40,7 +40,7 @@ it('rejects early entry commands even when called outside the event screens', ()
   expect(chooseOpenCupEntry(migrated.state, { ...cup.preview, choice: 'enter' })).toMatchObject({ ok: false, reason: 'unavailable' });
 });
 it('keeps an earlier saved contest booking and cup entry visible and valid', () => {
-  const raw = JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/v34-au-week-5.json', import.meta.url), 'utf8'));
+  const raw = savedCareer('au-week-5');
   const migrated = migrateState(raw);
   if (!migrated.ok) throw Error(migrated.message);
   const s = migrated.state;

@@ -1,5 +1,5 @@
 // Public career UI, durable settlement, and presentation at phone and desktop sizes.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, OUT_ROOT, IPHONE_UA, closeWeekSummary, fitsOrScrolls, openNav, openLeaguePanel, reachProblems, skipFromPill, log, waitForClubForm, toGrounds, holdDate } from '../common.mjs';
 
@@ -527,13 +527,6 @@ export async function runOpenCupEntry(browser) {
       assert(offer(after).resolution === 'expired' && cup(after).entrantIds.length === 23, 'Unanswered offer did not expire into an AI-only draw');
       assert(/No decision/i.test(await page.locator(DIALOG).innerText()), 'Expiry reason is missing');
       await shot('expired');
-    }),
-    record('migrated-late-save', async (page, report, shot) => {
-      report.evidence = 'separate migrated Week 7 fixture';
-      await installSave(page, readFileSync('tests/fixtures/saves/league-career/v32-au-week-7.json', 'utf8'));
-      await openNav(page, 'fixtures');
-      assert(offer(await state(page)).resolution === 'legacy-window-missed' && !await page.locator(CARD).count(), 'Late migration resurfaced an old registration');
-      await shot('late');
     }),
     record('phone-text-and-portrait', async (page, report, shot) => {
       report.evidence = 'normal, large and larger text via Settings; existing portrait rotate cover';

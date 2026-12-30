@@ -50,7 +50,7 @@ run passed **1,378 tests across 58 files**. These are checkpoint results, not th
 final UI/CI/release gate.
 
 Thirteen genuine version-32 saves and two real held Week-6 match sidecars were
-captured from `8d7d9c5d`; [fixture provenance](../../tests/fixtures/saves/README.md)
+captured from `8d7d9c5d`; fixture provenance was in `tests/fixtures/saves/README.md`
 records their source and construction. Derived corruption/inert-cup cases are
 labelled separately. Backend season journeys use explicitly labelled controlled
 scores through the existing result hooks; they are not visual playthrough evidence.

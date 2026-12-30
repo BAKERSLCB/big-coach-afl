@@ -1,8 +1,9 @@
 import { showOpeningLibrary, skipOpeningReveal } from './rogueliteOpening.mjs';
 // Production contest commands, saved clash playback and the club's real weekly clock.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, enableCardWeek, OUT_ROOT, IPHONE_UA, closeWeekSummary, leaveFullTimeForClub, openNav, openLeaguePanel, skipFromPill, waitForClubForm, confirmStartingLeague, slotMenu, log } from '../common.mjs';
+import { savedText } from '../savedCareer.mjs';
 
 const SAVE = 'aussie-sim-save-slot-1';
 const SIDECAR = 'aussie-live-match-1';
@@ -10,7 +11,7 @@ const DIALOG = '[data-challenge-dialog]';
 const state = page => page.evaluate(() => window.__nrlState());
 const record = (s, edition = 'showground') => s.competitions.individualChallenges?.find(r => r.season === s.season && r.editionId === edition);
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
-const fixture = (pack, week) => JSON.parse(readFileSync(`tests/fixtures/saves/v34-challenges/v34-${pack}-week-${week}.json`, 'utf8'));
+const fixture = (pack, week) => JSON.parse(savedText(`${pack}-week-${week}`));
 
 async function continueCareer(page, raw) {
   await page.locator('[data-nrl-continue-1]').click();
@@ -212,7 +213,7 @@ export async function runIndividualChallenges(browser) {
       isMobile: true, userAgent: IPHONE_UA });
     const page = await context.newPage();
     await page.addInitScript(closeWeekSummary);
-    const report = { name, ok: false, errors: [], evidence: 'genuine v34 career, production migration and head-to-head commands, actual club match simulation' };
+    const report = { name, ok: false, errors: [], evidence: 'genuine saved career and production head-to-head commands, actual club match simulation' };
     page.on('pageerror', e => report.errors.push(e.message));
     const shot = label => page.screenshot({ path: join(out, `${name}-${label}.png`), animations: 'disabled' });
     try {

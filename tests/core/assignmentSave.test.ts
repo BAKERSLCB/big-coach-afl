@@ -1,17 +1,16 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import { SAVE_VERSION } from '../../src/core/state';
 import { validateInput } from '../../src/core/saveValidation';
 import { currentSkillsCamp, changeCampBooking, departForCamp } from '../../src/systems/playerAssignments';
+import { savedCareer } from '../helpers/savedCareer';
 
 function raw() {
-  return JSON.parse(readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8'));
+  return savedCareer('au-week-4');
 }
-it('upgrades a genuine v33 booked-free League save and refuses assignment injection before the marked-save migration', () => {
+it('loads a League save with no booking', () => {
   const s = raw();
   expect(migrateState(s)).toMatchObject({ ok: true, state: { version: SAVE_VERSION, squad: s.squad } });
-  expect(migrateState({ ...s, competitions: { ...s.competitions, assignments: [] } })).toMatchObject({ ok: false });
 });
 it('rejects unknown record keys, invalid revisions, late reservations, absent owners and half-ticked Away imports', () => {
   const result = migrateState(raw());
@@ -39,7 +38,7 @@ it('rejects unknown record keys, invalid revisions, late reservations, absent ow
     expect(migrateState(altered).ok).toBe(false);
   }
   const away = departForCamp({ ...booked.state, week: 5 });
-  expect(validateInput(away as unknown as Record<string, unknown>, SAVE_VERSION)).toBeTruthy();
+  expect(validateInput(away as unknown as Record<string, unknown>)).toBeTruthy();
   expect(migrateState(away).ok).toBe(false);
   expect(migrateState({ ...booked.state, week: 6 }).ok).toBe(false);
 });

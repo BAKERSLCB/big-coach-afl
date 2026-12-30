@@ -24,7 +24,7 @@ import { recordLeagueMiniMissionTick, registerLeagueRolloverHook, registerTickHo
 import { getActiveSlot, saveIfChanged } from '../core/save';
 import { careerNamespace } from '../core/storage/local';
 import { careerActionClock, elapsedInterval } from '../core/season';
-import { holdsSeparateCopies, BLUEPRINT_SAVE_VERSION, BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, CAP_BOOST_SAVE_VERSION, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, SPONSOR_CARD_SAVE_VERSION, TRAINING_CARDS, TRAINING_CARD_SAVE_VERSION, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
+import { holdsSeparateCopies, BOOSTER_CARDS, CARD_BOOSTER, CARD_PASS, CARD_PLAYER_FEE_MULTIPLE, CARD_RECOVERY, CARD_SPONSOR, CARD_TRAINING, CARD_WEEK, TRAINING_CARDS, coachedPlayFromCardId, type BlueprintCardDef, type CardDef, type CardKind, type TrainingCardDef } from '../data/cards';
 import { FACILITY_CATALOG } from '../data/facility';
 import { FINANCE_TIERS } from '../data/financeRules';
 import { generatePlayerAround, overallRating, POSITIONS, shownStats } from '../data/player';
@@ -198,18 +198,18 @@ function coachCardProblem(state: GameState, def: CardDef): string | null {
 /** Can `def` go in a pick now, before any dice? A player card may still sit out once it is rolled (resolveCard). */
 function eligibleBeforeDice(state: GameState, def: CardDef): boolean {
   if (def.kind === 'recovery') return recoveryCandidates(state).some(card => card.id === def.id);
-  if (def.kind === 'blueprint') return state.version >= BLUEPRINT_SAVE_VERSION && blueprintRefusal(state, def) === null;
-  if (def.kind === 'capBoost') return state.version >= CAP_BOOST_SAVE_VERSION && capBoostTakeRefusal(state) === null;
+  if (def.kind === 'blueprint') return blueprintRefusal(state, def) === null;
+  if (def.kind === 'capBoost') return capBoostTakeRefusal(state) === null;
   if (def.kind === 'preparation') return typeof preparationPreview(state, def.id) !== 'string';
-  if (def.kind === 'sponsor') return state.version >= SPONSOR_CARD_SAVE_VERSION && sponsorDealRefusal(state, def.id) === null;
+  if (def.kind === 'sponsor') return sponsorDealRefusal(state, def.id) === null;
   if (def.kind === 'booster') {
-    if (state.version < BOOSTER_CARD_SAVE_VERSION || !nextCardLevel(state, def.id)) return false;
+    if (!nextCardLevel(state, def.id)) return false;
     const match = boosterMatch(state);
     return !!match && boosterTargets(state, match, def.stat).some(({ before }) => before < STAT_MAX);
   }
   if (def.kind === 'clubExpense') return clubExpenseOptions(state, def.id).length > 0;
   if (def.kind === 'partnerDrill') return partnerDrillPairs(state, def.id, true).length > 0;
-  if (def.kind === 'training') return state.version >= TRAINING_CARD_SAVE_VERSION && trainingTargets(state, def.stat).length > 0;
+  if (def.kind === 'training') return trainingTargets(state, def.stat).length > 0;
   if (!nextCardLevel(state, def.id)) return false;
   if (coachCardProblem(state, def)) return false;
   if (gambleRefusal(state, def)) return false;
@@ -467,8 +467,8 @@ export function drawOffer(
   } : null, rng: rng.state() };
 }
 
-/** Give old v37 queues stable IDs. Their watermark could have been set by a different offer. */
-export function identifyCardOffers(cw: CardWeekState): CardWeekState {
+/** Number the queue's newest offers, so a watermark names one offer for good. */
+function identifyCardOffers(cw: CardWeekState): CardWeekState {
   if (cw.offers.every(o => o.grant !== undefined)) return cw;
   return { ...cw, offers: cw.offers.map((o, i) => ({
     ...o, grant: cw.grants - cw.offers.length + i + 1,
@@ -495,14 +495,14 @@ function offerIndex(cw: CardWeekState, grant?: number): number {
   return grant === undefined ? 0 : cw.offers.findIndex(o => o.grant === grant);
 }
 
-/** Fill the opening queue. Migration can supply the already-resolved v36 pick first. */
-export function fillCardOffers(state: GameState, size?: number): GameState {
+/** Fill the opening queue. */
+function fillCardOffers(state: GameState): GameState {
   const cw = state.cardWeek!;
   const offers = [...cw.offers];
   let rng = cw.rng;
   while (offers.length < cw.starterLeft + cw.owed) {
     const kind = offers.length < cw.starterLeft ? 'starter' : 'match';
-    const draw = drawOffer({ ...state, cardWeek: { ...cw, rng } }, kind, offers, size === undefined ? {} : { size });
+    const draw = drawOffer({ ...state, cardWeek: { ...cw, rng } }, kind, offers);
     if (!draw.offer) break;
     offers.push(draw.offer);
     rng = draw.rng;

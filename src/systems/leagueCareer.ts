@@ -33,7 +33,7 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
     || state.history.some(h => h.season === state.season)) return state;
   // The incoming calendar is still one tick behind the just-earned mission receipts.
   // Check the old ledger with the squad before its trait and potential awards. The full closed state below checks the new one at +1.
-  if (validateInput({ ...state, squad:previousSquad, miniMissions: previousMissions }, state.version)) return state;
+  if (validateInput({ ...state, squad:previousSquad, miniMissions: previousMissions })) return state;
   let close;
   try {close = leagueCloseFacts(c.world, c.instances, state.season, progress.accepted!.startInterval);} catch {return state;}
   if (!c.instances.filter(i => i.season === state.season).every(i => ['completed', 'withdrawn', 'declined'].includes(i.status))) return state;
@@ -84,5 +84,5 @@ export function closeLeagueSeason(state: GameState, previousMissions = state.min
     competitions: {...c, leagueCareer: {...progress, phase: 'next-season-choice', close,
       access: leagueAccessFromClose(progress, close, c.world, c.instances)},
     calendar: {...calendar, status: 'awaiting-next-season', elapsedIntervals: close.endingInterval}}};
-  return validateInput(closed as unknown as Record<string, unknown>, closed.version) ? state : closed;
+  return validateInput(closed as unknown as Record<string, unknown>) ? state : closed;
 }

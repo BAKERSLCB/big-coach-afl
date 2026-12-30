@@ -15,7 +15,6 @@ import { commitMatchState, freezeMatchEffects, reconcileMatchEffects } from '../
 import * as jobs from '../../src/systems/matchJobs';
 import * as rivals from '../../src/systems/rivalRound';
 import { bytes, clone, cup, firstTieSeed, fixtureHooks, installCupTestHooks, received, setup } from '../helpers/openCupCareer';
-import { migratedClubLoop, withoutClubLoop } from '../helpers/clubLoop';
 
 installCupTestHooks();
 
@@ -536,15 +535,15 @@ describe('isolated developer accepted-result recovery',()=>{
     expect(retry.ok && retry.state).toEqual(settled);
   });
 
-  it('opens a v48 save with its paid final and trophy intact', () => {
+  it('reopens a career with its paid final and trophy intact', () => {
     const start = paidWeek(5);
     const fixture = getCurrentFixture(start, start.clubId)!;
     const { homeScore, awayScore } = playerWin(fixture);
     const settled = finaliseCalendarFixture(start, fixture, { homeScore, awayScore });
-    bytes.set(saveKey, JSON.stringify({ ...withoutClubLoop(settled), version: 48 }));
+    bytes.set(saveKey, JSON.stringify(settled));
     const loaded = loadSlot();
-    if (loaded.status !== 'ok') throw Error('v48 save refused');
-    expect(loaded.state).toEqual({ ...settled, clubLoop: migratedClubLoop(settled) });
+    if (loaded.status !== 'ok') throw Error('paid career refused');
+    expect(loaded.state).toEqual(settled);
     expect(prizes.competitionHonours(loaded.state, start.clubId)).toHaveLength(1);
   });
 
@@ -572,9 +571,6 @@ describe('isolated developer accepted-result recovery',()=>{
     expect(finaliseCalendarFixture(loaded.state, fixture, result)).toBe(loaded.state);
     bytes.set(saveKey, JSON.stringify(settled));
     expect(loadSlot()).toMatchObject({ status: 'ok', state: settled });
-    for (const state of [start, pending, settled]) {
-      expect(importSave(JSON.stringify({ ...state, version: 48 }))).toMatchObject({ ok: false });
-    }
     const forged = clone(settled);
     const settledRecord = forged.competitionRewards[0]!;
     if (settledRecord.status !== 'settled') throw Error('Missing settlement');

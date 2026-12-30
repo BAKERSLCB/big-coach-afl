@@ -1,16 +1,14 @@
 import { createHash } from 'node:crypto';
 import { gameplayDigest } from '../helpers/gameplayDigest';
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, exportOriginalSave, loadCareer, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { isCardWeek } from '../../src/core/saveValidation';
-import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { getState, loadState, type GameState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { FACILITY_CATALOG, type FacilityDefId } from '../../src/data/facility';
-import { FACILITY_PLOTS, groundSites, sameGroundCell } from '../../src/data/grounds';
+import { FACILITY_PLOTS, groundSites } from '../../src/data/grounds';
 import { advanceWeekAsTapped, registerAllSystems } from '../../src/qa/soak';
 import { cardOfferView, chooseCard, discardCard, plantCard, playCard, playChosenCard, playPickCard, takeCard } from '../../src/systems/cardWeek';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -164,7 +162,6 @@ it('rechecks stale saved Take, Play now and held Play without consuming a keep',
   const held = changed(takeCard({ ...base, cardWeek: { ...cw, starterLeft: 0, owed: 2, offers: [firstMatch, secondMatch] } }, 0, firstMatch.grant));
   const grant = secondMatch.grant;
   expect(held.cardWeek!.hand[0]!.level).toBe(1);
-  expect(isCardWeek(held.cardWeek, 43)).toBe(false);
   expect(isCardWeek({ ...held.cardWeek!, hand: [{ ...held.cardWeek!.hand[0]!, level: 2 }] })).toBe(false);
   expect(plantCard(held, blueprint)).toBe('That card cannot be offered now.');
   expect(saveIfChanged(held)).toBe(true);
@@ -203,30 +200,22 @@ it('rechecks stale saved Take, Play now and held Play without consuming a keep',
   expect(cardOfferView(getState(), grant).keepsLeft).toBe(1);
 });
 
-it('loads the v43 facility fixture and preserves an absent ledger as all open', () => {
-  const bytes = gunzipSync(readFileSync(new URL('../fixtures/saves/v43-card-week-facilities.json.gz', import.meta.url))).toString();
-  const original = JSON.parse(bytes) as GameState;
-  const store = storage(); store.setItem(slotKey(1), bytes);
+it('reloads a built facility as open, and an absent ledger as all open', async () => {
+  const career = enter(await prepare());
+  const [plot] = groundSites('physioCentre');
+  const original: GameState = { ...career, facilities: [...career.facilities, { id: 'physio', defId: 'physioCentre', level: 1, ...plot! }],
+    unlocks: { ...career.unlocks!, facilities: [...career.unlocks!.facilities, 'physioCentre'] } };
+  const store = storage(); store.setItem(slotKey(1), JSON.stringify(original));
   const loaded = loadCareer(1);
   if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
   const { state } = loaded;
-  expect(loaded.repairs).toEqual([expect.objectContaining({ field: 'facilities' })]);
-  expect(state).toMatchObject({ version: SAVE_VERSION, unlocks: original.unlocks, cardWeek: original.cardWeek });
-  const withoutLocation = ({ x: _x, y: _y, ...f }: GameState['facilities'][number]) => f;
-  expect(state.facilities.map(withoutLocation)).toEqual(original.facilities.map(withoutLocation));
-  for (const f of state.facilities) {
-    expect(groundSites(f.defId).some(plot => sameGroundCell(plot, f.x, f.y))).toBe(true);
-  }
+  expect(loaded.repairs).toEqual([]);
+  expect(state).toEqual(original);
   loadState(state);
   expect(saveIfChanged(state)).toBe(true);
   expect(reload().facilities).toEqual(state.facilities);
-  expect(state.facilities.map(f => f.defId)).toContain('physioCentre');
   expect(isFacilityOpen(state, 'physioCentre')).toBe(true);
   expect(isFacilityOpen(state, 'medicalBay')).toBe(false);
-  const missingBuilt = migrateState({ ...original, unlocks: { ...original.unlocks!,
-    facilities: original.unlocks!.facilities.filter(id => id !== 'physioCentre') } });
-  if (!missingBuilt.ok) throw new Error(missingBuilt.message);
-  expect(isFacilityOpen(missingBuilt.state, 'physioCentre')).toBe(true);
   const { unlocks: _ledger, ...allOpen } = original;
   const migrated = migrateState(allOpen);
   if (!migrated.ok) throw new Error(migrated.message);

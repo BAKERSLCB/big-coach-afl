@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { preparePack } from '../../src/content';
-import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
-import { migrateState } from '../../src/core/save';
-import type { CompetitionInstance } from '../../src/data/competition';
-import { advanceOpenCup, drawOpenCup, isOpenCupInstance, openCupResult } from '../../src/systems/openCup';
-import { chooseOpenCupEntry, createOpenCupOffer, previewOpenCupEntry } from '../../src/systems/openCupEntry';
+import { __setStorage, __unlockSaves, saveIfChanged } from '../../src/core/save';
+import { advanceWeek, clearTickHooks, withFastForward } from '../../src/core/time';
+import { fixtureHooks } from '../helpers/openCupCareer';
+import { isOpenCupInstance } from '../../src/systems/openCup';
+import { chooseOpenCupEntry, closeOpenCupRegistration, previewOpenCupEntry } from '../../src/systems/openCupEntry';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { closeModal, dialogOpen, closeScreen } from '../../src/ui/dom';
@@ -14,15 +12,15 @@ import { createHud } from '../../src/ui/hud';
 import { openIndividualChallenge } from '../../src/ui/screens/individualChallenges';
 import { openEvents } from '../../src/ui/eventOpportunities';
 import { seasonDotLabel } from '../../src/ui/seasonStatus';
-import { asCurrent } from '../helpers/clubLoop';
 import { StubNode, stubDocument } from './stubDom';
+import { savedCareer, withoutMissions } from '../helpers/savedCareer';
 
 function state(): GameState {
-  return asCurrent(JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/v34-au-week-5.json', import.meta.url), 'utf8')));
+  return withoutMissions(savedCareer('au-week-5'));
 }
 const body = () => document.body as unknown as StubNode;
 beforeEach(() => { stubDocument(); loadState(state()); });
-afterEach(() => { closeModal(); closeScreen(); vi.unstubAllGlobals(); }); // #1377: Events is a screen now, not a dialog
+afterEach(() => { __setStorage(null); closeModal(); closeScreen(); vi.unstubAllGlobals(); }); // #1377: Events is a screen now, not a dialog
 it('Review opens only the current offer without entering or advancing', () => {
   const original = JSON.stringify(getState()); const proceed = vi.fn();
   askBeforeAdvance(1, proceed);
@@ -94,35 +92,28 @@ it('the grounds show no Events card; SEASON\'s dot names the entries open (#1378
   hud.destroy();
 });
 
-// Legacy cup snapshots have no entry receipt; migration deliberately leaves instanceId null.
-function migratedCup(status: 'scheduled' | 'active' | 'completed'): GameState {
-  const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(
-    `../fixtures/saves/league-career/v32-${name}.json`, import.meta.url), 'utf8'));
-  const source = fixture(status === 'scheduled' ? 'au-week-7' : 'au-week-19');
-  const definition = fixture('dev-open-cup').competitions!.instances.find(isOpenCupInstance)!.definition;
-  let cup = drawOpenCup({ definition, season: source.season, seed: 2, currentSlot: 1,
-    clubIds: source.league.clubs.slice(0, 4).map(club => club.id) }).instance;
-  const finishRound = (instance: CompetitionInstance): CompetitionInstance => advanceOpenCup({ ...instance,
-    fixtures: instance.fixtures.map(fixture => fixture.status === 'scheduled'
-      ? { ...fixture, status: 'completed' as const,
-        result: openCupResult(instance, fixture.id, { homeScore: 18, awayScore: 6 }) }
-      : fixture),
-  }).instance;
-  if (status !== 'scheduled') cup = finishRound(cup);
-  if (status === 'completed') cup = finishRound(cup);
-  expect(cup.status).toBe(status);
-  source.competitions!.instances.push(cup);
-  const migrated = migrateState(source);
-  if (!migrated.ok) throw Error(migrated.message);
-  expect(migrated.state.competitions!.openCupEntry!.current).toMatchObject({
-    resolution: 'legacy-cup', choice: 'unanswered', instanceId: null,
-  });
-  return migrated.state;
+/** A career that entered the Cup, played on to `week`: the club wins every match. */
+function enteredCup(week: number): GameState {
+  const bytes = new Map<string, string>();
+  const storage = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
+  vi.stubGlobal('localStorage', storage); __setStorage(storage); __unlockSaves();
+  const source = withoutMissions(savedCareer('au-week-6'));
+  const preview = previewOpenCupEntry(source);
+  if (!preview.ok) throw Error(preview.message);
+  const entered = chooseOpenCupEntry(source, { ...preview.preview, choice: 'enter' });
+  if (!entered.ok) throw Error(entered.message);
+  loadState(entered.state);
+  expect(saveIfChanged(getState(), true)).toBe(true);
+  fixtureHooks();
+  withFastForward(() => { while (getState().week < week) advanceWeek(); });
+  clearTickHooks();
+  return withoutMissions(getState());
 }
 
-it.each(['scheduled', 'active', 'completed'] as const)(
-  'keeps a migrated %s Cup in Home/Events only while it is ongoing', status => {
-    loadState(migratedCup(status));
+it.each([['scheduled', 7], ['active', 8], ['completed', 20]] as const)(
+  'keeps a %s Cup in Home/Events only while it is ongoing', (status, week) => {
+    loadState(enteredCup(week));
+    expect(getState().competitions!.instances.find(isOpenCupInstance)!.status).toBe(status);
     const before = JSON.stringify(getState());
     const hud = createHud();
     try {
@@ -145,30 +136,17 @@ it.each(['scheduled', 'active', 'completed'] as const)(
     } finally { hud.destroy(); }
   });
 
-it('ignores a prior-season active Cup when this season’s migrated Cup is declined', async () => {
-  await preparePack('au');
-  const source = JSON.parse(readFileSync(new URL(
-    '../fixtures/saves/league-career/v32-au-next-season-choice.json', import.meta.url), 'utf8'));
-  const migrated = migrateState(source);
-  if (!migrated.ok) throw Error(migrated.message);
-  const preview = previewLeagueEntry(migrated.state, migrated.state.competitions!.world!.profile.startingDivisionId);
+it('ignores a prior-season active Cup when this season’s Cup is declined', () => {
+  const prior = enteredCup(8).competitions!.instances.find(isOpenCupInstance)!;
+  const next = withoutMissions(savedCareer('au-week-6'));
+  const preview = previewOpenCupEntry(next);
   if (!preview.ok) throw Error(preview.message);
-  const accepted = acceptLeagueEntry(migrated.state, preview.preview);
-  if (!accepted.ok) throw Error(accepted.message);
-  const next = accepted.state;
-  const prior = migratedCup('active').competitions!.instances.find(isOpenCupInstance)!;
-  expect(prior.season).toBe(next.season - 1);
-  const declined = drawOpenCup({ definition: prior.definition, season: next.season,
-    clubIds: [], seed: 2, currentSlot: 1 }).instance;
+  const declined = chooseOpenCupEntry(next, { ...preview.preview, choice: 'decline' });
+  if (!declined.ok) throw Error(declined.message);
+  const closed = closeOpenCupRegistration(declined.state);
   // Put the older active cup first: a lookup without a season guard would use it.
-  next.competitions!.instances.unshift(prior, declined);
-  delete next.competitions!.openCupEntry;
-  const saved = migrateState(createOpenCupOffer(next));
-  if (!saved.ok) throw Error(saved.message);
-  expect(saved.state.competitions!.openCupEntry!.current).toMatchObject({
-    resolution: 'legacy-cup', choice: 'unanswered', instanceId: null,
-  });
-  loadState(saved.state);
+  closed.competitions!.instances.unshift({ ...prior, id: `${prior.id}:before`, season: prior.season - 1 });
+  loadState({ ...closed, week: 7 });
   const hud = createHud();
   try {
     expect(eventOpportunities(getState()).some(e => e.id === 'open-cup')).toBe(false);
@@ -179,21 +157,18 @@ it('ignores a prior-season active Cup when this season’s migrated Cup is decli
 
 it('still opens ordinary Cup registration only in Week 6 and keeps a confirmed entry visible', () => {
   for (const week of [5, 6, 7]) {
-    const source = JSON.parse(readFileSync(new URL(
-      `../fixtures/saves/${week === 5 ? 'v34-challenges/v34-au-week-5' : `league-career/v32-au-week-${week}`}.json`, import.meta.url), 'utf8'));
-    const migrated = migrateState(source);
-    if (!migrated.ok) throw Error(migrated.message);
-    const preview = previewOpenCupEntry(migrated.state);
+    const source = withoutMissions(savedCareer(`au-week-${week}`));
+    const preview = previewOpenCupEntry(source);
     if (!preview.ok) throw Error(preview.message);
     expect(preview.preview.canChoose).toBe(week === 6);
     if (week !== 6) {
-      expect(eventOpportunities(migrated.state).some(event => event.id === 'open-cup')).toBe(false);
+      expect(eventOpportunities(source).some(event => event.id === 'open-cup')).toBe(false);
       continue;
     }
-    expect(eventOpportunities(migrated.state)).toContainEqual(expect.objectContaining({ id: 'open-cup', status: 'available' }));
-    const entered = chooseOpenCupEntry(migrated.state, { ...preview.preview, choice: 'enter' });
+    expect(eventOpportunities(source)).toContainEqual(expect.objectContaining({ id: 'open-cup', status: 'available' }));
+    const entered = chooseOpenCupEntry(source, { ...preview.preview, choice: 'enter' });
     if (!entered.ok) throw Error(entered.message);
-    expect(seasonDotLabel(migrated.state)).toContain('1 event open');
+    expect(seasonDotLabel(source)).toContain('1 event open');
     loadState(entered.state);
     const hud = createHud();
     try {

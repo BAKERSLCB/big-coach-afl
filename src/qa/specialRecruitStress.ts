@@ -1,6 +1,6 @@
 import { BOARD } from '../config';
-import { placeSavedGrounds } from '../core/groundsMigration';
 import { getState, loadState, setState, type GameState, type PlacedFacility } from '../core/state';
+import { FACILITY_PLOTS, sameGroundCell } from '../data/grounds';
 import { overallRating } from '../data/player';
 import { cardOfferView, passPick, playChosenCard } from '../systems/cardWeek';
 import { signPlayer } from '../systems/freeagency';
@@ -19,13 +19,13 @@ export function recruitmentStress(mode: RecruitmentStressMode) {
 
   function bookScouting(state: GameState): void {
     if (state.week === 1) {
-      const facilities: PlacedFacility[] = [
-        { id: 'qa-scout-office', defId: 'scoutOffice', level: 3, x: 0, y: 0 },
-        { id: 'qa-academy', defId: 'academy', level: 3, x: 5, y: 5 },
+      const others = state.facilities.filter(f => f.defId !== 'scoutOffice' && f.defId !== 'academy');
+      const [first, second] = FACILITY_PLOTS.filter(p => !others.some(f => sameGroundCell(p, f.x, f.y)));
+      const facilities: PlacedFacility[] = [...others,
+        { id: 'qa-scout-office', defId: 'scoutOffice', level: 3, ...first! },
+        { id: 'qa-academy', defId: 'academy', level: 3, ...second! },
       ];
-      const grounds = placeSavedGrounds({ ...state,
-        facilities: [...state.facilities.filter(f => f.defId !== 'scoutOffice' && f.defId !== 'academy'), ...facilities] });
-      setState({ facilities: grounds.state.facilities, clubLoop: { ...state.clubLoop, smarts: Math.max(state.clubLoop.smarts, 1_000) } });
+      setState({ facilities, clubLoop: { ...state.clubLoop, smarts: Math.max(state.clubLoop.smarts, 1_000) } });
     }
     if (scoutWeeks.includes(state.week)) {
       const scout = captureRefreshPreview();

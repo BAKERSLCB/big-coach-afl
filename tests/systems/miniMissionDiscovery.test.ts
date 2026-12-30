@@ -388,8 +388,6 @@ describe('discovery protection', () => {
       [{...proof!,before:{...proof!.before,ceilings:ezra().ceilings}}]]) {
       expect(migrateState({...s,miniMissions:{...s.miniMissions,discoveries:bad}}).ok).toBe(false);
     }
-    const older = {...s,version:63};
-    expect(migrateState(older).ok).toBe(false);
   });
 });
 

@@ -1,5 +1,4 @@
 import { settledMoments } from '../../src/systems/rewardMoments';
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { newCardWeek, type GameState } from '../../src/core/state';
 import { CAMP_RULES } from '../../src/data/playerAssignments';
@@ -13,11 +12,10 @@ import {
   completeCamp,
   awayPlayerIds
 } from '../../src/systems/playerAssignments';
+import { savedCareer } from '../helpers/savedCareer';
 
 function boundary(week = 4): GameState {
-  const raw = JSON.parse(
-    readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8')
-  );
+  const raw = savedCareer('au-week-4');
   const result = migrateState(raw);
   if (!result.ok) throw Error(result.message);
   return { ...result.state, week, settings: { ...result.state.settings, spendPointsMyself: false } };
@@ -47,16 +45,16 @@ it('materialises a single revisioned annual place and rejects replay after cance
 it('projects medical recovery before kickoff and expiry of bans after it, with the participant fit at departure', () => {
   const s = boundary(5);
   s.facilities = [];
-  s.squad = s.squad.slice(0, 14).map((p) => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 }));
+  s.squad = s.squad.map((p) => ({ ...p, injuredWeeks: 0, suspendedWeeks: 0 }));
   const participantId = s.squad[0]!.id;
   s.squad[1]!.injuredWeeks = 1;
-  expect(projectCampDeparture(s, { participantId })).toMatchObject({ reason: null, fitCount: 13 });
+  expect(projectCampDeparture(s, { participantId })).toMatchObject({ reason: null, fitCount: s.squad.length - 1 });
   s.squad[1]!.suspendedWeeks = 1;
   // No cover rule (4 Dec 2026): a short side is not a reason to refuse the camp.
   expect(projectCampDeparture(s, { participantId }).reason).toBeNull();
   s.squad[1]!.suspendedWeeks = 0;
   s.squad[0]!.injuredWeeks = 1;
-  expect(projectCampDeparture(s, { participantId })).toMatchObject({ fitCount: 14 });
+  expect(projectCampDeparture(s, { participantId })).toMatchObject({ fitCount: s.squad.length });
   expect(projectCampDeparture(s, { participantId }).reason).toMatch(/injur|fit/i);
 });
 it('keeps ownership through departure, completes once and cancels a fresh trial injury before recovery', () => {

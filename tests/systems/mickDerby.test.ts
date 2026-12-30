@@ -1,8 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { openingLibrary } from '../../src/core/rogueliteProfile';
-import { __setStorage, __unlockSaves, importSave, deleteSlot, loadCareer, loadSlot, MIGRATIONS, setActiveSlot, writeSlot } from '../../src/core/save';
-import { CLUB_LOOP_SAVE_VERSION, MICK_DERBY_SAVE_VERSION, ROGUELITE_OPENING_SAVE_VERSION } from '../../src/core/saveVersions';
+import { __setStorage, __unlockSaves, importSave, deleteSlot, loadCareer, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { getState, loadState, type GameState } from '../../src/core/state';
 import { clearHeldWeek, clearSeasonHooks, clearTickHooks } from '../../src/core/time';
 import { CHALLENGE_EDITIONS } from '../../src/data/individualChallengeRules';
@@ -16,7 +15,6 @@ import { SQUAD_CAP } from '../../src/config';
 import { eventOpportunities } from '../../src/systems/eventOpportunities';
 import { challengeAdvanceProblem } from '../../src/systems/individualChallengeCommit';
 import { startMickTestCareer as start } from '../data/mickDerbyFixture';
-import { asCurrent, withoutClubLoop, withStage1ClubLoop } from '../helpers/clubLoop';
 
 function profile() {
   const map = new Map<string,string>();
@@ -86,15 +84,7 @@ it('starts both clubs with identical offers and different legal derby cover', as
     expect(challengeAdvanceProblem(kept)).toBeNull();
   }
   const prior = await start();
-  expect(MIGRATIONS.find(m => m.to === MICK_DERBY_SAVE_VERSION)?.from).toBe(CLUB_LOOP_SAVE_VERSION);
-  expect(importSave(JSON.stringify({...withStage1ClubLoop(prior),version:CLUB_LOOP_SAVE_VERSION}))).toMatchObject({ok:true,state:prior});
   expect(prior.roguelite?.mick).toBeUndefined();
-  expect(importSave(JSON.stringify({...withStage1ClubLoop(thin),version:CLUB_LOOP_SAVE_VERSION}))).toMatchObject({ok:false,message:expect.stringMatching(/derby camp/)});
-  // A v51 roguelite save migrates through the club loop (53), the derby camp (54) and the Academy starts (55).
-  const v51 = {...withoutClubLoop(prior),version:ROGUELITE_OPENING_SAVE_VERSION};
-  expect(importSave(JSON.stringify(v51))).toMatchObject({ok:true,state:asCurrent(v51)});
-  expect(asCurrent(v51)).toEqual(prior);
-  expect(importSave(JSON.stringify({...withoutClubLoop(thin),version:ROGUELITE_OPENING_SAVE_VERSION})).ok).toBe(false);
 }, 30_000);
 it('quotes all opening replacements against the actual full squad and protects the named half', async () => {
   profile();

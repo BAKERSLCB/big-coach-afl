@@ -6,7 +6,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { drawGearIcon } from '../../src/art/gearIcons';
 import { validateInput } from '../../src/core/saveValidation';
-import { createNewGame, SAVE_VERSION } from '../../src/core/state';
+import { createNewGame } from '../../src/core/state';
 import { GEAR_SOURCE_TEXT, GEAR_SOURCES, GEAR_IDS, gearDef, lendEffectText } from '../../src/data/gear';
 import { sheetSpecials } from '../../src/match/league/specials';
 import { grantGear, lendTraitLevel, lentTraits } from '../../src/systems/gear';
@@ -40,15 +40,15 @@ describe('The Go-Fasters', () => {
     const s = createNewGame('Kit FC', 1584);
     const owned = grantGear(s, 'goFasters', 'openCupTitle').state;
     expect(owned.clubLoop.gear.owned).toMatchObject([{ gearId: 'goFasters', source: 'openCupTitle' }]);
-    expect(validateInput(owned as never, SAVE_VERSION)).toBeNull();
+    expect(validateInput(owned as never)).toBeNull();
     const wearer = owned.squad.find((p) => !p.junior)!.id;
     const worn = { ...owned, clubLoop: { ...owned.clubLoop, gear: { ...owned.clubLoop.gear,
       worn: { goFasters: { playerId: wearer, season: owned.season, elapsedIntervals: 0 } } } } };
-    expect(validateInput(worn as never, SAVE_VERSION)).toBeNull();
+    expect(validateInput(worn as never)).toBeNull();
     const forged = (gearId: string, source: string) => ({ ...owned, clubLoop: { ...owned.clubLoop, gear: { ...owned.clubLoop.gear,
       owned: [{ ...owned.clubLoop.gear.owned[0]!, gearId, source }] } } });
-    expect(validateInput(forged('goFaster', 'openCupTitle') as never, SAVE_VERSION)).toBe('Invalid save data: gear owned.');
-    expect(validateInput(forged('goFasters', 'openCupWin') as never, SAVE_VERSION)).toBe('Invalid save data: gear owned.');
+    expect(validateInput(forged('goFaster', 'openCupTitle') as never)).toBe('Invalid save data: gear owned.');
+    expect(validateInput(forged('goFasters', 'openCupWin') as never)).toBe('Invalid save data: gear owned.');
   });
 
   it('draw a boot with white stripes at both sizes, the same every time and unlike the other boots', () => {

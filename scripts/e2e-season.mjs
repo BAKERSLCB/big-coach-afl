@@ -19,8 +19,7 @@
 // sideways page scroll); a page or console error during a step fails it. Writes
 // e2e-output/<WxH>/report.json and exits 1 if anything failed. Slot 1 is dumped
 // to e2e-output/<WxH>/saves/v<version>-<point>.json at four points (after the
-// opening, mid-season, after the rollover, season 2) for the save corpus in
-// tests/fixtures/saves (see the README there).
+// opening, mid-season, after the rollover, season 2) to look at a failed run.
 //
 //   npm run e2e:season
 //   npm run e2e:season -- --size 1280x800                 (or E2E_SIZE=1280x800)
@@ -292,7 +291,7 @@ async function step(name, fn, { settle = 300, quietToasts = false } = {}) {
 }
 
 /**
- * Dump the game's save for the corpus: slot 1 as the game wrote it, or (before the
+ * Dump the game's save beside the screenshots: slot 1 as the game wrote it, or (before the
  * first autosave: a week advance, or the page hiding) the live state through the
  * `?e2e` hook. Same JSON either way.
  */
@@ -1255,7 +1254,7 @@ async function play() {
     await page.waitForSelector('[data-screen-key="finance"]');
   });
   // N14.5 (#287): the Staff screen, SQUAD's third tab. Hire the Welfare Manager, so the saves
-  // dumped after this (after-rollover, live-rivals) carry a staffed club for the corpus.
+  // dumped after this (after-rollover, live-rivals) carry a staffed club.
   await step('staff-hire', async (rec) => {
     // Play until Staff unlocks and the Welfare Manager's actual card is affordable.
     const staffReady = async () => {
@@ -1566,7 +1565,7 @@ async function play() {
     rec.notes.push(`held at W${week}${match === 'match' ? ' after Back to Club' : ''}; both taps said so; W${s.week}, W${week}'s league round ${round.filter((f) => f.result).length}/${round.length} results`);
     if (!round.length) throw new Error(`no league fixtures at W${week}: the held-week probe checked nothing`);
     if (round.some((f) => !f.result)) throw new Error('the held round finished with fixtures unplayed');
-    // A save with rival matches on the match engine, for the corpus (v13's field).
+    // A save with rival matches on the match engine.
     await dumpSave('live-rivals', rec);
     // Back to the default for whatever runs next.
     await page.evaluate(() => { window.__nrlWorkerDelayMs = 0; });

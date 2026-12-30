@@ -89,14 +89,6 @@ describe('structural calendar activation and boundaries', () => {
     setState(active); const before = JSON.stringify(getState()); advanceWeek(); expect(JSON.stringify(getState())).toBe(before);
   });
 
-  it('rejects a v25 career and leaves its data unchanged', () => {
-    const state = prototype(); delete state.competitions; const source = { ...state, version: 25 };
-    const original = JSON.stringify(source);
-    const result = importSave(original);
-    expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-    expect(JSON.stringify(source)).toBe(original);
-  });
-
   it('does not activate the new clock merely because dormant instances exist', () => {
     const state = prototype(); const instances = JSON.stringify(state.competitions);
     registerTickHook('one', 1, () => {}, { trials: true }); advanceWeek();
@@ -104,12 +96,11 @@ describe('structural calendar activation and boundaries', () => {
     expect(JSON.stringify(getState().competitions)).toBe(instances); expect(hasStructuralCalendar(getState())).toBe(false);
   });
 
-  it('rejects invalid slots, double booking, chronology and disguised v25 active metadata', () => {
+  it('rejects invalid slots, double booking and chronology', () => {
     expect(() => activateStructuralCalendar(prototype(), [{ id: 2, kind: 'competition' }])).toThrow();
     const empty=prototype(); empty.competitions!.instances=[];
     expect(() => activateStructuralCalendar(empty,[{id:1,kind:'rest'}])).toThrow(/calendar instances/);
     const active = activate();
-    expect(importSave(JSON.stringify({ ...active, version: 25 })).ok).toBe(false);
     const bad = structuredClone(active); bad.competitions!.instances[1]!.fixtures[0]!.slot = 1;
     expect(importSave(JSON.stringify(bad)).ok).toBe(false);
     const later = structuredClone(active); later.week = 28;

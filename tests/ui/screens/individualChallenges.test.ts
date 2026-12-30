@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { bindChallengeLane, type ChallengeLane } from '../../../src/ui/challengeLane';
 import { __setStorage, __unlockSaves, migrateState, saveIfChanged, setActiveSlot } from '../../../src/core/save';
 import { beginNativeCheckpointBoot } from '../../../src/core/storage/nativeCheckpoint';
@@ -13,9 +12,9 @@ import { buildIndividualChallengeCards, openIndividualChallenge } from '../../..
 import { closeModal } from '../../../src/ui/dom';
 import { decisionChipItems } from '../../../src/ui/decisions';
 import { report } from '../../../src/ui/screens/individualChallengeCopy';
-import { asCurrent } from '../../helpers/clubLoop';
 import { applyAssignmentAward } from '../../../src/systems/assignmentTraining';
 import { StubNode, stubDocument } from '../stubDom';
+import { savedCareer } from '../../helpers/savedCareer';
 
 const edition = CHALLENGE_EDITIONS.showground;
 const player = { ...edition.opponents[0], id: 'participant' };
@@ -86,8 +85,7 @@ it('shows the Week 5 offer with player cards and saves the selection with one Co
 });
 
 function challengeCareer(week: number): GameState {
-  const file = new URL(`../../fixtures/saves/v34-challenges/v34-au-week-${week}.json`, import.meta.url);
-  return asCurrent(JSON.parse(readFileSync(file, 'utf8')));
+  return savedCareer(`au-week-${week}`);
 }
 
 function showgroundTitle() {
@@ -136,7 +134,7 @@ function installCoaching() {
   const local = {getItem:(key:string) => bytes.get(key) ?? null, setItem:(key:string,value:string) => {bytes.set(key,value);}, removeItem:(key:string) => {bytes.delete(key);}};
   __setStorage(local); __unlockSaves(); setActiveSlot(1);
   function week(n: number): GameState {
-    return asCurrent(JSON.parse(readFileSync(new URL(`../../fixtures/saves/v34-challenges/v34-au-week-${n}.json`, import.meta.url),'utf8')));
+    return savedCareer(`au-week-${n}`);
   }
   const original = week(5);
   const booked = changeChallenge(original,'showground',{kind:'book',participantId:original.squad.find(p=>!p.injuredWeeks && !p.suspendedWeeks)!.id});

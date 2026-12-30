@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { __setStorage, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
 import type { GameState } from '../../src/core/state';
@@ -6,10 +5,10 @@ import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { changeChallenge } from '../../src/systems/individualChallenges';
 import { readLiveMatch } from '../../src/systems/liveMatchRecord';
 import { CHALLENGE_REPLAY_PROBLEM } from '../../src/systems/parkedLeagueFixture';
-import { asCurrent } from '../helpers/clubLoop';
+import { savedCareer, savedMatch } from '../helpers/savedCareer';
 
 function fixture(week: number): GameState {
-  return asCurrent(JSON.parse(readFileSync(new URL(`../fixtures/saves/v34-challenges/v34-au-week-${week}.json`, import.meta.url), 'utf8')));
+  return savedCareer(`au-week-${week}`);
 }
 function checked(result: ReturnType<typeof changeChallenge>): GameState {
   if (!result.ok) throw Error(result.message);
@@ -46,7 +45,7 @@ for (const status of ['booked','ready-for-interval'] as const) {
 for (const status of ['booked','coaching'] as const) for (const slot of [1,2]) {
   it(`refuses ${status} with a recoverable legacy sidecar in slot ${slot}, preserving both files`,()=>{
     const state=career(status);
-    const live=JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/live-matches/v34-au-week-6.json',import.meta.url),'utf8'));
+    const live=savedMatch('au-week-6');
     live.engineId='legacy-engine-before-identity';
     const bytes=storage(state,JSON.stringify(live),slot), before=[...bytes];
     if (slot===1) expect(readLiveMatch()).toMatchObject({season:state.season,week:state.week});
@@ -58,11 +57,7 @@ for (const status of ['booked','coaching'] as const) for (const slot of [1,2]) {
 it.each(['booked','coaching'] as const)('does not mistake a staged UK match for the competing Australian %s challenge', status => {
   const competing = JSON.stringify(career(status));
   const bytes = storage(fixture(6), 'original match', 2);
-  const read = (name: string) => JSON.parse(readFileSync(
-    new URL(`../fixtures/saves/league-career/${name}.json`, import.meta.url), 'utf8'
-  ));
-  const match = read('live-matches/v32-uk-week-6');
-  const incoming = JSON.stringify({ ...read('v32-uk-week-6'), nrlLiveMatch: match });
+  const incoming = JSON.stringify({ ...savedCareer('uk-week-6'), nrlLiveMatch: savedMatch('uk-week-6') });
   const put = localStorage.setItem;
   let replaced = false;
   vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {

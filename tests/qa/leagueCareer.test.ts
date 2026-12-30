@@ -7,11 +7,10 @@ import { bus } from '../../src/core/events';
 import { advanceUntil } from '../../src/core/advance';
 import { advanceWeek, advanceWeeks } from '../../src/core/time';
 import { __setStorage, getSlotSummaries, importSave, loadCareer, loadSlot, saveSettledLeagueMatch, slotKey } from '../../src/core/save';
-import { getState, loadState, SAVE_VERSION, type GameState } from '../../src/core/state';
+import { getState, loadState, type GameState } from '../../src/core/state';
 import { describe, expect, it } from 'vitest';
 import { generateLeagueCareerUIFixtures, runLeagueCareerQA } from '../../src/qa/leagueCareer';
 import { careerPath } from '../../src/systems/careerPath';
-import { withoutMiniMissions } from '../helpers/clubLoop';
 
 describe('production League career QA', () => {
   it.each(['au', 'uk'] as const)('%s plays and reloads real years one and two before entering year three', async pack => {
@@ -112,18 +111,9 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
   expect(savedCompletions).toEqual(completions);
   expect(snapshots.get('season-4-series-week-3')?.careerCompletion).toMatchObject(completion);
   expect(accepted.careerCompletion).toMatchObject(completion);
-  const scored = importSave(JSON.stringify({ ...withoutMiniMissions(accepted), version: 63 }));
-  expect(scored).toMatchObject({ ok: true, state: {
-    version: SAVE_VERSION, careerCompletion: completion, miniMissions: { season: 6, results: [], sheets: [], active: null },
-  } });
-  expect(scored.ok && scored.state.careerCompletion).toEqual(accepted.careerCompletion);
-  const old = importSave(JSON.stringify({ ...withoutMiniMissions(accepted), version: 62, careerCompletion: undefined }));
-  expect(old).toMatchObject({ ok: true, state: { version: SAVE_VERSION } });
-  expect(old.ok && old.state.careerCompletion).toEqual(accepted.careerCompletion);
-  // A saved demo career can predate the permanent score. The title needs
-  // both receipts so a Series win never offers the Local licence again.
+  // The title needs both receipts, so a Series win never offers the Local licence again.
   const prologue = { runId: 'a'.repeat(32), formerClubId: 'rival-reapers', ending: 'champion' } as const;
-  const former = JSON.stringify({ ...withoutMiniMissions(accepted), version: 62, careerCompletion: undefined, prologue });
+  const former = JSON.stringify({ ...accepted, prologue });
   const slots = new Map([[slotKey(1), former]]);
   __setStorage({
     getItem: k => slots.get(k) ?? null,
@@ -134,11 +124,6 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
     expect(getSlotSummaries()[0]).toMatchObject({ prologueId: prologue.runId, careerScore: completion.score });
     expect(loadSlot(1)).toMatchObject({ status: 'ok', state: { prologue, careerCompletion: completion } });
   } finally { __setStorage(null); }
-  const activeSweep = snapshots.get('season-4-series-week-3')!;
-  const migratedSweep = importSave(JSON.stringify({ ...withoutMiniMissions(activeSweep), version: 62, careerCompletion: undefined }));
-  expect(migratedSweep).toMatchObject({ ok: true, state: {
-    week: 4, careerCompletion: completion, matchIncome: activeSweep.matchIncome,
-  } });
   expect(importSave(JSON.stringify({ ...accepted, careerCompletion: { ...accepted.careerCompletion, score: 1 } })).ok).toBe(false);
   expect(accepted.history[3]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 0 });
   expect(accepted.history[4]?.league?.championsSeries).toMatchObject({ wins: 2, losses: 1 });
@@ -146,6 +131,7 @@ it('settles and reloads both a sweep and a 2–1 Champions Series on the standar
   expect(accepted.competitions?.instances.every(i => i.season >= 5)).toBe(true);
 
   const source = snapshots.get('season-4-before-series-game-2')!;
+  const activeSweep = snapshots.get('season-4-series-week-3')!;
   for (const resume of ['single', 'multiple', 'batch'] as const) {
     const key = slotKey(1);
     const checkpoint = JSON.stringify(source);

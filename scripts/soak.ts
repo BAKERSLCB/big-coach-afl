@@ -160,8 +160,6 @@ else for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
     for (const mode of modes) specs.push({ seed: seed * 7919, seasons, mode, difficulty: 'normal', ...live, pack });
   }
 }
-// Format 24 is new careers only. Historical refusal/preservation is covered
-// by the save corpus and boundary tests; old saves cannot be soak inputs.
 const selectedSpecs = shardCases(specs, shard);
 if (shard) console.log(`Soak case shard ${shard}: ${selectedSpecs.length} of ${specs.length} unchanged cases.`);
 
@@ -256,16 +254,16 @@ const pct = (n: number): string => `${Math.round(n * 100)}%`;
 // fin (finals appearances of seasons played) and near (wins ÷ games against the
 // three nearest-rated rivals, games in brackets) are the whole run's (N12.1), and so is
 // forf (rounds forfeited short of 13 fit, finding 20).
-if (liveRivals) console.log('Rival rounds on the live sim (--live-rivals) in the fresh-game runs.');
+if (liveRivals) console.log('Rival rounds on the live sim (--live-rivals).');
 if (tuneArgs.length) console.log(`Match knobs overridden (--tune): ${Object.entries(tuning).map(([key, v]) => `${key} = ${v}`).join(', ')}.`);
-console.log(`${pad('seed', 7)} ${pad('mode', 9)} ${pad('from', 4)} ${pad('seasons', 7)} ${pad('money', 9)} ${pad('minMoney', 9)} ${pad('squad', 5)} ${pad('pool', 5)} ${pad('KB', 6)} ${pad('rivals', 7)} ${pad('rep', 4)} ${pad('record', 8)} ${pad('margin', 6)} ${pad('pos', 3)} ${pad('forf', 4)} ${pad('fin', 4)} ${pad('near', 9)} ${pad('nine', 5)} ${pad('rmean', 5)} ${pad('gap', 5)} ${pad('signed', 12)} ${pad('ms', 6)} problems`);
+console.log(`${pad('seed', 7)} ${pad('mode', 9)} ${pad('seasons', 7)} ${pad('money', 9)} ${pad('minMoney', 9)} ${pad('squad', 5)} ${pad('pool', 5)} ${pad('KB', 6)} ${pad('rivals', 7)} ${pad('rep', 4)} ${pad('record', 8)} ${pad('margin', 6)} ${pad('pos', 3)} ${pad('forf', 4)} ${pad('fin', 4)} ${pad('near', 9)} ${pad('nine', 5)} ${pad('rmean', 5)} ${pad('gap', 5)} ${pad('signed', 12)} ${pad('ms', 6)} problems`);
 for (const r of results) {
   const last = r.seasons[r.seasons.length - 1];
   const minMoney = Math.min(...r.seasons.map((s) => s.minMoney));
   const nearGames = r.seasons.reduce((t, s) => t + s.nearRivalGames, 0);
   const nearWins = r.seasons.reduce((t, s) => t + Math.round(s.nearRivalWinRate * s.nearRivalGames), 0);
   console.log([
-    pad(r.seed, 7), pad(modeLabel(r), 9), pad(r.fromVersion ?? '-', 4), pad(r.seasons.length, 7),
+    pad(r.seed, 7), pad(modeLabel(r), 9), pad(r.seasons.length, 7),
     pad(last ? Math.round(last.money) : '-', 9), pad(Number.isFinite(minMoney) ? Math.round(minMoney) : '-', 9),
     pad(last?.squad ?? '-', 5), pad(last?.freeAgents ?? '-', 5), pad(last ? (last.saveBytes / 1024).toFixed(0) : '-', 6),
     pad(last ? `${last.rivalStrength[0]}-${last.rivalStrength[1]}` : '-', 7), pad(last?.reputation ?? '-', 4),
@@ -390,12 +388,11 @@ if (jsonOut) {
 
 // Forfeits are the game working as written (a club short of 13 fit forfeits), not a problem;
 // but a run that forfeits whole seasons says the manager can't keep a squad (finding 20).
-// Every run counts here, the old-save ones too; the per-season `forf` above is fresh games only.
 const forfeiting = results.filter((r) => r.seasons.some((s) => s.forfeits > 0));
 if (forfeiting.length) {
   const by = new Map<string, number>();
   for (const r of forfeiting) {
-    const label = r.fromVersion !== undefined ? 'old saves' : modeLabel(r);
+    const label = modeLabel(r);
     by.set(label, (by.get(label) ?? 0) + 1);
   }
   const whole = results.filter((r) => r.seasons.some((s) => s.forfeits > 0 && s.forfeits >= s.wins + s.draws + s.losses)).length;
@@ -404,6 +401,6 @@ if (forfeiting.length) {
 
 // The agency report already includes each run's problems with its seed and mode.
 const all = agencyReport ? agencyReport.problems : results.flatMap((r) =>
-  r.problems.map((p) => `seed ${r.seed} ${r.mode}${r.fromVersion !== undefined ? ` from v${r.fromVersion}` : ''}: ${p}`));
+  r.problems.map((p) => `seed ${r.seed} ${r.mode}: ${p}`));
 console.log(all.length ? `\n${all.length} problems:\n${all.join('\n')}` : '\nNo problems.');
 process.exit(all.length ? 1 : 0);

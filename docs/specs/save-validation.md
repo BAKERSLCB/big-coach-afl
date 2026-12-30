@@ -2,11 +2,11 @@
 
 ## Which careers load
 
-Use [`SAVE_VERSION`](../../src/core/state.ts) and the [format constants](../../src/core/saveVersions.ts)
-for the current format. [`migrateChecked`](../../src/core/save.ts) requires a
-positive integer version. A future version returns `unsupported` before the
-nested data is checked. Pre-finance saves through v27 are kept and refused.
-From v28 a save can migrate if its data passes the checks for that format.
+A save says which game wrote it and in which format: [`SAVE_GAME` and `SAVE_VERSION`](../../src/core/state.ts).
+[`migrateChecked`](../../src/core/save.ts) requires a positive integer version, then this
+game's mark. A save without the mark comes from another Big Coach game and returns
+`unsupported` with a friendly line, whatever its version. A future version returns
+`unsupported` before the nested data is checked. This game's saves started at version 1.
 
 The player-facing [title](../../src/ui/title.ts) applies a further rule.
 [Recognised Classic careers](../../src/core/classicSave.ts) are retired (#819).
@@ -31,22 +31,17 @@ a failed confirmation leaves the original in place.
 
 ## Migration paths
 
-Load and import use `migrateState`. First check the source for fields from a
-later format. Then follow the appropriate path in [save.ts](../../src/core/save.ts).
+Load and import use `migrateState` in [save.ts](../../src/core/save.ts). It follows the
+explicit `from` and `to` in `MIGRATIONS`, which is empty at version 1, then checks the result:
 
-- With `competitions.leagueCareer`, the loader handles the first League formats
-  separately, including the Open Cup offer for v32. It runs the applicable
-  later migrations from v36 onwards and checks the resulting
-  [League state](../../src/systems/leagueEntryValidation.ts).
-- The general path uses [`validateInput`](../../src/core/saveValidation.ts),
-  follows the explicit `from` and `to` in `MIGRATIONS` and calls `validateCurrent`.
-  The recorded step from v51 goes straight to v53. No v52 was released.
+- With `competitions.leagueCareer`, as a [League state](../../src/systems/leagueEntryValidation.ts).
+- Otherwise with [`validateCurrent`](../../src/core/saveValidation.ts).
 
 A [parked match](../../src/systems/liveMatchRecord.ts) has its own replay and
 engine checks. A readable career alone cannot establish that a match will
 resume at the saved tick. See [held weeks and match recovery](../ARCHITECTURE.md#held-weeks-and-match-recovery).
 
-Version 64 can include a [taught skill](club-mini-missions.md#pass-it-on).
+A save can include a [taught skill](club-mini-missions.md#pass-it-on).
 Every offer, run and result requires the teacher’s skill level and the
 $3,000 price. The loader checks both players’ ages in the lesson season,
 using a retired player’s last recorded age and season. The mentor must still
@@ -89,8 +84,8 @@ player’s club spells and the archived draw.
 | --- | --- |
 | `valid` | The migration returned current state with no repairs. A compatible default can still have been applied. Inspection grants no permission to overwrite the slot. |
 | `repaired` | The migration returned state and structured `SaveRepair[]`. Preserve the original before installing the repair for play. |
-| `unrecoverable` | The source fails the checks or predates the supported range. Leave the slot and match in place. Recovery exports can read the original bytes. A failed import cannot replace an occupied slot. |
-| `unsupported` | Keep the original. For a future version the player sees an explanation that the game needs updating. League validation can also report an unsupported shape. |
+| `unrecoverable` | The source fails the checks. Leave the slot and match in place. Recovery exports can read the original bytes. A failed import cannot replace an occupied slot. |
+| `unsupported` | Keep the original. For a future version the player sees an explanation that the game needs updating, and for another game’s save a line saying so. League validation can also report an unsupported shape. |
 
 ## Lineup repairs in general validation
 
@@ -107,17 +102,13 @@ of the wrong type and does not clamp numbers.
 | `lineup.captain` absent | Clear to `null`. | Match sheets already use the default captain for an absent selection. | Same concise repair warning. |
 | Duplicate player selections across starters/bench | Use `resolveLineup`: retain the first selection and resolve remaining places. | One player cannot occupy two places; the existing rules provide deterministic replacements. | Same concise repair warning. |
 
-Other repairs have specific conditions. Earlier v38 Card Week saves can
-repeat a recruit in `cardWeek.cardPlayers`. The League path keeps one marker
-per ID. A [closed-season trip](../../src/systems/leagueTripRepair.ts) can
-reconcile a one-point change to board patience only with the recorded
-incident and a successful League recheck. After either migration path,
-[grounds placement](../../src/core/groundsMigration.ts) can assign fixed plots
-and return the recorded investment in duplicate buildings.
+The one League repair is a [closed-season trip](../../src/systems/leagueTripRepair.ts):
+it can reconcile a one-point change to board patience only with the recorded
+incident and a successful League recheck.
 
 ## References and numbers in general validation
 
-Players, stats and their optional flags/tallies are checked in the squad,
+Players, stats, ceilings, XP, level and unspent points and their optional flags/tallies are checked in the squad,
 free-agent pool and every present rival roster. IDs are unique across those
 rosters. Current rivals must have a roster; the player club's league entry need
 not have one. Empty/short squads remain possible (forfeit rules still own them).
@@ -133,8 +124,7 @@ values are refused. No economy, RNG, tuning or match code changes.
 Finance rows require their positive whole season and every ledger line, including
 signed finite amounts. Every present value, including extra ledger keys, must
 also be finite because totals consume all lines. A missing ledger value,
-including `overhead`, fails validation. The old v16→v17 rule that filled in zero
-is outside the supported range.
+including `overhead`, fails validation.
 
 Active modifiers require their id, card id, label, trigger,
 positive whole weeks left, effect array, and correctly typed optional frozen
@@ -160,7 +150,7 @@ null/empty selections also remain byte-for-byte unchanged. Event subjects may
 refer to departed players because their frozen narrative/name survives departure.
 This is why validation does not reject or rewrite every missing reference.
 
-## Historical rules and persistence
+## Persistence
 
 ### Inspection, ownership and replacement
 
@@ -192,27 +182,3 @@ cannot be verified, the game cannot install the repair.
   the career checkpoint. A held week stays protected. A trusted `pagehide`
   flushes metadata and releases the writer. A page restored from the browser
   cache after release reloads before it can continue.
-
-### Historical decisions
-
-The v24 decision (#536, 10 November 2026) required a new career. There was
-no v23→v24 migration. The later finance cutoff now governs the oldest
-supported format. Earlier migration code records the history of those
-formats.
-
-### Potential defaults introduced in v24 (#538)
-
-The v24 rule supported a player with no `ceilings` field in the squad,
-free-agent pool (including juniors) or a rival roster. Validation copies
-that player and fills only the four shown stat keys.
-It uses the saved age/current stats as the creation snapshot: ages <=21 get
-18–30 points of headroom, 22–27 get 10–20, 28–30 get 4–12, and 31+ get 0–4.
-Each gap is the band's minimum plus unsigned FNV-1a(`id:stat`) modulo the
-inclusive band width. Each ceiling is current stat + gap, capped at 100.
-Fractional saved stats are preserved. No career or match RNG is consumed.
-
-This compatible default carries no repair warning. Applying it alone leaves
-the source, version, RNG seed, selections and current stats unchanged. Ordinary saving persists the defaults. Present ceilings must
-contain all four shown keys, with finite numbers in 1–100; malformed present
-fields are rejected. Existing ceilings are never recalculated, including after
-ageing or if legacy training or rival growth exceeded them.

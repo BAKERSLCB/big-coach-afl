@@ -1,6 +1,5 @@
 // Send the scouts (#993) on a saved career: one verified save through the active
 // slot, the drill holds, and nothing the match engine reads.
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -12,8 +11,8 @@ import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { discoveredFreeAgents } from '../../src/systems/playerCareer';
 import type { RefreshPreview } from '../../src/systems/recruitRefresh';
 import { captureRefreshPreview, confirmRefresh } from '../../src/systems/recruitRefreshCommit';
+import { savedText } from '../helpers/savedCareer';
 
-const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 
 /** A saved week-6 League career with a Scout Office at `level` and `smarts` in the bank. */
 function setup(level: 0 | 1 | 2 | 3 = 1, smarts = 40, extra: Partial<GameState> = {}) {
@@ -28,7 +27,7 @@ function setup(level: 0 | 1 | 2 | 3 = 1, smarts = 40, extra: Partial<GameState> 
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(savedText('au-week-6'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const others = s.facilities.filter(f => f.defId !== 'scoutOffice');
@@ -237,7 +236,7 @@ it('refuses confirm while a slot is settling', () => {
 it('refuses confirm while a parked match owns the career', () => {
   const { bytes } = setup(1, 40);
   const preview = capture();
-  bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+  bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
   expect(parkedLeagueFixture(getState())).toBe(true);
   const saved = bytes.get(slotKey(1));
   expect(confirmRefresh(preview)).toMatchObject({ ok: false, reason: 'held', message: expect.stringContaining('scouts') });

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -8,8 +7,8 @@ import { advanceWeek, clearHeldWeek, clearTickHooks, registerTickHook, weekHeld 
 import { captureDrillPreview, confirmDrill } from '../../src/systems/drillCommit';
 import { drillCandidates, drillClub, type DrillPreview } from '../../src/systems/drills';
 import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
+import { savedText } from '../helpers/savedCareer';
 
-const fixture = (path: string) => readFileSync(new URL(`../fixtures/saves/league-career/${path}`, import.meta.url), 'utf8');
 
 /** A saved week-6 League career with a Paddock, 20 Protein and 4 Electrolytes in the bank. */
 function setup() {
@@ -24,7 +23,7 @@ function setup() {
   __setStorage(store);
   __unlockSaves();
   setActiveSlot(1);
-  const result = installImportedSave(fixture('v32-au-week-6.json'), 1);
+  const result = installImportedSave(savedText('au-week-6'), 1);
   if (!result.ok) throw Error(result.message);
   const s = result.state;
   const installed: GameState = {
@@ -158,7 +157,7 @@ it('refuses confirm while a slot is settling', () => {
 it('refuses confirm while a parked match owns the career', () => {
   const { bytes, ids } = setup();
   const preview = capture(ids);
-  bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+  bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
   expect(parkedLeagueFixture(getState())).toBe(true);
   const saved = bytes.get(slotKey(1));
   expect(confirmDrill(preview)).toMatchObject({ ok: false, reason: 'held' });

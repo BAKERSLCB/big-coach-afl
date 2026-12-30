@@ -271,17 +271,6 @@ export function protectAddedDeals(players: readonly Player[], account: CapAccoun
   return withProtection(reconciled, terms);
 }
 
-/** Pre-v32 observed IDs had no provenance. Freeze only the term visible now; an
- * already promoted renewal keeps that observed allowance through its own end. */
-export function migrateObservedProtection(players: readonly Player[], account: CapAccount, season: number): CapAccount {
-  if (account.protectedTerms !== undefined || !account.protectedIds.length) return account;
-  const terms = players.flatMap(player => {
-    const term = signedTerms(player).find(t => t.startSeason <= season && t.endSeason >= season);
-    return account.protectedIds.includes(player.id) && term ? [termRecord(player.id, term)] : [];
-  });
-  return withProtection(account, terms);
-}
-
 function renewalForSeason(deal: SignedDeal, season: number): SignedTerm | undefined {
   const next = deal.renewal;
   return next && next.startSeason <= season && next.endSeason >= season ? next : undefined;

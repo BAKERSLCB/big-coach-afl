@@ -11,7 +11,7 @@
 //    session (`?labs=1`, or `page.labs` from labsBlocksAnalytics: a developer
 //    override, experiment, short field or playtest career actually on — the
 //    Settings entry being listed is not enough), not an automated run (`?e2e`,
-//    the test careers the playthroughs and the save corpus drive, or a browser
+//    the test careers the playthroughs drive, or a browser
 //    under automation);
 //  - the player said yes to sharing play stats on this device (#455, consent.ts).
 //    Last, so 'no-consent' means theirs is the only answer missing.

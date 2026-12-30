@@ -200,6 +200,6 @@ mirror of localStorage in the iOS app only (above), not a store of its own. `SAV
 
 ## Tests
 `tests/core/storageKeys.test.ts` (key pins), `tests/utils/hash.test.ts` (checksum pins),
-`tests/core/saveStore.test.ts` (byte-identical round trip incl. every corpus save, meta
+`tests/core/saveStore.test.ts` (byte-identical round trip, meta
 written / tolerated / rebuilt, revision, device id across reloads, legacy → slot 1
 through the adapter, quota on the meta write, one test per conflict rule).

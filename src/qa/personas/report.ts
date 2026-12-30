@@ -102,7 +102,7 @@ export interface BaselineCase {
 }
 export interface PersonaBaseline { schema: 1; description: string; cases: BaselineCase[] }
 function caseKey(r: SoakResult): string {
-  return JSON.stringify({ config: r.persona, seed: r.seed, difficulty: r.difficulty ?? 'normal', pack: r.pack ?? 'au', liveRivals: r.liveRivals ?? false, fromVersion: r.fromVersion ?? null, fieldLength: r.match?.fieldLength ?? null, halfMinutes: r.match?.halfMinutes ?? null });
+  return JSON.stringify({ config: r.persona, seed: r.seed, difficulty: r.difficulty ?? 'normal', pack: r.pack ?? 'au', liveRivals: r.liveRivals ?? false, fieldLength: r.match?.fieldLength ?? null, halfMinutes: r.match?.halfMinutes ?? null });
 }
 export function makeBaseline(runs: readonly SoakResult[], description: string): PersonaBaseline {
   const cases: BaselineCase[] = [];

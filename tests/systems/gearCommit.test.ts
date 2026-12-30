@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { installImportedSave, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
@@ -20,14 +19,14 @@ import { parkedLeagueFixture } from '../../src/systems/parkedLeagueFixture';
 import { confirmPlayerSale, quotePlayerSale } from '../../src/systems/playerTransfers';
 import { leagueCareer, finishMatch, playSlot } from '../helpers/clubLoopCareer';
 import { bytes, installCupTestHooks } from '../helpers/openCupCareer';
+import { savedText } from '../helpers/savedCareer';
 
 installCupTestHooks();
 beforeEach(() => setCareerNamespace(null));
 
-const fixture = (name: string): string => readFileSync(new URL(`../fixtures/saves/league-career/${name}`, import.meta.url), 'utf8');
 
 function installFixture(name: string): GameState {
-  const result = installImportedSave(fixture(name), 1);
+  const result = installImportedSave(savedText(name), 1);
   if (!result.ok) throw Error(result.message);
   loadState(result.state);
   return result.state;
@@ -60,7 +59,7 @@ const signed = (state = getState()) => state.squad.filter(p => !p.junior && !p.d
 
 describe('changing gear', () => {
   beforeEach(() => {
-    installFixture('v32-au-week-6.json');
+    installFixture('au-week-6');
     grant('nogginBucket', 'whiteBoots', 'moonBoot');
   });
 
@@ -175,7 +174,7 @@ describe('changing gear', () => {
 
   it('refuses a change while a parked match holds the career', () => {
     const preview = capture('whiteBoots', signed()[0]!.id);
-    bytes.set(liveMatchKey(1), fixture('live-matches/v32-au-week-6.json'));
+    bytes.set(liveMatchKey(1), savedText('au-week-6-match'));
     expect(parkedLeagueFixture(getState())).toBe(true);
     expect(confirmGear(preview)).toMatchObject({ ok: false, reason: 'held' });
   });
@@ -217,7 +216,7 @@ describe('gear stays at the club when a player leaves', () => {
     expect(s.squad.some(p => p.id === playerId)).toBe(false);
     expect(s.clubLoop.gear.owned.map(o => o.gearId)).toEqual([item]);
     expect(s.clubLoop.gear.worn).toEqual({});
-    expect(validateInput(s as never, s.version)).toBeNull();
+    expect(validateInput(s as never)).toBeNull();
     const lines = news.mock.calls.map(([notice]) => notice.text).filter(text => text.includes('back in the kit bag'));
     expect(lines).toHaveLength(1);
   }
@@ -253,7 +252,7 @@ describe('gear stays at the club when a player leaves', () => {
   });
 
   it.each(['expiry', 'retirement'] as const)('returns gear on the annual entry after %s', departure => {
-    const s = installFixture('v32-au-next-season-choice.json');
+    const s = installFixture('au-next-season-choice');
     const player = signed().find(p => p.deal && p.deal.endSeason > s.season)!;
     setState({ squad: s.squad.map(p => p.id !== player.id ? p : departure === 'expiry'
       ? { ...p, deal: { salary: p.deal!.salary, startSeason: s.season, endSeason: s.season } }
@@ -273,7 +272,7 @@ describe('gear stays at the club when a player leaves', () => {
 
 describe("Old Bluey's Scrum Cap at rollover", () => {
   function career(age: number, rngSeed = 7) {
-    const s = installFixture('v32-au-next-season-choice.json');
+    const s = installFixture('au-next-season-choice');
     const player = { ...s.squad[0]!, age };
     const competitions = s.competitions!;
     const calendar = competitions.calendar!;
@@ -354,7 +353,7 @@ describe("Old Bluey's Scrum Cap at rollover", () => {
 });
 
 it('does not wear gear in when choosing the next season before settling its first slot', () => {
-  const s = installFixture('v32-au-next-season-choice.json');
+  const s = installFixture('au-next-season-choice');
   const player = signed().find(p => p.deal && p.deal.endSeason > s.season && p.age < 33)!;
   grant('whiteBoots');
   const preview = capture('whiteBoots', player.id);

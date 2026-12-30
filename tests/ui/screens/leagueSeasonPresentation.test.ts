@@ -7,7 +7,6 @@ import { AU_CAREER_PROFILE } from '../../../src/content/career/au';
 import { __setStorage, __unlockSaves } from '../../../src/core/save';
 import { setCareerNamespace } from '../../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../../src/core/storageKeys';
-import { setupStructuralDivisionCareer } from '../../../src/systems/divisionCareer';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../../src/systems/leagueEntry';
 import { leagueCareerStateProblem } from '../../../src/systems/leagueEntryValidation';
 import { leagueSeasonView } from '../../../src/systems/leagueSeasonView';
@@ -22,6 +21,7 @@ import * as time from '../../../src/core/time';
 import * as matchday from '../../../src/systems/matchday';
 import { closeScreen, closeModal } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
+import { leaguePrototype } from '../../helpers/leaguePrototype';
 
 function state(complete = false) {
   const s = createNewGame('League FC', 574);
@@ -153,7 +153,7 @@ function admittedCareer(region: 'au' | 'uk' = 'au') {
   setCareerNamespace(DEV_TEST_PREFIX);
   createNewGame('Real League', 573, region === 'uk' ? { pack: 'uk', home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
   const profile = region === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE;
-  const s = structuredClone(setupStructuralDivisionCareer(profile, 573, undefined, { enterOpenCup: false }));
+  const s = leaguePrototype(profile, 573);
   const c = s.competitions!;
   c.leagueCareer = { version: 1, scheduleSeed: 573, clubId: s.clubId, phase: 'initial-choice',
     access: [{ leagueId: profile.startingDivisionId }],

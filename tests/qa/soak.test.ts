@@ -1,11 +1,10 @@
 import { BEFORE_RUNNING_LINES } from '../helpers/runningLines';
 import { createLegacyGame as createNewGame } from '../helpers/legacyGame';
 // tests/qa/soak.test.ts — a small slice of the headless soak (npm run soak runs the full
-// 5 seasons × 20 seeds): whole seasons through every system with the invariant checks,
-// and old saves of every version migrating and playing on.
+// 5 seasons × 20 seeds): whole seasons through every system with the invariant checks.
 import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import {
-  runSoak, checkState, nonFinitePaths, duplicatePlayers, asOldSave, OLD_VERSIONS, gapSample, bestNineMean, summariseSeasons,
+  runSoak, checkState, nonFinitePaths, duplicatePlayers, gapSample, bestNineMean, summariseSeasons,
   classifyReason, emptyTally, tallyNet, FINANCE_LINES, NEAR_RIVALS, nearestRivals, recordAgainst, advanceWeekAsTapped, registerAllSystems,
   styleTable, styleMixOf, levelWinRates, fieldedTable, offTheLevelMean, nineShape, shapeTable, attackVsDefence, type NineShape, type SeasonSample, type SoakResult, type StyleGame,
 } from '../../src/qa/soak';
@@ -14,7 +13,6 @@ import { FINANCE_STARTING_CASH, STAFF_APPOINTMENT_PRICES } from '../../src/data/
 import { SEASON_ROUNDS, SQUAD_CAP } from '../../src/config';
 import { getState, setState, type Fixture, type GameState } from '../../src/core/state';
 import { initLeague, PLAYER_ID } from '../../src/systems/fixtures';
-import { migrateState } from '../../src/core/save';
 import { bus } from '../../src/core/events';
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../../src/core/time';
 import { applyTuning } from '../../src/match/league/tuning';
@@ -60,16 +58,6 @@ describe('soak checks', () => {
     registerAllSystems();
     earnMoney(150, 'grant');
     expect(getState().finance[0]!.grant).toBe(300);
-  });
-
-  it('every pre-v24 save version requires a new career', () => {
-    createNewGame('Old', 9); initLeague(getState());
-    for (const version of [...OLD_VERSIONS.filter(v => v < 24), 23]) {
-      const raw = asOldSave(getState(), version);
-      const original = JSON.stringify(raw);
-      expect(migrateState(raw)).toMatchObject({ ok: false, message: expect.stringMatching(/start a new career/i) });
-      expect(JSON.stringify(raw)).toBe(original);
-    }
   });
 });
 
@@ -210,14 +198,6 @@ describe('soak', () => {
     expect(g.rivalRange).toEqual([Math.min(...strengths), Math.max(...strengths)]);
     expect(bestNineMean([])).toBe(0);
   });
-
-  it('refuses to play on from a v1 save or a v7 save', () => {
-    for (const v of [1, 7]) {
-      const r = runSoak({ seed: 202, seasons: 1, mode: 'managed', fromVersion: v });
-      expect(r.problems, `v${v}`).toEqual([expect.stringMatching(/start a new career/i)]);
-      expect(r.seasons).toEqual([]);
-    }
-  }, 180_000);
 });
 
 describe('soak columns (N12.1)', () => {

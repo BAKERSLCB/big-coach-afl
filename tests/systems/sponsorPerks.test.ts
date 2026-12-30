@@ -3,7 +3,6 @@
 // already uses, so the preview, the confirm and the payout agree; a perk stops when its
 // sponsor falls outside the sign spaces and comes back with space; a Card Week career and
 // a career with no sponsors behave as before; and nothing the match engine reads moves.
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -19,8 +18,9 @@ import { outreachGain, previewOutreach } from '../../src/systems/outreach';
 import { captureOutreachPreview, confirmOutreach } from '../../src/systems/outreachCommit';
 import { sponsorDrillPrices, sponsorOutreachSupporters, sponsorPerkOn, sponsorSigned, sponsorWeekly } from '../../src/systems/sponsors';
 import { supporterCount } from '../../src/systems/supporters';
+import { savedText } from '../helpers/savedCareer';
 
-const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = savedText('au-week-6');
 const building = (defId: PlacedFacility['defId'], level: 1 | 2 | 3 = 1, i = 0): PlacedFacility => ({ id: `perk-${defId}`, defId, level, x: i * 4, y: 14 });
 const board = (level: 1 | 2 | 3): PlacedFacility => building('sponsorBoard', level, 3);
 /** Reputation for a head count: 300 + 30 a point. */

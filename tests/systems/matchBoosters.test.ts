@@ -6,15 +6,15 @@ import { applyTuning } from '../../src/match/league/tuning';
 import { STAT_MAX } from '../../src/config';
 import { selectPack } from '../../src/content';
 import { bus } from '../../src/core/events';
-import { __setStorage, __unlockSaves, loadSlot, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
-import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
+import { __setStorage, __unlockSaves, loadSlot, saveIfChanged, setActiveSlot } from '../../src/core/save';
+import { getState, loadState, setState, type GameState } from '../../src/core/state';
 import { slotKey } from '../../src/core/storageKeys';
 import { advanceWeek, advanceWeeks, clearHeldWeek, clearSeasonHooks, clearTickHooks, weekHeld } from '../../src/core/time';
-import { BOOSTER_CARD_SAVE_VERSION, BOOSTER_CARDS, CARD_BOOSTER, type DecreeId } from '../../src/data/cards';
+import { BOOSTER_CARDS, CARD_BOOSTER, type DecreeId } from '../../src/data/cards';
 import { CAMP_RULES } from '../../src/data/playerAssignments';
 import { PLAY_IDS, PLAYS_BY_ID } from '../../src/data/plays';
 import { runMatch } from '../../src/match/league/match';
-import { cardHandView, cardOfferView, plantCard, playCard, playChosenCard, playPickCard, startCardWeek, takeCard } from '../../src/systems/cardWeek';
+import { cardHandView, cardOfferView, plantCard, playCard, playChosenCard, playPickCard, takeCard } from '../../src/systems/cardWeek';
 import { __blockCalendarResults, settleStructuralCalendar } from '../../src/systems/competitionCalendar';
 import { registerFixturesSystem } from '../../src/systems/fixtures';
 import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
@@ -27,10 +27,8 @@ import { lineupBoosterLabels } from '../../src/systems/matchBoosters';
 import { registerPlayerMatchSystem } from '../../src/systems/matchday';
 import { changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { clubReservations } from '../../src/systems/playerAvailability';
-import { newStaffMember } from '../../src/systems/staff';
 import { cardTargetRows } from '../../src/ui/cardWeekPresentation';
 import { stubLocalStorage } from '../commercial/memStorage';
-import { asCurrent, withoutClubLoop } from '../helpers/clubLoop';
 import { gameplayDigest } from '../helpers/gameplayDigest';
 
 function storage() {
@@ -392,28 +390,6 @@ describe('one-match boosters', () => {
     finish(final);
     expect(getState().cardWeek!.matchBoosters).toEqual([]);
   }, 45_000);
-
-  it('loads v46 without redrawing and rejects premature booster shapes and Analyst progress', async () => {
-    const bytes = storage();
-    const base = await prepareLeagueCareer({ clubName: 'Save test', seed: 874 });
-    const analyst = newStaffMember(base, 'analyst', 'Morgan');
-    const version = (BOOSTER_CARD_SAVE_VERSION - 1) as typeof base.version;
-    const previous = startCardWeek({ ...withoutClubLoop(base), version, staff: [analyst] } as GameState, newCardWeek(874));
-    bytes.setItem(slotKey(1), JSON.stringify(previous));
-    const loaded = loadSlot(1);
-    if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(loaded.state).toEqual(asCurrent(previous));
-    const face = { kind: 'booster', cardId: 'booster:speed' };
-    const [first, ...rest] = previous.cardWeek!.offers;
-    const cw = previous.cardWeek!;
-    expect(migrateState({ ...previous, cardWeek: { ...cw,
-      offers: [{ ...first, cards: [face] }, ...rest] } }).ok).toBe(false);
-    expect(migrateState({ ...previous, cardWeek: { ...cw,
-      hand: [{ ...face, offered: face, level: 1, gotSeason: 1, gotWeek: 1 }] } }).ok).toBe(false);
-    expect(migrateState({ ...previous, cardWeek: { ...cw,
-      matchBoosters: [{ cardId: face.cardId, playerId: previous.squad[0]!.id, level: 1 }] } }).ok).toBe(false);
-    expect(migrateState({ ...previous, staff: [{ ...analyst, cardSupplyMatches: 1 }] }).ok).toBe(false);
-  });
 });
 
 describe('unused match boosters', () => {
@@ -526,8 +502,8 @@ it.each([577, 911])('matches the canonical opening snapshots without Card Week a
   await beforeLeagueMatch(seed, false);
   const plain = kickoff();
   const result = finish(plain);
-  // The club loop and decision track are outside the pinned version's gameplay.
-  const { version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
+  // The save's own mark, the club loop and the decision track are outside the pinned version's gameplay.
+  const { game: _game, version: _version, clubLoop: _clubLoop, miniMissions: _track, ...career } = getState();
   const { spendPointsMyself: _explicitLegacyPolicy, ...legacySettings } = career.settings;
   // Reconstruct the old name-keyed award and event shape for the historical snapshot.
   const tally = career.potmTally;

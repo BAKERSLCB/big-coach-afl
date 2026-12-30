@@ -5,7 +5,6 @@ import { bus, type Events } from '../../../src/core/events';
 import { preparePack, selectPack } from '../../../src/content';
 import { AU_CAREER_PROFILE } from '../../../src/content/career/au';
 import { UK_CAREER_PROFILE } from '../../../src/content/career/uk';
-import { setupStructuralDivisionCareer } from '../../../src/systems/divisionCareer';
 import { setCareerNamespace } from '../../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../../src/core/storageKeys';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../../src/systems/leagueEntry';
@@ -15,7 +14,7 @@ import { registerAllSystems } from '../../../src/qa/soak';
 import * as time from '../../../src/core/time';
 import { financeSummary, openFinanceScreen } from '../../../src/ui/screens/finance';
 import { homeGate } from '../../../src/systems/economy';
-import { fmtFinalsOutcome, fmtRulesNote } from '../../../src/ui/screens/history';
+import { fmtFinalsOutcome } from '../../../src/ui/screens/history';
 import { openSeasonReview } from '../../../src/ui/screens/seasonReview';
 import { initMatchReport, buildMatchReport, showFullTime } from '../../../src/ui/screens/matchReport';
 import { openPlanScreen } from '../../../src/ui/screens/lineup';
@@ -23,12 +22,13 @@ import { guidePage, renderGuidePage } from '../../../src/ui/guide/guide';
 import { weekSnapshot, weekSummary } from '../../../src/ui/weekSummary';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { stubDocument, type StubNode } from '../stubDom';
+import { leaguePrototype } from '../../helpers/leaguePrototype';
 
 async function admitted(region: 'au' | 'uk') {
   setCareerNamespace(DEV_TEST_PREFIX); await preparePack(region);
   createNewGame('Real League', 573, region === 'uk' ? { pack: 'uk', home: { town: 'Leeds', country: 'GB', lat: 53.8, lon: -1.5 } } : {});
   const profile = region === 'uk' ? UK_CAREER_PROFILE : AU_CAREER_PROFILE;
-  const s = structuredClone(setupStructuralDivisionCareer(profile, 573, undefined, { enterOpenCup: false }));
+  const s = leaguePrototype(profile, 573);
   const c = s.competitions!;
   c.leagueCareer = { version: 1, scheduleSeed: 573, clubId: s.clubId, phase: 'initial-choice', access: [{ leagueId: profile.startingDivisionId }],
     initialFields: Object.fromEntries(c.world!.divisions.map(d => [d.id, c.instances.find(i => i.id === d.instanceId)!.entrantIds.slice()])) };
@@ -198,7 +198,6 @@ describe('saved League presentation outside the hub', () => {
       slotCount: 25, fieldSize: 8, regularRounds: 14, finalsSize: 4,
     } };
     expect(fmtFinalsOutcome(entry)).toBe('missed the finals');
-    expect(fmtRulesNote(entry)).not.toContain('Before Nines');
     entry.ladderPosition = 2;
     entry.league!.lastPlayerFinal = { fixtureId: 'final:3', stageId: 'knockout', stageName: 'Regional finals', round: 2, slot: 25,
       homeId: 'player', awayId: 'other', result: { homeScore: 12, awayScore: 12, winnerId: 'other', decider: 'higher-seed' } };

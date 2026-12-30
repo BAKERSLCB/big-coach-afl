@@ -19,10 +19,10 @@ import { installLocks } from '../helpers/writerLocks';
 import { acquireSlotWriterSession, slotWriterLockName } from '../../src/core/storage/writerSession';
 import { setCareerNamespace } from '../../src/core/storage/local';
 import { DEV_TEST_PREFIX, liveMatchKey, saveMetaKey, slotKey } from '../../src/core/storageKeys';
-import { setupStructuralDivisionCareer } from '../../src/systems/divisionCareer';
 import { AU_CAREER_PROFILE } from '../../src/content/career/au';
 import { leagueEntryReceiptId } from '../../src/data/leagueCareer';
 import { __setStorage, __unlockSaves, saveIfChanged, exportSave, enableAutosave, pendingLeagueSaveProblem, downloadSave, exportFilename, installImportedSave, flushSaveMeta, getSlotMeta, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
+import { leaguePrototype } from '../helpers/leaguePrototype';
 
 afterEach(() => {vi.restoreAllMocks();vi.unstubAllGlobals();clearHeldWeek();clearTickHooks();clearSeasonHooks();bus.clear();setCareerNamespace(null);__setStorage(null);});
 function installStorage() {
@@ -43,7 +43,7 @@ function startLeagueMatch() {
   const bytes = installStorage();
   setCareerNamespace(DEV_TEST_PREFIX);
   createNewGame('Watched quarantine', 573);
-  const state = setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573);
+  const state = leaguePrototype(AU_CAREER_PROFILE, 573);
   const competitions = state.competitions!;
   const {profile, divisions} = competitions.world!;
   const leagueId = profile.startingDivisionId;

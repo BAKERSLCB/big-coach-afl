@@ -1,17 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { migrateState } from '../../src/core/save';
 import * as entry from '../../src/systems/openCupEntry';
 import { validateCompetitions } from '../../src/data/competition';
+import { savedCareer } from '../helpers/savedCareer';
 
 for (const region of ['au', 'uk'])
   it('freezes the ' + region + ' field from only the final choice and saved draw seed', () => {
-    const source = JSON.parse(
-      readFileSync(new URL('../fixtures/saves/league-career/v32-' + region + '-week-6.json', import.meta.url), 'utf8')
-    );
-    const migrated = migrateState(source);
-    if (!migrated.ok) throw Error(migrated.message);
-    const s = migrated.state;
+    const s = savedCareer(region + '-week-6');
     const choose = (state: typeof s, choice: 'enter' | 'decline') => {
       const p = entry.previewOpenCupEntry(state);
       if (!p.ok) throw Error(p.message);

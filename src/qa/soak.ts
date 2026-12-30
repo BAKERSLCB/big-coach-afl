@@ -4,16 +4,14 @@ import { discoveredFreeAgents } from '../systems/playerCareer';
 // Plays whole seasons through the game's tick pipeline with matches auto-simmed
 // and checks invariants every week: no NaN or Infinity anywhere in GameState,
 // no player in two places, rival squads never empty, the events deck within its
-// limits, and saves that round-trip through migrateState. It also builds
-// old-version saves (v1–v8) from a live game and plays on from them, and plays on
-// from any real save handed to it (tests/fixtures/saves, tests/qa/corpus.test.ts).
+// limits, and saves that round-trip through migrateState. It also plays on from
+// any save handed to it.
 // Used by scripts/soak.ts (npm run soak) and, at a smaller size, by
 // tests/qa/soak.test.ts. Never imported by the game. No Phaser.
 import { createNewGame, FINANCE_LINES, getState, loadState, setState, type FinanceLine, type Fixture, type GameState, type PendingEvent, type Player } from '../core/state';
 import { advanceWeek, clearSeasonHooks, clearTickHooks, weekHeld, withFastForward } from '../core/time';
 import { bus, type Events } from '../core/events';
-import { migrateState, MIGRATIONS } from '../core/save';
-import { CAREER_SCORE_SAVE_VERSION, ECONOMY_SINKS_SAVE_VERSION, MINI_MISSIONS_SAVE_VERSION, TITLE_SQUAD_SAVE_VERSION } from '../core/saveVersions';
+import { migrateState } from '../core/save';
 import { EVENTS, ON_FIELD, SEASON_ROUNDS, SQUAD_CAP, WEEKS_PER_SEASON, type Difficulty } from '../config';
 import { finalsSeeds, initLeague, isFinalsRound } from '../systems/fixtures';
 import { registerGameSystems } from '../systems/registerGameSystems';
@@ -57,11 +55,7 @@ export interface SoakOptions {
   seasons: number;
   /** Prepared content pack for fresh careers. */
   pack?: 'au' | 'uk';
-  /**
-   * Stop after this many weeks instead of `seasons` whole seasons: the save corpus's
-   * short runs from the versions in between (tests/qa/corpus.test.ts), which only
-   * need to show a migrated save plays on.
-   */
+  /** Stop after this many weeks instead of `seasons` whole seasons. */
   weeks?: number;
   mode: SoakMode;
   /** CLI opt-in. Omitted always means the unchanged Classic soak. */
@@ -80,12 +74,7 @@ export interface SoakOptions {
   buildings?: { defId: FacilityDefId; level: 1 | 2 | 3 }[];
   /** Persona id (or a supplied config for policy experiments). Required in persona mode. */
   persona?: string | PersonaConfig;
-  /** Start from a save of this version (built from the fresh game) instead of v-current. */
-  fromVersion?: number;
-  /**
-   * Start from this parsed save (any version; it is migrated first) instead of a new
-   * game: the save corpus (tests/fixtures/saves) plays on from real phone saves.
-   */
+  /** Start from this parsed save instead of a new game; it goes through the loader first. */
   fromSave?: unknown;
   difficulty?: Difficulty;
   /**
@@ -274,7 +263,6 @@ export interface SoakResult {
   /** Loaded input is not comparable with a fresh-career baseline. */
   fromSave?: boolean;
   difficulty?: Difficulty;
-  fromVersion?: number;
   /** Rival rounds were played on the live sim (--live-rivals, N12.1). */
   liveRivals?: boolean;
   /** --live-rivals only: every rival-v-rival game played on the live sim (#249). */
@@ -396,105 +384,6 @@ export function checkState(s: GameState): string[] {
     if (new Set(ids).size !== ids.length) out.push('lineup lists a player twice');
     if (s.lineup.bench.length > BENCH.size) out.push(`lineup bench of ${s.lineup.bench.length}`);
   }
-  return out;
-}
-
-/**
- * Build an old-version save from a current state by undoing each migration's
- * additions: the shape a player on that version would have saved.
- */
-export function asOldSave(s: GameState, version: number): Record<string, unknown> {
-  const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown> & GameState;
-  const out: Record<string, unknown> = raw;
-  // The squad behind each League title arrives in v66 (#578).
-  if (version < TITLE_SQUAD_SAVE_VERSION) for (const row of raw.history) if (row.league) delete row.league.titleSquad;
-  if (version < MINI_MISSIONS_SAVE_VERSION) delete out.miniMissions;
-  if (version < ECONOMY_SINKS_SAVE_VERSION && raw.clubLoop?.sponsors) {
-    // Sponsor renewals and the Skills Camp record arrive in v65 (#1308).
-    delete (raw.clubLoop as Partial<typeof raw.clubLoop>).camp;
-    delete (raw.clubLoop.sponsors as Partial<typeof raw.clubLoop.sponsors>).renewed;
-  }
-  if (version < CAREER_SCORE_SAVE_VERSION) delete out.careerCompletion;
-  if (version < 33) {
-    delete out.competitionRewards;
-    if (raw.competitions) delete raw.competitions.openCupEntry;
-    for (const club of raw.league.clubs) delete club.reputation;
-  }
-  // Synthetic old saves predate the new-career ladder, just like the real corpus.
-  delete out.unlocks;
-  delete out.preseason;
-  raw.league.fixtures = raw.league.fixtures.filter((f) => f.round > 0);
-  // v23: set plays (#326). Stripped first so the lineup steps below rebuild it without them.
-  if (version < 23) {
-    delete out.playbook;
-    if (raw.lineup) {
-      const { plays: _plays, ...lineup } = raw.lineup;
-      raw.lineup = lineup as GameState['lineup'];
-    }
-  }
-  if (version < 20) {
-    const settings = out.settings;
-    if (settings && typeof settings === 'object') {
-      const { playbackSpeed: _p, ...rest } = settings as GameState['settings'];
-      out.settings = rest;
-    }
-  }
-  if (version < 19) delete out.staff;
-  if (version < 18) delete out.boardLoan;
-  if (version < 17) out.finance = raw.finance.map(({ overhead: _o, ...lines }) => lines);
-  if (version < 16) delete out.training;
-  if (version < 15 && raw.lineup) {
-    const { kicker: _k, captain: _c, ...lineup } = raw.lineup;
-    out.lineup = lineup;
-  }
-  if (version < 11) delete out.lineup;
-  if (version < 10) delete out.finance;
-  if (version < 9) delete out.kit;
-  if (version < 8) raw.league = { ...raw.league, clubs: raw.league.clubs.map(({ squad: _s, ...c }) => c) };
-  if (version < 7) delete out.eventDeck;
-  if (version < 6) {
-    const strings = (list: Player[]): unknown[] => list.map((p) => ({ ...p, traits: p.traits.map((t) => (t.id === 'hitman' ? 'hardMan' : t.id)) }));
-    out.squad = strings(raw.squad);
-    out.freeAgents = strings(raw.freeAgents);
-  }
-  if (version < 5) { delete out.boardPatience; delete out.objectives; }
-  if (version < 4) {
-    const strip = (list: unknown[]): unknown[] => list.map((p) => {
-      const { career: _c, joinedSeason: _j, ...rest } = p as Record<string, unknown>;
-      return rest;
-    });
-    out.squad = strip(out.squad as unknown[]);
-    out.freeAgents = strip(out.freeAgents as unknown[]);
-  }
-  if (version < 3) out.settings = { ...(raw.settings as object), difficulty: undefined };
-  // v21: bans and chain flags (#324). Stripped last so an earlier step that
-  // rebuilds the squad from `raw` does not put suspendedWeeks back.
-  if (version < 22) delete out.recentPlans;
-  if (version < 21) {
-    const stripBan = (list: unknown): unknown =>
-      Array.isArray(list)
-        ? list.map((p) => {
-            if (!p || typeof p !== 'object') return p;
-            const { suspendedWeeks: _s, ...rest } = p as { suspendedWeeks?: number };
-            return rest;
-          })
-        : list;
-    out.squad = stripBan(out.squad);
-    out.freeAgents = stripBan(out.freeAgents);
-    const league = out.league as GameState['league'] | undefined;
-    if (league?.clubs) {
-      out.league = {
-        ...league,
-        clubs: league.clubs.map((c) => (c.squad ? { ...c, squad: stripBan(c.squad) as Player[] } : c)),
-      };
-    }
-    const deck = out.eventDeck as GameState['eventDeck'] | undefined;
-    if (deck) {
-      const { flags: _f, ...rest } = deck;
-      out.eventDeck = rest;
-    }
-  }
-  out.version = version;
   return out;
 }
 
@@ -757,7 +646,7 @@ export function advanceWeekAsTapped(opts: { playerAiCoach?: boolean } = {}): voi
 /** Matchday's toast for a forfeited round (systems/matchday.ts): "… Round 9 forfeited (0–24)." */
 export const FORFEITED = / forfeited \(\d+–\d+\)\.$/;
 
-/** Play `seasons` seasons from a new game (or an old save built from it) and check as we go. */
+/** Play `seasons` seasons from a new game (or a save) and check as we go. */
 export function runSoak(opts: SoakOptions): SoakResult {
   const t0 = Date.now();
   const config = opts.mode === 'persona' ? (typeof opts.persona === 'string' ? personaById(opts.persona) : opts.persona) : undefined;
@@ -769,23 +658,16 @@ export function runSoak(opts: SoakOptions): SoakResult {
     const career = emptyCareerMetrics();
     career.saves.push({ season: 0, ok: false, repairs: [], changed: false, message });
     return { seed: opts.seed, mode: opts.mode, ...(config ? { persona: config, career, pack: opts.pack ?? 'au', difficulty: opts.difficulty ?? 'normal', fromSave: opts.fromSave !== undefined } : {}),
-      ...(opts.fromVersion !== undefined ? { fromVersion: opts.fromVersion } : {}),
       start: { bestNine: 0, rivalMean: 0, rivalRange: [0, 0] }, seasons: [], problems: [message], ms: Date.now() - t0 };
   };
   if (opts.fromSave !== undefined) {
     const res = migrateState(opts.fromSave);
-    if (!res.ok) return failedLoad(`save failed to migrate: ${res.message}`);
+    if (!res.ok) return failedLoad(`save failed to load: ${res.message}`);
     initialLoad = { season: res.state.season, ok: true, repairs: res.repairs, changed: res.outcome === 'repaired' };
     loadState(res.state);
   } else {
     createNewGame(`Soak ${opts.seed}`, opts.seed, { difficulty: opts.difficulty, pack: opts.pack ?? 'au' });
     initLeague(getState());
-    if (opts.fromVersion !== undefined) {
-      const res = migrateState(asOldSave(getState(), opts.fromVersion));
-      if (!res.ok) return failedLoad(`v${opts.fromVersion} save failed to migrate: ${res.message}`);
-      initialLoad = { season: res.state.season, ok: true, repairs: res.repairs, changed: true };
-      loadState(res.state);
-    }
   }
   if (opts.liveRivals) setState({ settings: { ...getState().settings, liveRivals: true } });
   registerAllSystems();
@@ -963,7 +845,7 @@ export function runSoak(opts: SoakOptions): SoakResult {
   }
   observer?.finish();
   setState({});
-  return { ...(config && observer ? { persona: config, career: observer.metrics, fromSave: opts.fromSave !== undefined } : {}), seed: opts.seed, mode: opts.mode, ...(config ? { difficulty: getState().settings.difficulty, pack: getState().pack === 'uk' ? 'uk' as const : 'au' as const } : { ...(opts.difficulty ? { difficulty: opts.difficulty } : {}), ...(opts.pack ? { pack: opts.pack } : {}) }), ...(matchUsed ? { match: { fieldLength: matchUsed.fieldLength, halfMinutes: matchUsed.halfMinutes, halves: matchUsed.halves, totalMinutes: matchUsed.totalMinutes } } : {}), ...(opts.fromVersion !== undefined ? { fromVersion: opts.fromVersion } : {}), ...(opts.liveRivals ? { liveRivals: true, styleGames } : {}), start, seasons, problems, ms: Date.now() - t0 };
+  return { ...(config && observer ? { persona: config, career: observer.metrics, fromSave: opts.fromSave !== undefined } : {}), seed: opts.seed, mode: opts.mode, ...(config ? { difficulty: getState().settings.difficulty, pack: getState().pack === 'uk' ? 'uk' as const : 'au' as const } : { ...(opts.difficulty ? { difficulty: opts.difficulty } : {}), ...(opts.pack ? { pack: opts.pack } : {}) }), ...(matchUsed ? { match: { fieldLength: matchUsed.fieldLength, halfMinutes: matchUsed.halfMinutes, halves: matchUsed.halves, totalMinutes: matchUsed.totalMinutes } } : {}), ...(opts.liveRivals ? { liveRivals: true, styleGames } : {}), start, seasons, problems, ms: Date.now() - t0 };
   } finally {
     if (config) setSpendMode('auto');
     stopPlanChanges?.();
@@ -1277,11 +1159,10 @@ const r1 = (n: number): number => Math.round(n * 10) / 10;
 /** Shares to the percent (N12.1): one decimal turned 20 seeds' 5% steps into 10% ones. */
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
-/** Average the fresh-game runs (not the old-save ones) by mode, difficulty and season. */
+/** Average the runs by mode, difficulty and season. */
 export function summariseSeasons(results: readonly SoakResult[]): SeasonSummary[] {
   const groups = new Map<string, SoakResult[]>();
   for (const r of results) {
-    if (r.fromVersion !== undefined) continue;
     const key = `${r.mode}/${r.difficulty ?? 'normal'}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
@@ -1329,6 +1210,3 @@ export function summariseSeasons(results: readonly SoakResult[]): SeasonSummary[
   }
   return out;
 }
-
-/** Versions an old save can come from (every migration's starting point). */
-export const OLD_VERSIONS: readonly number[] = MIGRATIONS.map((m) => m.from);

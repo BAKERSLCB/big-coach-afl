@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { migrateState } from '../../src/core/save';
 import { getState, loadState, newCardWeek, setState, type GameState } from '../../src/core/state';
@@ -13,13 +12,16 @@ import { FATIGUE_LEGEND, fatigueEventText } from '../../src/ui/weeklyFatigue';
 import { closeModal, closeScreen } from '../../src/ui/dom';
 import { previewWeeklyFatigue } from '../../src/systems/fatiguePreview';
 import { CAMP_RULES } from '../../src/data/playerAssignments';
+import { acceptLeagueEntry, previewLeagueEntry } from '../../src/systems/leagueEntry';
+import { prepareLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { completeCamp, departForCamp, changeCampBooking, currentSkillsCamp } from '../../src/systems/playerAssignments';
 import { addBonusEventFatigue, applyMatchWeeklyFatigue, recoverWeeklyFatigue, weeklyFatigueOf } from '../../src/systems/weeklyFatigue';
 import { StubNode, stubDocument } from './stubDom';
 import { bus } from '../../src/core/events';
+import { savedCareer, withoutMissions } from '../helpers/savedCareer';
 
 function career() {
-  const original = JSON.parse(readFileSync(new URL('../fixtures/saves/v33-assignments/v33-au-week-4.json', import.meta.url), 'utf8'));
+  const original = withoutMissions(savedCareer('au-week-4'));
   const migrated = migrateState(original);
   if (!migrated.ok) throw new Error(migrated.message);
   return { ...migrated.state, facilities: [], cardWeek: newCardWeek(855) } satisfies GameState;
@@ -33,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => { closeModal(); closeScreen(); bus.clear(); vi.unstubAllGlobals(); });
 
-it('names the next saved League opponent after camp and predicts a fresh player returning at full energy', () => {
+it('names the next saved League opponent after camp and predicts what the starter carries home from this week’s match and the camp', () => {
   const state = career();
   const playerId = state.squad[0]!.id;
   const camp = currentSkillsCamp(state)!;
@@ -46,9 +48,10 @@ it('names the next saved League opponent after camp and predicts a fresh player 
     && [f.homeId, f.awayId].includes(state.clubId))!;
   const opponent = state.league.clubs.find(c => [fixture.homeId, fixture.awayId].includes(c.id) && c.id !== state.clubId)!;
   expect(preview.league).toMatchObject({ id: fixture.id, week: fixture.slot, label: `Round ${fixture.round} v ${opponent.name}` });
-  expect(preview.event?.players.get(playerId)).toMatchObject({ before: 0, after: 20 });
-  const away = departForCamp({ ...book.state, week: CAMP_RULES.departureWeek });
-  const returned = completeCamp({ ...recoverWeeklyFatigue(away), week: CAMP_RULES.returnWeek });
+  expect(preview.event?.players.get(playerId)).toMatchObject({ before: 10, after: 30 });
+  const played = recoverWeeklyFatigue(applyMatchWeeklyFatigue(book.state, true, [playerId], []));
+  const away = departForCamp({ ...played, week: CAMP_RULES.departureWeek });
+  const returned = completeCamp({ ...away, week: CAMP_RULES.returnWeek });
   expect(preview.kickoff?.[playerId] ?? 0).toBe(weeklyFatigueOf(recoverWeeklyFatigue(returned), playerId));
 });
 
@@ -106,11 +109,9 @@ it('leaves the Squad and Lineup without fatigue content in an ordinary career', 
 
 
 function cupCareer() {
-  const base = career();
-  const trial = startCardWeek(base, base.cardWeek);
-  const beforeDraw = migrateState(JSON.parse(readFileSync(new URL('../fixtures/saves/v34-challenges/v34-au-week-6.json', import.meta.url), 'utf8')));
+  const beforeDraw = migrateState(withoutMissions(savedCareer('au-week-6')));
   if (!beforeDraw.ok) throw Error(beforeDraw.message);
-  const state = { ...beforeDraw.state, cardWeek: trial.cardWeek! };
+  const state = startCardWeek(beforeDraw.state, newCardWeek(855));
   const offer = previewOpenCupEntry(state);
   if (!offer.ok) throw Error(offer.message);
   expect(state.week).toBe(offer.preview.deadline - 1);
@@ -120,12 +121,17 @@ function cupCareer() {
   const cup = drawn.competitions!.instances.find(isOpenCupInstance)!;
   const tie = cup.fixtures.find(f => f.status === 'scheduled' && [f.homeId, f.awayId].includes(state.clubId))!;
   expect(tie, 'the saved draw has a club tie').toBeDefined();
-  return { trial, cup: { ...drawn, week: tie.slot! } };
+  return { ...drawn, week: tie.slot! };
 }
 
-it('previews the chosen trial and drawn Cup starters before the match, with interchange conditional', () => {
-  const { trial, cup } = cupCareer();
-  for (const waiting of [trial, cup]) {
+it('previews the chosen trial and drawn Cup starters before the match, with interchange conditional', async () => {
+  // A Card Week season still opens with its trials.
+  const opening = await prepareLeagueCareer({ clubName: 'Trial FC', seed: 855, cardWeek: true });
+  const league = previewLeagueEntry(opening, opening.competitions!.world!.profile.startingDivisionId);
+  if (!league.ok) throw Error(league.message);
+  const entry = acceptLeagueEntry(opening, league.preview);
+  if (!entry.ok) throw Error(entry.message);
+  for (const waiting of [entry.state, cupCareer()]) {
     loadState(waiting);
     const preview = previewWeeklyFatigue(waiting)!;
     expect(preview.event?.fixture?.week).toBe(waiting.week);
@@ -141,8 +147,7 @@ it('previews the chosen trial and drawn Cup starters before the match, with inte
 
 
 it('updates the Cup costs on the same saved lineup when a starter and interchange swap', () => {
-  const { cup } = cupCareer();
-  loadState(cup);
+  loadState(cupCareer());
   const node = (selector: string) => document.querySelector(selector) as unknown as StubNode;
   const cost = (id: string) => node(`[data-cup-fatigue="${id}"]`).textContent;
   openLineupScreen();

@@ -38,7 +38,7 @@ import { TEXT_SIZES, textSizeOf } from '../ui/textSize';
 import { watchPageVisibility, type ListenTarget } from '../ui/pageVisibility';
 import { batterySaverOn, setBatterySaver } from '../ui/batterySaver';
 import { haptic, hapticsAvailable } from '../ui/haptics';
-import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, listRetiredClassicSaves, pickSaveFile, save } from '../core/save';
+import { applyNamesFile, deleteRetiredClassicSave, downloadNames, downloadRetiredClassicSave, downloadSave, getActiveSlot, importIntoSlotForPlayer, isOtherGameSave, listRetiredClassicSaves, OTHER_GAME_TEXT, pickSaveFile, save } from '../core/save';
 import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import { BRAND } from '../brand';
 import { leagueSeasonView } from '../systems/leagueSeasonView';
@@ -1386,6 +1386,10 @@ export function initAudioUi(): () => void {
             if (text === null) return;
             if (isClassicSave(text)) {
               importNotice(CLASSIC_RETIRED_TEXT);
+              return;
+            }
+            if (isOtherGameSave(text)) {
+              importNotice(OTHER_GAME_TEXT);
               return;
             }
             const done = (installed: Awaited<ReturnType<typeof importIntoSlotForPlayer>>) => {

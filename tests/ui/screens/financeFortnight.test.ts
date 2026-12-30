@@ -6,7 +6,6 @@ import { __setStorage, __unlockSaves } from '../../../src/core/save';
 import { bus, type Events } from '../../../src/core/events';
 import { preparePack, selectPack } from '../../../src/content';
 import { AU_CAREER_PROFILE } from '../../../src/content/career/au';
-import { setupStructuralDivisionCareer } from '../../../src/systems/divisionCareer';
 import { setCareerNamespace } from '../../../src/core/storage/local';
 import { DEV_TEST_PREFIX } from '../../../src/core/storageKeys';
 import { acceptLeagueEntry, previewLeagueEntry } from '../../../src/systems/leagueEntry';
@@ -16,11 +15,12 @@ import * as time from '../../../src/core/time';
 import { financeSummary } from '../../../src/ui/screens/finance';
 import { closeModal, closeScreen } from '../../../src/ui/dom';
 import { stubDocument } from '../stubDom';
+import { leaguePrototype } from '../../helpers/leaguePrototype';
 
 async function admitted() {
   setCareerNamespace(DEV_TEST_PREFIX); await preparePack('au');
   createNewGame('Real League', 573);
-  const s = structuredClone(setupStructuralDivisionCareer(AU_CAREER_PROFILE, 573, undefined, { enterOpenCup: false }));
+  const s = leaguePrototype(AU_CAREER_PROFILE, 573);
   const c = s.competitions!;
   c.leagueCareer = { version: 1, scheduleSeed: 573, clubId: s.clubId, phase: 'initial-choice', access: [{ leagueId: AU_CAREER_PROFILE.startingDivisionId }],
     initialFields: Object.fromEntries(c.world!.divisions.map(d => [d.id, c.instances.find(i => i.id === d.instanceId)!.entrantIds.slice()])) };

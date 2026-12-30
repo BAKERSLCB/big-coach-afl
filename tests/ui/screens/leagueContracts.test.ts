@@ -40,7 +40,7 @@ function fixture(planning: boolean): GameState {
   return planning ? closeLeagueSeason(s) : s;
 }
 function install(s: GameState): void {
-  expect(validateInput(s as unknown as Record<string, unknown>, s.version)).toBeNull();
+  expect(validateInput(s as unknown as Record<string, unknown>)).toBeNull();
   setState(s);
 }
 const body = (): StubNode => document.body as unknown as StubNode;

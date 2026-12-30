@@ -3,7 +3,7 @@ import {
   __setStorage, __unlockSaves, deleteSlot, downloadOriginalSave, exportOriginalSave, exportRecoverySaves, getSlotSummaries,
   hasSave, installImportedSave, load, loadSlot, lockSaves, save, saveIfChanged, setActiveSlot, writeSlot,
 } from '../../src/core/save';
-import { createNewGame, SAVE_VERSION } from '../../src/core/state';
+import { createNewGame, SAVE_GAME, SAVE_VERSION } from '../../src/core/state';
 import { LocalSaveStore, setCareerNamespace, type StorageLike } from '../../src/core/storage/local';
 import { CORRUPT_SAVE_KEY, DEV_TEST_PREFIX, LEGACY_SAVE_KEY, liveMatchKey, recoveryKey, slotKey } from '../../src/core/storageKeys';
 import { careerKeys, clearTestCareer } from '../../src/labs/devCareer';
@@ -111,7 +111,7 @@ describe('rejected career preservation (#522)', () => {
   });
 
   it.each([slotKey(1), LEGACY_SAVE_KEY])('future-version bytes at %s remain untouched and cannot be autosaved over', (key) => {
-    const raw = JSON.stringify({ version: SAVE_VERSION + 1, future: 'data' }, null, 2);
+    const raw = JSON.stringify({ game: SAVE_GAME, version: SAVE_VERSION + 1, future: 'data' }, null, 2);
     bytes.set(key, raw);
     expect(loadSlot()).toMatchObject({ status: 'future' });
     expect(load()).toBeNull();
@@ -123,7 +123,7 @@ describe('rejected career preservation (#522)', () => {
   });
 
   it('ordinary slot-1 saves retain a different shadowed legacy career', () => {
-    const future = '{"version":999,"career":"legacy original"}';
+    const future = `{"game":"${SAVE_GAME}","version":999,"career":"legacy original"}`;
     bytes.set(LEGACY_SAVE_KEY, future);
     const current = createNewGame('Slot one', 1);
     bytes.set(slotKey(1), JSON.stringify(current));
@@ -132,8 +132,8 @@ describe('rejected career preservation (#522)', () => {
     expect(exportRecoverySaves(1)).toContain(future);
   });
 
-  it('keeps a legacy fallback and exports original bytes without migration', () => {
-    const raw = '\n {"version":1,"squad":null} \n';
+  it('keeps a legacy fallback and exports original bytes as they were', () => {
+    const raw = `\n {"game":"${SAVE_GAME}","version":1,"squad":null} \n`;
     bytes.set(LEGACY_SAVE_KEY, raw);
     expect(loadSlot()).toMatchObject({ status: 'corrupt' });
     expect(exportOriginalSave(1)).toBe(raw);
@@ -141,8 +141,8 @@ describe('rejected career preservation (#522)', () => {
     expect(bytes).toEqual(new Map([[LEGACY_SAVE_KEY, raw]]));
   });
 
-  it.each(['quota', 'readback'] as const)('refuses old saves even when recovery has a %s failure', failure => {
-    const raw = JSON.stringify({ ...createNewGame('Old', 1), version: 23 }, null, 2);
+  it.each(['quota', 'readback'] as const)('refuses a damaged save even when recovery has a %s failure', failure => {
+    const raw = JSON.stringify({ ...createNewGame('Old', 1), squad: null }, null, 2);
     bytes.set(slotKey(1), raw);
     const set = storage.setItem; const get = storage.getItem;
     storage.getItem = key => key === recoveryKey(1) && failure === 'readback' ? null : get(key);
@@ -150,7 +150,7 @@ describe('rejected career preservation (#522)', () => {
       if (key === recoveryKey(1) && failure === 'quota') throw new Error('quota');
       set(key, value);
     };
-    expect(loadSlot()).toMatchObject({ status: 'corrupt', message: expect.stringMatching(/start a new career/i) });
+    expect(loadSlot()).toMatchObject({ status: 'corrupt' });
     expect(load()).toBeNull();
     expect(writeSlot(1, createNewGame('Defaults', 2))).toBe(false);
     expect(bytes.get(slotKey(1))).toBe(raw);

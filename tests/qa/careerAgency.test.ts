@@ -75,7 +75,7 @@ describe('maintained career agency gate', () => {
     if (kind === 'wrong difficulty') r.difficulty = 'hard';
     if (kind === 'wrong pack') r.pack = 'uk';
     if (kind === 'live rivals') r.liveRivals = true;
-    if (kind === 'loaded save') r.fromVersion = 24;
+    if (kind === 'loaded save') r.fromSave = true;
     if (kind === 'short season') r.seasons.pop();
     if (kind === 'duplicate season') r.seasons[1]!.season = 1;
     if (kind === 'different start') r.start.bestNine++;

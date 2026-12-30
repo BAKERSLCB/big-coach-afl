@@ -1,5 +1,4 @@
 import { ROUND_ONE_VERSION, SERIES_YEAR } from '../content/career/calendar';
-import { ACADEMY_CLUB_SAVE_VERSION } from '../core/saveVersions';
 import { ACADEMY_GOAL, academyJuniorLeaders } from './roguelite';
 // Durable League selection/close facts. Normal admission remains separately gated.
 import { completedCompetition, standingsOrder, type CompetitionCareerState, type CompetitionInstance, type CompetitionResult } from './competition';
@@ -8,7 +7,6 @@ import { allocateLeagueFields } from './leagueAllocation';
 import type { LeagueFields } from './divisions';
 import type { CompetitionWorldMetadata } from './competitionDivisions';
 import type { GameState } from '../core/state';
-import { LEAGUE_TITLE_PRIZE_SAVE_VERSION } from '../core/saveVersions';
 import { BOARD } from '../config';
 import { validEntrySnapshots, type EntryQuote, type AnnualEntryChanges } from './leagueEntryReceipt';
 
@@ -38,8 +36,6 @@ export interface LeagueEntryReceipt {
 }
 /** Fixed v1 cash terms (#821/#833). They do not use Classic's difficulty multiplier. */
 export const LEAGUE_TITLE_CASH = [40_000, 50_000, 75_000] as readonly number[];
-// Pre-retune v1 receipts have the same save format. Only history may use these rates.
-const ORIGINAL_TITLE_CASH = [40_000, 80_000, 150_000] as const;
 export interface LeagueTitlePrizeReceipt {
   version: 1;
   amount: number;
@@ -59,14 +55,9 @@ export const LEAGUE_TITLE_LOWER_SHARE = 0.5;
  */
 export function leagueTitlePrize(world: CompetitionWorldMetadata, priorTitleLeagueIds: Iterable<string>,
   leagueId: string): Omit<LeagueTitlePrizeReceipt, 'prizeBefore'> | undefined {
-  return titlePrizeAtRates(world, priorTitleLeagueIds, leagueId, LEAGUE_TITLE_CASH);
-}
-
-function titlePrizeAtRates(world: CompetitionWorldMetadata, priorTitleLeagueIds: Iterable<string>,
-  leagueId: string, rates: readonly number[]): Omit<LeagueTitlePrizeReceipt, 'prizeBefore'> | undefined {
   const rankOf = (id: string): number | undefined => world.divisions.find(d => d.id === id)?.rank;
   const rank = rankOf(leagueId);
-  const full = rank === undefined ? undefined : rates[rank];
+  const full = rank === undefined ? undefined : LEAGUE_TITLE_CASH[rank];
   if (rank === undefined || full === undefined) return undefined;
   const prior = [...priorTitleLeagueIds];
   if (prior.includes(leagueId)) return { version: 1, amount: Math.round(full * LEAGUE_TITLE_REPEAT_SHARE), reason: 'repeat-title' };
@@ -97,8 +88,6 @@ export interface LeagueProgress {
   initialFields: LeagueFields;
   clubId: string;
   phase: 'initial-choice' | 'active' | 'next-season-choice';
-  /** If upgraded after the first close, the first eligible season; otherwise defaults to 1. */
-  titlePrizeStartSeason?: number;
   access: LeagueAccess[];
   close?: LeagueCloseFacts;
   accepted?: LeagueEntryReceipt;
@@ -190,13 +179,11 @@ const equal = (a: unknown, b: unknown): boolean => canonicalLeagueJson(a) === ca
 export function validateLeagueCareer(v: unknown, competitions: CompetitionCareerState,
   context: { pack: string; season: number; week?: number; clubIds: readonly string[]; clubId?: string }): string | null {
   const { world, calendar, instances } = competitions;
-  if (!record(v) || !keys(v, ['version', 'scheduleSeed', 'initialFields', 'clubId', 'phase', 'access', 'close', 'accepted', 'titlePrizeStartSeason']) || v.version !== 1
+  if (!record(v) || !keys(v, ['version', 'scheduleSeed', 'initialFields', 'clubId', 'phase', 'access', 'close', 'accepted']) || v.version !== 1
     || !integer(v.scheduleSeed, 0) || v.scheduleSeed > 0xffffffff
     || v.clubId !== (context.clubId ?? 'player') || !context.clubIds.includes(v.clubId as string)
     || !['initial-choice', 'active', 'next-season-choice'].includes(String(v.phase)) || !world || world.profile.pack !== context.pack
     || calendar?.mode !== 'structural' || calendar.season !== context.season) return 'league career identity';
-  if (v.titlePrizeStartSeason !== undefined && (!integer(v.titlePrizeStartSeason)
-    || v.titlePrizeStartSeason > context.season + (v.phase === 'next-season-choice' ? 1 : 0))) return 'league career title prize start';
   if (instances.some(i => i.season < context.season - 1 || i.season > context.season)) return 'league career retained seasons';
   const divisions = [...world.divisions].sort((a, b) => a.rank - b.rank);
   for (let year = Math.max(1, context.season - 1); year <= context.season; year++) {
@@ -331,22 +318,21 @@ function validLeagueReview(v: unknown): boolean {
 }
 
 /** Cash-only Cup receipts can be pruned, so retained awards give a floor. */
-function prizeBookEvidence(state: GameState, fromSeason: number): { totals: Map<number, number>; books: Map<number, number | null> } {
+function prizeBookEvidence(state: GameState): { totals: Map<number, number>; books: Map<number, number | null> } {
   const totals = new Map<number, number>();
   const add = (season: number, amount: number): void => { totals.set(season, (totals.get(season) ?? 0) + amount); };
   for (const reward of state.competitionRewards) {
-    if (reward.status !== 'settled' || reward.season < fromSeason) continue;
+    if (reward.status !== 'settled') continue;
     for (const receipt of reward.receipts) if (receipt.kind === 'cash' && receipt.clubId === state.clubId) add(reward.season, receipt.delta);
   }
   for (const challenge of state.competitions?.individualChallenges ?? []) {
-    if (challenge.season >= fromSeason && challenge.clubId === state.clubId && challenge.status === 'completed' && challenge.award?.cash)
+    if (challenge.clubId === state.clubId && challenge.status === 'completed' && challenge.award?.cash)
       add(challenge.season, challenge.award.cash);
   }
   // Match the credit owner's one-book-per-season contract without repeatedly
   // searching all the archived books. A duplicate is not a valid title book.
   const books = new Map<number, number | null>();
-  for (const book of state.finance) if (book.season >= fromSeason)
-    books.set(book.season, books.has(book.season) ? null : book.prize);
+  for (const book of state.finance) books.set(book.season, books.has(book.season) ? null : book.prize);
   return { totals, books };
 }
 
@@ -398,15 +384,12 @@ function validateChampionsSeries(state: GameState): string | null {
 }
 
 /** Cross-check retained sporting sources and the continuous accepted/closed interval chain. */
-export function validateLeagueHistory(state: GameState, format: number = state.version): string | null {
+export function validateLeagueHistory(state: GameState): string | null {
   const c = state.competitions; const p = c?.leagueCareer;
   if (!p) return null;
   if (!c?.world || !Array.isArray(state.history) || !Array.isArray(state.finance) || !Array.isArray(state.objectives)) return 'league career history';
   const expectedCount = state.season - (p.phase === 'next-season-choice' ? 0 : 1);
   if (state.history.length !== expectedCount) return 'league career history count';
-  const start = format >= LEAGUE_TITLE_PRIZE_SAVE_VERSION ? p.titlePrizeStartSeason ?? 1 : undefined;
-  if (start !== undefined && (!integer(start)
-    || start > state.season + (p.phase === 'next-season-choice' ? 1 : 0))) return 'league career title prize start';
   let endingInterval = 0;
   // Only aggregate once, on the first actual receipt; later rows use an O(1) lookup.
   let prizeEvidence: ReturnType<typeof prizeBookEvidence> | undefined;
@@ -425,7 +408,7 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
       || !validLeagueReview(row.review)) return 'league career history facts';
     if (row.review!.finals !== undefined) return 'league career legacy finals review';
     const academy = row.review!.academy;
-    const wantsAcademy = format >= ACADEMY_CLUB_SAVE_VERSION && state.roguelite?.startingClub === 'local'
+    const wantsAcademy = state.roguelite?.startingClub === 'local'
       && row.season >= (state.roguelite.academyStartsFromSeason ?? Infinity)
       && h.leagueId === c.world.profile.startingDivisionId && h.finalsSize > 0 && h.minorPremierId !== undefined;
     if ((academy !== undefined) !== wantsAcademy) return 'academy season review';
@@ -474,15 +457,14 @@ export function validateLeagueHistory(state: GameState, format: number = state.v
           || f.result.winnerId !== (f.result.homeScore > f.result.awayScore ? f.homeId : f.awayId) : !['seeded-draw', 'higher-seed'].includes(String(f.result.decider)))) return 'league career history last final';
     }
     const titlePrize = h.titlePrize;
-    const mustHavePrize = row.premiership && start !== undefined && row.season >= start;
-    if (mustHavePrize !== (titlePrize !== undefined)) return 'league career title prize presence';
+    if (row.premiership !== (titlePrize !== undefined)) return 'league career title prize presence';
     if (titlePrize !== undefined) {
       if (!record(titlePrize) || !keys(titlePrize, ['version', 'amount', 'reason', 'prizeBefore'])) return 'league career title prize';
       const { prizeBefore, ...award } = titlePrize;
       const expected = leagueTitlePrize(c.world, priorTitles, h.leagueId);
       if (!expected || !integer(prizeBefore, 0)) return 'league career title prize';
-      if (!equal(award, expected) && !equal(award, titlePrizeAtRates(c.world, priorTitles, h.leagueId, ORIGINAL_TITLE_CASH))) return 'league career title prize';
-      prizeEvidence ??= prizeBookEvidence(state, start ?? 1);
+      if (!equal(award, expected)) return 'league career title prize';
+      prizeEvidence ??= prizeBookEvidence(state);
       if (prizeBefore < (prizeEvidence.totals.get(row.season) ?? 0)) return 'league career title prize';
       const prizeTotal = prizeBefore + award.amount, booked = prizeEvidence.books.get(row.season);
       if (!Number.isSafeInteger(prizeTotal) || booked === null || (booked ?? 0) !== prizeTotal || (row.review!.money?.in ?? 0) < prizeTotal)

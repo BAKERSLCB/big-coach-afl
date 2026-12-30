@@ -1,5 +1,5 @@
 // Production League opening matches, paired from the same migrated Week 4 save.
-import { PROGRESSION, type Difficulty } from '../config';
+import { PROGRESSION } from '../config';
 import { preparePack } from '../content';
 import { bus, type Events } from '../core/events';
 import { __setStorage, __unlockSaves, exportSave, flushSaveMeta, getActiveSlot, importSave,
@@ -18,7 +18,7 @@ import { captureCampAction, confirmCampAction } from '../systems/playerAssignmen
 import { awayPlayerIds, currentSkillsCamp, projectCampDeparture } from '../systems/playerAssignments';
 import { foldEvents, playerOfTheMatch } from '../systems/stats';
 import { ageMod, facilityXpMultiplier, injuryMult, levelPointSpendMode, setSpendMode, xpBonusFacilities,
-  setSpendPointsMyself, trainPlayer, traitMult } from '../systems/training';
+  appearanceBase, regularWeeks, setSpendPointsMyself, trainPlayer, traitMult } from '../systems/training';
 import { advanceWeekAsTapped, checkState, emptyTally, registerAllSystems, tallyNet } from './soak';
 
 export type AssignmentQARole = 'starter' | 'bench' | 'reserve';
@@ -26,10 +26,6 @@ export type AssignmentQAMode = 'auto' | 'saved-manual' | 'qa-manual';
 
 interface AssignmentQASource {
   filename: string;
-  sha256: string;
-  commit: string;
-  careerSeed: number;
-  rngSeed: number;
 }
 
 export interface AssignmentQAOptions {
@@ -50,8 +46,7 @@ interface WeekRun {
 
 interface AssignmentQAResult extends Pick<AssignmentQAOptions, 'pack' | 'difficulty' | 'role' | 'mode'> {
   evidence: 'actual-paired-matches';
-  source: AssignmentQASource & { version: number; originalDifficulty: Difficulty };
-  difficultySelection: 'source-save';
+  source: AssignmentQASource;
   spending: { savedManual: boolean; globalManual: boolean };
   player: { id: string; name: string; age: number; position: Player['position']; traits: Player['traits'];
     ageMultiplier: number; traitMultiplier: number; ceilings: Player['ceilings'] } | null;
@@ -168,7 +163,7 @@ function financeReport(before: GameState, after: GameState) {
   const initialIds = new Set(before.matchIncome.map(r => r.id));
   const newIncome = after.matchIncome.filter(r => !initialIds.has(r.id));
   const clubIncome = newIncome.filter(r => r.fixture.homeId === before.clubId || r.fixture.awayId === before.clubId);
-  requireThat(clubIncome.length === 2 && newIncome.every(r => r.receipt), 'trial and opener lack two settled club income records');
+  requireThat(clubIncome.length === 2 && newIncome.every(r => r.receipt), 'the two matches lack two settled club income records');
   requireThat(same(reconcileMatchIncome(after), after), 'reconciling the ledger would pay cash twice');
   const receipts = clubIncome.map(r => ({ id: r.id, ...r.receipt![r.fixture.homeId === before.clubId ? 'home' : 'away'] }));
   const moneyChange = after.money - before.money;
@@ -200,14 +195,14 @@ function developmentReport(before: Player, atKickoff: Player, after: Player, cam
     bankedBefore: banked(before), bankedAfter: banked(after), statGains };
 }
 
-function branchReport(start: GameState, trial: WeekRun, opener: WeekRun, id: string, campXp: number, roundTrips: number) {
-  const before = findPlayer(trial.after, id);
+function branchReport(start: GameState, leadIn: WeekRun, opener: WeekRun, id: string, campXp: number, roundTrips: number) {
+  const before = findPlayer(leadIn.after, id);
   const kickoff = findPlayer(opener.kickoffState, id);
   const after = findPlayer(opener.after, id);
   requireThat(same(ownedPeople(start), ownedPeople(opener.after)), 'player identity, age, ownership, signing or population changed');
   requireThat(same(start.capAccount, opener.after.capAccount), 'the club cap changed during the opening matches');
-  return { intervals: trial.intervals + opener.intervals, endWeek: opener.after.week, roundTrips,
-    population: ownedPeople(opener.after).live.length, trial: matchReport(trial, id), openingMatch: matchReport(opener, id),
+  return { intervals: leadIn.intervals + opener.intervals, endWeek: opener.after.week, roundTrips,
+    population: ownedPeople(opener.after).live.length, leadIn: matchReport(leadIn, id), openingMatch: matchReport(opener, id),
     finance: financeReport(start, opener.after), development: developmentReport(before, kickoff, after, campXp) };
 }
 
@@ -220,7 +215,7 @@ function chooseParticipant(start: GameState, afterTrial: GameState, role: Assign
   candidates.sort((a, b) => (role === 'starter' ? a.age - b.age : role === 'reserve' ? b.age - a.age
     : traitMult(b) - traitMult(a)) || a.id.localeCompare(b.id));
   const candidate = candidates[0];
-  requireThat(candidate, `no fit and unbanned ${role} with legal cover after the real Week 4 trial`);
+  requireThat(candidate, `no fit and unbanned ${role} with legal cover after the real Week 4 match`);
   return candidate;
 }
 
@@ -230,17 +225,17 @@ function noAssignments(state: GameState) {
 }
 
 /**
- * The trial week's state without what a booking is allowed to change before departure:
+ * The Week 4 state without what a booking is allowed to change before departure:
  * the camp record, and who a News card drawn that week is about. A booked player is
  * never a card's subject (`reservedIds` in systems/events.ts), so a card that falls on
  * the camper in the decline branch names somebody else in the camp branch (#1024: the
  * week's draw moved to "A week with the fitness guru", about the club's youngest).
  * The same goes for the men a mini mission asks for (#1821).
  */
-function beforeDeparture(state: GameState, declineTrial: GameState, camperId: string) {
-  const aboutCamper = new Set(declineTrial.eventDeck.pending.filter(p => p.subjectId === camperId).map(p => p.id));
+function beforeDeparture(state: GameState, declineLeadIn: GameState, camperId: string) {
+  const aboutCamper = new Set(declineLeadIn.eventDeck.pending.filter(p => p.subjectId === camperId).map(p => p.id));
   const pending = state.eventDeck.pending.map(p => aboutCamper.has(p.id) ? { ...p, subjectId: undefined, subjectName: undefined } : p);
-  const asked = declineTrial.miniMissions.invitation;
+  const asked = declineLeadIn.miniMissions.invitation;
   const asksCamper = !!asked && [asked.terms, ...(asked.alternatives ?? [])].some(t => t.people.some(p => p.id === camperId));
   const invitation = state.miniMissions.invitation;
   const miniMissions = asksCamper && invitation
@@ -253,8 +248,7 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
   const { pack, difficulty, role, mode, source: { text, ...provenance } } = options;
   const result: AssignmentQAResult = {
     evidence: 'actual-paired-matches', pack, difficulty, role, mode,
-    source: { ...provenance, version: 33, originalDifficulty: 'normal' },
-    difficultySelection: 'source-save',
+    source: provenance,
     spending: { savedManual: mode === 'saved-manual', globalManual: mode === 'qa-manual' },
     player: null, facilities: [], facilitiesXpMultiplier: 1, camp: null, decline: null, receipt: null,
     campXpMinusDecline: null, problems: [],
@@ -271,22 +265,21 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
   const previousNamespace = careerNamespace();
   const previousSlot = getActiveSlot();
   const previousSpendMode = levelPointSpendMode();
-  let stage = 'v33 import';
+  let stage = 'source import';
   bus.clear(); clearHeldWeek();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
   setCareerNamespace(null); __setStorage(storage); __unlockSaves(); setActiveSlot(1);
   setSpendMode(result.spending.globalManual ? 'manual' : 'auto');
   const installSource = (): GameState => {
     const saved = installImportedSave(text, 1);
-    requireThat(saved.ok, !saved.ok ? saved.message : 'could not install migrated source');
+    requireThat(saved.ok, !saved.ok ? saved.message : 'could not install source');
     loadState(saved.state);
     const state = getState();
-    requireThat(state.pack === pack && state.season === 1 && state.week === 4 && state.rngSeed === provenance.rngSeed
-      && state.competitions?.calendar?.elapsedIntervals === 3 && state.competitions?.leagueCareer?.phase === 'active'
-      && state.competitions.leagueCareer.scheduleSeed === provenance.careerSeed,
-    'source does not match the saved Week 4 opening fixture checkpoint');
+    requireThat(state.pack === pack && state.season === 1 && state.week === 4
+      && state.competitions?.calendar?.elapsedIntervals === 3 && state.competitions?.leagueCareer?.phase === 'active',
+    'source does not match the saved Week 4 checkpoint');
     requireThat(!state.competitions.assignments?.length && currentSkillsCamp(state)?.status === 'available',
-      'v33 migration created an assignment or removed the Week 4 offer');
+      'source already has an assignment or no Week 4 offer');
     setSpendPointsMyself(result.spending.savedManual);
     const selected = getState();
     requireThat(selected.settings.difficulty === difficulty && (selected.settings.spendPointsMyself === true) === result.spending.savedManual
@@ -296,26 +289,23 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     return selected;
   };
   try {
-    const raw: Pick<GameState, 'settings'> & { version: number } = JSON.parse(text);
-    requireThat(raw.version === 33 && raw.settings.difficulty === 'normal', 'capture is not a Normal v33 source');
-    result.source = { ...provenance, version: raw.version, originalDifficulty: raw.settings.difficulty };
     const declineStart = installSource();
     registerAllSystems();
     const sharedStartBytes = bytes.get(slotKey(1));
-    stage = 'decline branch, Week 4 trial';
-    const declineTrial = playWeek();
-    const player = chooseParticipant(declineStart, declineTrial.after, role);
+    stage = 'decline branch, Week 4 match';
+    const declineLeadIn = playWeek();
+    const player = chooseParticipant(declineStart, declineLeadIn.after, role);
     const { id, name, age, position, traits, ceilings } = player;
     result.player = { id, name, age, position, traits, ceilings, ageMultiplier: ageMod(age), traitMultiplier: traitMult(player) };
-    result.facilities = declineTrial.after.facilities;
-    result.facilitiesXpMultiplier = facilityXpMultiplier(xpBonusFacilities(declineTrial.after));
-    stage = 'decline branch, Week 5 opening match';
+    result.facilities = declineLeadIn.after.facilities;
+    result.facilitiesXpMultiplier = facilityXpMultiplier(xpBonusFacilities(declineLeadIn.after));
+    stage = 'decline branch, Week 5 match';
     const declineOpen = playWeek();
     roundTrip(bytes);
-    result.decline = branchReport(declineStart, declineTrial, declineOpen, id, 0, 1);
+    result.decline = branchReport(declineStart, declineLeadIn, declineOpen, id, 0, 1);
     const declineMatch = result.decline.openingMatch;
     requireThat(declineMatch.role === role && !declineOpen.after.competitions!.assignments?.length, 'decline branch role changed or received a camp record');
-    const appearanceBase = role === 'starter' ? PROGRESSION.STARTER_XP : role === 'bench' ? PROGRESSION.BENCH_XP : 0;
+    const playedBase = role === 'reserve' ? 0 : appearanceBase(role === 'starter', regularWeeks(declineLeadIn.after));
     const match = declineOpen.finished;
     const { home, away } = declineOpen.kickoff;
     const own = home.clubId === declineStart.clubId ? home : away;
@@ -326,7 +316,7 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
       + (potm?.teamId === declineStart.clubId && potm.playerId === id ? PROGRESSION.POTM_XP : 0);
     const clubMultiplier = ageMod(age) * traitMult(player) * result.facilitiesXpMultiplier;
     requireThat(close(result.decline.development.weeklyXp, PROGRESSION.WEEKLY_XP * injuryMult(player) * clubMultiplier)
-      && close(result.decline.development.matchXp, (appearanceBase + momentsBase) * clubMultiplier),
+      && close(result.decline.development.matchXp, (playedBase + momentsBase) * clubMultiplier),
     'decline XP differs from ordinary training, frozen participation and recorded moments');
 
     stage = 'camp branch, Week 4 booking';
@@ -339,18 +329,18 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     requireThat(booked.ok, !booked.ok ? booked.message : 'could not book camp');
     requireThat(same(campStart, { ...booked.state, competitions: campStart.competitions }), 'booking changed the career outside its reservation');
     roundTrip(bytes);
-    stage = 'camp branch, Week 4 trial';
-    const campTrial = playWeek();
-    requireThat(same(beforeDeparture(campTrial.after, declineTrial.after, id), beforeDeparture(declineTrial.after, declineTrial.after, id)),
-      'camp changed the trial, before departure');
-    requireThat(campTrial.after.eventDeck.pending.every(p => p.subjectId !== id || declineStart.eventDeck.pending.some(q => q.id === p.id)),
-      'a News card drawn in the trial week is about the booked player');
-    requireThat(currentSkillsCamp(campTrial.after)?.status === 'booked' && awayPlayerIds(campTrial.after).size === 0,
+    stage = 'camp branch, Week 4 match';
+    const campLeadIn = playWeek();
+    requireThat(same(beforeDeparture(campLeadIn.after, declineLeadIn.after, id), beforeDeparture(declineLeadIn.after, declineLeadIn.after, id)),
+      'camp changed the Week 4 match, before departure');
+    requireThat(campLeadIn.after.eventDeck.pending.every(p => p.subjectId !== id || declineStart.eventDeck.pending.some(q => q.id === p.id)),
+      'a News card drawn in Week 4 is about the booked player');
+    requireThat(currentSkillsCamp(campLeadIn.after)?.status === 'booked' && awayPlayerIds(campLeadIn.after).size === 0,
       'camp departed before its Week 5 kickoff');
 
-    stage = 'camp branch, Week 5 opening match and return';
+    stage = 'camp branch, Week 5 match and return';
     const campOpen = playWeek();
-    requireThat(same(campOpen.after.lineup, declineTrial.after.lineup), 'automatic temporary cover changed saved lineup preferences');
+    requireThat(same(campOpen.after.lineup, declineLeadIn.after.lineup), 'automatic temporary cover changed saved lineup preferences');
     requireThat(same(campOpen.after.matchIncome.map(r => r.id).sort(), declineOpen.after.matchIncome.map(r => r.id).sort()),
       'camp changed match income identities');
     const absent = findPlayer(campOpen.kickoffState, id);
@@ -362,11 +352,11 @@ export async function runPlayerAssignmentQA(options: AssignmentQAOptions): Promi
     'the same owned player did not return once with a saved receipt');
     const receipt = completed.award;
     result.receipt = receipt;
-    result.camp = branchReport(campStart, campTrial, campOpen, id, receipt.effectiveXp, 1);
+    result.camp = branchReport(campStart, campLeadIn, campOpen, id, receipt.effectiveXp, 1);
     const campMatch = result.camp.openingMatch;
-    requireThat(same(result.camp.trial, result.decline.trial), 'trial kickoff or played result differed across the pair');
+    requireThat(same(result.camp.leadIn, result.decline.leadIn), 'Week 4 kickoff or played result differed across the pair');
     requireThat(campMatch.fixtureId === declineMatch.fixtureId && campMatch.competitionId === declineMatch.competitionId
-      && campMatch.seed === declineMatch.seed, 'the pair played different opening fixtures or seeds');
+      && campMatch.seed === declineMatch.seed, 'the pair played different fixtures or seeds');
     requireThat(campMatch.role === 'away' && !campMatch.starters.includes(id) && !campMatch.bench.includes(id)
       && campMatch.captain !== id && campMatch.kicker !== id, 'camp participant appeared in the opening sheet');
     requireThat(isFieldable(returned), 'camp participant did not return fit and unbanned');

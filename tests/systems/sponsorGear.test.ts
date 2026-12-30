@@ -4,7 +4,6 @@
 // save that signs it; the preview names the item first; the club keeps it when the
 // sign loses its space; and a career that signed before this landed gets it when it
 // is opened, with a News line.
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus, type Events } from '../../src/core/events';
 import { __setStorage, __unlockSaves, installImportedSave, loadSlot, setActiveSlot } from '../../src/core/save';
@@ -19,8 +18,9 @@ import { captureSitDownPreview, confirmSitDown } from '../../src/systems/sponsor
 import {
   addSponsorSteps, handOverSignedSponsorGear, sponsorDrillPrices, sponsorGearOnSigning, sponsorPerkOn, sponsorSigned, type SitDownPreview,
 } from '../../src/systems/sponsors';
+import { savedText } from '../helpers/savedCareer';
 
-const fixture = readFileSync(new URL('../fixtures/saves/league-career/v32-au-week-6.json', import.meta.url), 'utf8');
+const fixture = savedText('au-week-6');
 const board = (level: 1 | 2 | 3): PlacedFacility => ({ id: 'gear-board', defId: 'sponsorBoard', level, x: 0, y: 14 });
 const ALL_MILESTONES = ['regulars', 'standingRoom', 'gotASong', 'awayBus', 'wholeTown'] as const;
 const SPECIALS = 'Mick put Sports Store Specials in the kit bag. A boot deal: 2.5% of the league\'s match base for every League match the wearer starts.';
@@ -121,7 +121,7 @@ describe('the step that signs', () => {
     const saved = JSON.parse(bytes.get(slotKey(1))!) as GameState;
     expect(saved.clubLoop.sponsors.signed).toEqual(['studsAndDuds']);
     expect(saved.clubLoop.gear.owned).toEqual(owned());
-    expect(validateInput(JSON.parse(JSON.stringify(getState())), getState().version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(getState())))).toBeNull();
     expect(reload().clubLoop.gear.owned).toEqual(saved.clubLoop.gear.owned);
     expect(seen.map(n => n.text)).toEqual(['Studs & Duds Sports signed. The sports store\'s sign is up. Half of it is a boot.', SPECIALS]);
     // A second confirm of the same preview is refused and hands over nothing more.
@@ -185,7 +185,7 @@ describe('the step that signs', () => {
     expect(owned(after).map(o => [o.gearId, o.source])).toEqual([['strappingTape', 'physioClinicSponsor']]);
     // One step short signs nobody and hands over nothing.
     expect(owned(addSponsorSteps(getState(), 'crackinBacks', 1))).toEqual([]);
-    expect(validateInput(JSON.parse(JSON.stringify(after)), after.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(after)))).toBeNull();
   });
 });
 
@@ -206,7 +206,7 @@ describe('keeping the item', () => {
     expect(sponsorSigned(noBoard, 'studsAndDuds')).toBe(true);
     expect(noBoard.clubLoop.gear).toEqual(withBoard.clubLoop.gear);
     expect(handOverSignedSponsorGear(noBoard)).toEqual({ state: noBoard, notices: [] });
-    expect(validateInput(JSON.parse(JSON.stringify(noBoard)), noBoard.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(noBoard)))).toBeNull();
   });
 });
 
@@ -224,7 +224,7 @@ describe('a career that signed a gear sponsor before #1014', () => {
     expect(lines).toEqual([{ text: SPECIALS, kind: 'success' }, { text: TAPE, kind: 'success' }]);
     // Nothing else moved.
     expect({ ...state, clubLoop: { ...state.clubLoop, gear: before.clubLoop.gear } }).toEqual(before);
-    expect(validateInput(JSON.parse(JSON.stringify(state)), state.version)).toBeNull();
+    expect(validateInput(JSON.parse(JSON.stringify(state)))).toBeNull();
     // Owning the item is the receipt.
     const again = handOverSignedSponsorGear(state);
     expect(again.state).toBe(state);

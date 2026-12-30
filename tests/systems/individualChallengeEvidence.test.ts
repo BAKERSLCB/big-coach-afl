@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { GameState } from '../../src/core/state';
 import { validateCompetitions } from '../../src/data/competition';
@@ -10,9 +9,10 @@ import { advanceChallengeProgress, challengeCheckpoint, challengeClashRoll, chal
   initialChallengeProgress, resolveChallengeAction } from '../../src/systems/individualChallengeEngine';
 import { validateIndividualChallenges } from '../../src/systems/individualChallengeEvidence';
 import * as policies from '../../src/systems/individualChallengePolicy';
+import { savedCareer } from '../helpers/savedCareer';
 
 function history(week = 6, firstSeason = 2, count = 24) {
-  const state: GameState = JSON.parse(readFileSync(new URL(`../fixtures/saves/v34-challenges/v34-au-week-${week}.json`,import.meta.url),'utf8'));
+  const state: GameState = savedCareer(`au-week-${week}`);
   const c = state.competitions!;
   const player = state.squad[0]!;
   const edition = CHALLENGE_EDITIONS.showground;
@@ -104,7 +104,7 @@ it('does not let non-JSON mutations reuse an otherwise identical JSON proof',()=
 
 it.each([13,14])('preserves a long history proof across real drawn-Open-Cup validation in Week %s',week=>{
   const {records,c,ctx} = history();
-  const state:GameState = JSON.parse(readFileSync(new URL(`../fixtures/saves/v34-challenges/v34-au-week-${week}.json`,import.meta.url),'utf8'));
+  const state:GameState = savedCareer(`au-week-${week}`);
   expect(state.competitions!.openCupEntry!.current.lifecycle).toBe('drawn');
   const replay = vi.spyOn(challengeEngines[1]!,'replay');
   const policy = vi.spyOn(policies,'createChallengePolicy');

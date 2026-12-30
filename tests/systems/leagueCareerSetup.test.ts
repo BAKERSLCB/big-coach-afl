@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import { activePack, selectPack } from '../../src/content';
-import { __setStorage, deleteSlot, exportOriginalSave, exportRecoverySaves, getSlotMeta, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
+import { __setStorage, deleteSlot, exportOriginalSave, getSlotMeta, importSave, installImportedSave, loadSlot, setActiveSlot, writeSlot } from '../../src/core/save';
 import { createNewGame, getState, setState, SAVE_VERSION } from '../../src/core/state';
 import { liveMatchKey, slotKey } from '../../src/core/storageKeys';
 import { prepareLeagueCareer, startLeagueCareer } from '../../src/systems/leagueCareerSetup';
 import { leagueCareerStateProblem } from '../../src/systems/leagueEntryValidation';
+import { savedText } from '../helpers/savedCareer';
 
 function storage() {
   const bytes = new Map<string, string>();
@@ -96,11 +96,10 @@ it('creates a new career in the empty slot after an intentional same-tab delete'
   expect(loadSlot()).toMatchObject({ status: 'ok', state: { clubName: 'Expansion' } });
 });
 
-it('refuses unsupported, future and invalid marked snapshots before normalization', async () => {
+it('refuses future and invalid marked snapshots before normalization', async () => {
   const { bytes } = storage();
   const candidate = await prepareLeagueCareer(options);
-  // v32/v33 League saves have supported migrations; v31 marked careers do not.
-  for(const bad of [{...candidate,version:31},{...candidate,version:SAVE_VERSION+1},
+  for(const bad of [{...candidate,version:SAVE_VERSION+1},
     {...candidate,pack:'uk'}, {...candidate,competitions:{...candidate.competitions,leagueCareer:null}}]){
     const raw=JSON.stringify(bad);
     bytes.set(slotKey(1),raw);
@@ -110,12 +109,12 @@ it('refuses unsupported, future and invalid marked snapshots before normalizatio
   }
 });
 
-it('publishes only after a confirmed historical replacement retains the old save and retires its match', async () => {
+it('publishes only after a confirmed replacement and retires the old career’s match', async () => {
   const { bytes } = storage();
   const classic = createNewGame('Before', 24);
   expect(writeSlot(1,classic)).toBe(true);
   const revision = getSlotMeta(1)!.revision;
-  const original = readFileSync(new URL('../fixtures/saves/league-career/v32-au-active.json', import.meta.url), 'utf8');
+  const original = savedText('au-active');
   bytes.set(slotKey(1),original);
   bytes.set(liveMatchKey(1),'parked');
   const seen = vi.fn();
@@ -126,7 +125,6 @@ it('publishes only after a confirmed historical replacement retains the old save
     expect((await startLeagueCareer(options,{slot:1,expectedOriginal:original})).ok).toBe(true);
     expect(seen).toHaveBeenCalledTimes(1);
     expect(seen).toHaveBeenCalledWith({saved:true,pack:'au',parked:false});
-    expect(exportRecoverySaves(1)).toContain(original);
     expect(getSlotMeta(1)!.revision).toBe(revision + 1);
   } finally { off(); }
 });
