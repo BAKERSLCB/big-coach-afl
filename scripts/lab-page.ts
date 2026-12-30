@@ -34,7 +34,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>Aussie rules lab</title>
-<meta name="claude:search" content="A playable Aussie rules football match in pixel art. Two made-up suburban clubs of twelve, sleeveless guernseys and short shorts, on an oval with four posts at each end, a picket fence, a crowd on the hill and a siren. It plays itself from the first bounce to the siren, with commentary and sound, while you coach one side: swap any two players on a magnet board and see what it does at both ends of the ground. Pick from four clubs. Best on a phone turned sideways.">
+<meta name="claude:search" content="A playable Aussie rules football match in pixel art. Two made-up suburban clubs of twelve, sleeveless guernseys and short shorts, on an oval with four posts at each end, a picket fence, a crowd on the hill and a siren. It plays four quarters by itself, changing ends at every break, with commentary and sound, while you coach one side: swap any two players on a magnet board and see what it does at both ends of the ground. Pick from four clubs. Best on a phone turned sideways.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1c2a1e">

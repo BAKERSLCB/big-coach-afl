@@ -1,6 +1,6 @@
 # Aussie rules: live match design
 
-**30 December 2026 · A1 is built and waits for Leon's phone check. Of A2, the restarts and a clock with a siren are in, in one long quarter. Of A3, only the free kick for out on the full. The three calls (Go long, Slow it down, Extra back) are in the lab ahead of A5.** On 29 December Leon asked for the repository and a start, which lifts the launch hold for Aussie rules only.
+**31 December 2026 · A1 and A2 are built and wait for Leon's phone check. A match is four quarters of 2:00 with a change of ends at every break, and ball-ups. Two of the [§9 targets](#9-balance-targets) are a way off: points are under their band, and [a 20-point rating gap decides nearly every match](#a2-as-built-31-december-2026). Of A3, only the free kick for out on the full. The three calls (Go long, Slow it down, Extra back) are in the lab ahead of A5.** On 29 December Leon asked for the repository and a start, which lifts the launch hold for Aussie rules only.
 
 **26 December 2026 · Revised design.** Leon chose twelve a side on 25 December. Every
 number is a starting point until its slice is signed off in the match lab; the ones about the real
@@ -29,8 +29,9 @@ the sim follows basketball's structure and borrows rugby league's tackling, kick
 |---|---|---|
 | Players | 12 a side, bench of 4: four back, four in the middle, four forward | 24 on the ground against rugby league's 18 |
 | Ground | An oval about 100 m by 76 m, four posts at each end | See below |
-| Length | Four quarters of 2:00 | A2 decides (O1) |
+| Length | Four quarters of 2:00 | O1, decided with A2 |
 | Clock | Stops from a goal to the next centre bounce | |
+| Ends | The sides change at quarter time, half time and three-quarter time. The home side kicks to the right in the first and third | |
 | Points | Goal 6, behind 1. Shown as goals, behinds and total: 5.3 (33) | |
 | Contact | Full tackling | [AFL Nines](https://play.afl/sites/default/files/2026-08/AFL%20Nines%20Rules%20-%20Adult%202026.pdf), the social small-sided game, is a separate non-tackling format |
 | Level at full time | League round: a draw. Final: extra time, two halves of 1:00, then next score wins | Draws are part of the game |
@@ -174,8 +175,9 @@ For three players calculate each player's mean chance against the other two. Div
 | Breaks the tackle | 12% |
 
 As built there are two steps. A tackler who can reach the man lunges, and a lunge is seen coming for 0.2 seconds. It misses
-12% of the time and leaves him on the grass. One that lands is either handballed away or spilled: holding the
-ball and ball-ups are A3.
+12% of the time and leaves him on the grass. One that lands is handballed away, spilled or locked up: when he cannot get it
+away, 10% of the time nobody can get it out, and 12 more for each other man within three metres. He is held 1.2 seconds, so it is
+seen, and the umpire throws it up there between the rucks. Holding the ball is A3.
 
 A player who has just picked it up is safer from holding the ball. One who has run and been caught
 from behind is not: +20 points to that row.
@@ -259,7 +261,9 @@ same seed with the same list is the same match.
 | **Slow it down** | Until it is within 50 m of goal, a man with a mark waits nine seconds or more and finds somebody he is sure of. Short leads, truer kicks, the men at the back stay home and nobody gives his man room | The clock, and fewer shots at our end | Shots at theirs |
 | **Extra back** | One named small forward stands in front of their most dangerous tall and goes up with him | Fewer marks and goals against | A target at our end. The man he left is free to do the same to us |
 
-**Quarter breaks** let the coach change the plan and say one thing to the group.
+**Quarter breaks** let the coach change the plan and say one thing to the group. As built the match waits for him at each: the card has
+the score by quarters, which way his side kicks next and the magnet board, and swaps made there happen at once, as many as he likes.
+A call that was on stays on. Something to say to the group is A6.
 
 **Set plays,** up to three as now: two centre-bounce plays, two kick-in plays, two for a set shot out
 of range.
@@ -282,7 +286,7 @@ Poacher becomes the intercept mark. New ones:
 
 ## 9. Balance targets
 
-For 60 v 60, Balanced against One on one, four 2:00 quarters. The counts are guesses to be measured in A2.
+For 60 v 60, Balanced against One on one, four 2:00 quarters. The counts were guesses. [A2 measured them](#a2-as-built-31-december-2026).
 
 | Measure | Band |
 |---|---|
@@ -335,20 +339,64 @@ The stadium art assumes a rectangle, so the ground is the largest single piece o
 | Part of "done when" | Where it stands |
 |---|---|
 | Who has the ball and where it is going, bounce after bounce | **Open. Leon's to answer on a phone** |
-| The swap's benefit and its risk | Measured. Swinging the star defender forward is worth about 3.9 points a match and costs about 2.8 ([readings](aussie-rules-tuning.md#the-swing)) |
+| The swap's benefit and its risk | Measured. Swinging the star defender forward is worth about 3.9 points a match and costs about 2.8, or 5.4 and 3.7 over four quarters ([readings](aussie-rules-tuning.md#the-swing)) |
 | Frame times | Measured on the first build in headless Chromium at 844 × 390 with the CPU slowed four times: drawing a frame takes 0.7 ms typically, 7.5 ms at the 95th percentile and 20 ms at worst over 25 seconds of play. The crowd, umpires and new men came after that, so take it again. **Not measured on a phone** |
 
 What A1 leaves out, on purpose:
 
-- It is one quarter of 6:55, siren to siren, with the clock stopped from a goal to the next bounce. There are no quarter breaks, ball-ups or
-  change of ends (A2). A coach's swap waits for the next stoppage of any kind.
-- Out on the full is the only free kick. A tackle either gets a handball away or spills. The other frees and holding the ball are A3.
+- It was one quarter of 6:55, with no breaks, ball-ups or change of ends. Those are [in now](#a2-as-built-31-december-2026).
+- Out on the full is the only free kick. The other frees and holding the ball are A3.
 - Nobody tires and there is no bench (A4). A carry is capped at 18 m, with a running bounce every 9.
 - The rival never swaps back (A6). The magnet board came forward from A6 because the go or no-go needs it.
 - The lab shares a moment by link, which carries the swaps. A Flag code opens too, but holds no swaps.
 
 Sleeveless guernseys, the umpires, the crowd, the sound and the two in the commentary box came forward from A9, because
 the go or no-go is about watching it.
+
+### A2 as built, 31 December 2026
+
+**O1 is decided: four quarters of 2:00.** It is what this page recommended, it is the length the targets were written for, and a match takes
+about nine minutes to watch with the breaks cut short. `match.quarter` and `match.quarters` change it. If Leon finds it short on the phone,
+2:30 is one knob.
+
+| Part of "done when" | Where it stands |
+|---|---|
+| A headless match finishes | Four sirens, scores that add up by quarter, and a draw when it is level at the last (`tests/match/aussie/quarters.test.ts`) |
+| It is deterministic | The same seed and the same swaps give the same match, from the start or from a seek back over a siren. Links and Flag codes from A1 still open, on a different match: the rules have changed under them |
+| Measured against §9 | Below, 400 matches of level sides. [The rest of the readings](aussie-rules-tuning.md#readings-31-december-2026) |
+
+| Measure | Band | A2 | |
+|---|---|---|---|
+| Scoring shots, each side | 7–10 | 5.9 | **Under** |
+| Goals, share of scoring shots | 50–60% | 54% | In |
+| Points, each side | 26–42 | 22.1 | **Under** |
+| Marks, both sides | 40–60 | 37.7 | **Just under** |
+| Contested marks, both sides | 6–12 | 7.4 | In |
+| Big grabs, both sides | 0.5–1.5 | 1.3 | In |
+| Tackles, both sides | 25–40 | 35 | In |
+| Free kicks, both sides | 4–8 | 2.2 | **Under**: only out on the full pays one until A3 |
+| Shots from a turnover | 35–55% | 49% | In |
+| Draws, even sides | 1–4% | 2.3% | In |
+| Final margin under two goals, even sides | 45–60% | 51% | In |
+| Stronger side wins at a 20-point rating gap | 70–75% | 99.5% (200 matches) | **Far over** |
+
+- **Scoring is about four points a side short.** A side is bolder going forward and shoots from a little further out than it did in A1.
+  The other free kicks arrive with A3, and some of them will be shots, so the rest is left for then.
+- **A better side wins too surely.** Twenty points better at everything is 55 points to 6. Nobody had measured it before. Every contest
+  leans the same way and there are a lot of them, so this is a matter for how much a rating point is worth across the board. It has to be settled in A8 at the latest, and
+  before the club game sets anybody a fixture.
+
+What A2 decided:
+
+| Decision | Why |
+|---|---|
+| **The break waits for the coach.** The siren is left to be a siren for 2.4 seconds, then the card comes up and the match stops until he presses Start | It is the one time in a match a coach has everybody listening |
+| **They walk to the other end,** 17 seconds of it, and Start goes straight to the bounce | Nobody is put anywhere. Nobody has to watch it either |
+| **From the siren on, the way they kick is the way they will kick next** | The card, the board and the men walking all agree |
+| **Each siren lets one kick finish,** as the last one always has | A mark on the siren is worth the same in every quarter |
+| **A ball-up is only for a man held with the ball under him,** about 2.4 a match | It has to be plain why it was called |
+| **An event carries its quarter** | Which end it happened at cannot be told from the side alone any more |
+| **The picture goes to the middle at a break** and leaves the ball where it lies | The next thing that happens is there |
 
 ### Decided while building
 
@@ -365,7 +413,7 @@ and why, 30 December 2026. The numbers are in the [readings](aussie-rules-tuning
 | **Marks in a pack are harder, spoils more common** (26 / 13 / 45 / 9 against the spec's 30 / 20 / 34 / 9) | Contested marks were a third of all marks and beat spoils. A fifth is about right |
 | **A man looks before he kicks.** 1.2 seconds in space. He would sooner not kick to a covered man outside the 50, or backward, and never straight back to the man who found him. With nothing on, he goes long down the line | The middle control was 0.75 seconds, too short to see who had it |
 | **Play stops for a score, a ball out or the siren, and nothing else.** A kick-in from the goal square after a behind, a throw-in after a ball out, a free on the line to the other side when it went out on the full, and the middle only after a goal | The second build blew it up after 75 seconds without a goal and went back to the middle. Nobody in the crowd could have said why |
-| **One quarter, 6:55 on the clock, to a siren.** A man with a mark in range when it goes still has his kick, and a shot in the air still counts. Then five seconds of whoever won being pleased about it | A lab match is 7.8 minutes to watch, and it ends for a reason everybody knows |
+| **One quarter, 6:55 on the clock, to a siren.** *Four of 2:00 since A2.* A man with a mark in range when it goes still has his kick, and a shot in the air still counts. Then five seconds of whoever won being pleased about it | A lab match is 7.8 minutes to watch, and it ends for a reason everybody knows |
 | **A tackle is seen coming.** The nearest man goes at the ball carrier, a second one waits off to the side, and the grab starts a lunge away | Men ran shoulder to shoulder with nobody doing anything |
 | **No kick through a man, and no handball tennis.** He looks down the line of the kick before he picks it. He does not give it straight back to the man who gave it to him, in a tackle or out of one, and after two short handballs he would sooner kick | Side by side with a real match, those were the two things that looked most like a computer |
 | **A kick-in is a kick,** to a man in a set shape. No handball under the posts and nothing down the line | More than a third used to come back as a score for the other side. Still about a quarter, against an aim of 15 to 20% |
@@ -379,19 +427,19 @@ and why, 30 December 2026. The numbers are in the [readings](aussie-rules-tuning
 | **Swaps happen at any stoppage** | There is no reason to make the coach wait for a goal |
 | **Nobody is put anywhere.** Every man goes to his place on foot, no faster than he has to | Set-ups take two to five seconds, longest after a goal, when half of them come from the goal square |
 
-Even sides over 300 matches: 21.5 points a side and 6.5 goals in a match of 6:55. Against the [targets](#9-balance-targets), which are for
+A1's reading, before there were quarters. Even sides over 300 matches: 21.5 points a side and 6.5 goals in a match of 6:55. Against the [targets](#9-balance-targets), which are for
 eight minutes of play, that is about 25 points and 6 scoring shots a side, 39 marks (8 contested), 2 big grabs and 33 tackles.
 Contested marks and tackles are inside their bands. Points, shots and marks are just under theirs, big grabs just over, and goals are 61% of scoring
-shots against 50 to 60. A2 has to settle those with the quarters.
+shots against 50 to 60. [A2's](#a2-as-built-31-december-2026) replaces it.
 
 | Slice | Builds | Done when |
 |---|---|---|
 | **A1** Bounce to shot | 24 players, basic swap, switches, leads, marks, loose balls, rebound and shot | On a phone, Leon can say who has the ball and where it is going from one bounce to the next score, ten times in a row. **Check frame times and identify both the benefit and risk of the swap** |
-| **A2** A whole game | Quarters, ball-ups, change of ends. Goals, behinds, kick-ins, throw-ins, the clock and the siren are in already | A headless match finishes, is deterministic, and is measured against [§9](#9-balance-targets). O1 is decided |
-| **A3** Pressure | The full tackle table, holding the ball, the other free kicks. Spoils and out on the full are in already | Tackle and free-kick bands hold |
+| **A2** A whole game. **Built, for Leon to watch** | Quarters, ball-ups, change of ends. Goals, behinds, kick-ins, throw-ins, the clock and the siren were in already | A headless match finishes, is deterministic, and is measured against [§9](#9-balance-targets). O1 is decided |
+| **A3** Pressure | The full tackle table, holding the ball, the other free kicks. Spoils, ball-ups and out on the full are in already | Tackle and free-kick bands hold |
 | **A4** Legs and bench | Fatigue, rotation, injuries | Tired runners stop getting to contests |
 | **A5** Tactics | Five plans with the ball, three without, fit, counters | The counter test in [§6](#6-tactics) passes |
-| **A6** The coach | Magnet board, tagging, calls, quarter breaks, set plays, the rival coach | Swinging a tall forward changes where the ball goes, by the harness |
+| **A6** The coach | Tagging, a word at the breaks, set plays, the rival coach. The magnet board, three calls and the breaks are in already | Swinging a tall forward changes where the ball goes, by the harness |
 | **A7** Traits | The kept ones and the five new | Each fires by name and moves its own contest |
 | **A8** Contract and balance | What the club needs back, the quick score model, the standard plan | Every band in [§9](#9-balance-targets) holds |
 | **A9** Look and sound | Whatever is still missing. The big grab, umpires, siren, crowd and commentary are in already | Leon watches a full match and signs it off |
@@ -400,7 +448,7 @@ shots against 50 to 60. A2 has to settle those with the quarters.
 
 | # | Question | Recommendation | Needed by |
 |---|---|---|---|
-| O1 | Quarters of 2:00 or 2:30 | Start at 2:00 and decide after watching A2 | A2 |
+| O1 | Quarters of 2:00 or 2:30 | **Decided 31 December 2026: 2:00**, as recommended. Leon's phone check can still change it | Done |
 | O2 | Seven positions, or the twelve traditional names | Seven for recruiting and ratings. The lineup screen can still print "Full-forward" on the spot | Club switch-over |
 | O3 | Squad cap for 12 on and 4 on the bench | 32, up from 30, with a full group of 16 and the short-side rule in the whole-game plan | Club switch-over |
 | O4 | Ladder: 4 points a win, 2 a draw, then percentage | Yes. Percentage is a new tie-break rule in `src/data/competition.ts` | Club switch-over |

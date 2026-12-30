@@ -299,7 +299,61 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `entry.wallMissed` | 35 | The second | count |
 | `entry.there` | 60 | % of them the extra man is in the pack for | count |
 
+## Readings, 31 December 2026
+
+Four quarters of 2:00. **Even sides**, 400 matches (`npm run aussie -- --seeds 400`, in four blocks from 1). A match is 8:00 on the clock and 9.9 minutes
+from the first bounce until they go in, with the breaks walked through; **Start** saves up to 14 seconds of each. In it there are 63 kicks, 39 handballs,
+38 marks (7.4 contested, 1.3 big grabs), 9.3 spoils, 35 tackles, 2.4 ball-ups, 6.5 goals, 5.4 behinds and 5.7 balls out, 2.3 of them on the
+full. Each side scores 22.1 points, and the four quarters are worth 10.6, 11.5, 10.9 and 11.2 between them: neither end and no quarter is
+the better one. The longest wait for a goal is about 190 seconds in the middle match and 290 in one of ten.
+
+Against the [targets](aussie-rules-live-match.md#a2-as-built-31-december-2026): goals are 54% of scoring shots, 49% of shots come from a
+turnover, 2.3% are drawn and 51% finish within two goals, all in their bands. Scoring shots (5.9 a side), points and marks are under theirs. Free
+kicks (2.2) wait for A3.
+
+| Does it look right | A1 | Now | Aim |
+|---|---|---|---|
+| Glued pairs | 24% | 23% | under 25% |
+| Gap from an attacker to his man | 5.7 m | 5.7 m | 4.2 to 6 m |
+| Heap | 0.1% | 0.1% | none |
+| Control to disposal, middle value | 1.2 s | 1.2 s | 1.2 to 1.6 s |
+| Kicks to handballs | 2.0 | 1.9 | 1.5 to 2.0 |
+| Contested share of marks | 22% | 20% | 15 to 22% |
+| Spoils for each contested mark | 1.03 | 1.26 | over 1 |
+| Kicks that go backward | 4% | 3% | few |
+
+**A 20-point rating gap** (`--gap 20`: one side 70 at everything and the other 50), 200 matches: 55.4 points to 5.7, and the better side won 99.5% of them.
+The target is 70 to 75%. This is the first time it has been measured, and **nothing has been done about it yet**.
+
+**The swing**, Walsh forward and Hogan back before the first bounce, Coolibah Flat against Mallee Towers, 300 matches (100 from 1, 1001 and 2001):
+
+| A match | Without | With | Change (95%) |
+|---|---|---|---|
+| Our kicks into the 50 meant for the full forward | 5.11 | 6.39 | +1.28 ± 0.31 |
+| … and marked by us | 1.49 | 2.85 | +1.35 ± 0.22 |
+| Their kicks to their full forward, marked by them | 0.79 | 1.41 | +0.62 ± 0.16 |
+| Points for | 23.9 | 29.3 | +5.4 ± 1.8 |
+| Points against | 19.7 | 23.4 | +3.7 ± 1.6 |
+| Margin | +4.2 | +5.9 | +1.7 ± 2.6 |
+
+Points for and points against rise in all three blocks, as they did in A1. Still a gamble and not a free upgrade.
+
+**The calls**, a check on far fewer matches than they were tuned on, and not a new tuning:
+
+| Call | Match | Matches | Margin | Won |
+|---|---|---|---|---|
+| **Go long**, all match | Mallee Towers v Coolibah Flat, a tall with 23 | 300 | +1.7 ± 2.5 | +8.2 ± 7.5 |
+| **Extra back**, all match | Bay Sprinters v Foundry West, against a tall with 18 | 150 | −0.4 ± 3.7 | +4.3 ± 11.9 |
+| **Extra back**, 1 to 24 up, 240 s to go | Level sides | 133 | +2.5 ± 2.4 | +10.2 ± 10.1 |
+| **Slow it down**, 1 to 24 up, 240 s to go | Level sides | 133 | −0.2 ± 2.3 | −0.4 ± 10.0 |
+
+Nothing here disagrees with the longer counts below. Go long's wins and Extra back's with a lead are only just clear of luck, and the other two are inside it. The buttons still quote the ground: Go long's says 42% to 51%, and he marked 43% and 49%.
+Extra back's says 41% to 20%, and it was 43% and 20%. `--left` counts to the last siren, not the end of the quarter.
+
 ## Readings, 30 December 2026
+
+**These are A1's**, in one quarter of 6:55, before the [quarters](#readings-31-december-2026). The right magnets and the long counts for the three calls
+have not been taken again.
 
 **Even sides**, 300 matches (`npm run aussie -- --seeds 300`). A match is 6:55 on the clock and 7.8 minutes to watch. In it there
 are 57 kicks, 35 handballs, 34 marks (6.7 contested, 1.8 big grabs), 8.3 spoils, 28 tackles, 6.5 goals, 4.2 behinds and 5.2 balls
