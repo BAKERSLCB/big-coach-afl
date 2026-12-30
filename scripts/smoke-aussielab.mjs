@@ -1,0 +1,174 @@
+// Plays the Aussie rules lab in a real browser at three phone sizes and stops at the moments that break:
+// a goal, a set shot, a pack, a swap on the magnet board and full time. It fails if the page complains,
+// if there is ever more or less than one ball, if the textures keep growing, if a man is drawn small, or
+// if two pieces of the HUD lie on each other. Ninety seconds or so; the pictures are for looking at.
+//
+//   npm run smoke:aussie                                builds the one-file page and opens that
+//   npm run smoke:aussie -- --shots <folder>            ... and keeps the pictures there
+//   npm run smoke:aussie -- --url http://localhost:5302/#aussielab
+//   CHROMIUM_PATH=/usr/bin/google-chrome                another browser
+import { spawnSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+const shots = option('--shots');
+const root = fileURLToPath(new URL('..', import.meta.url));
+let url = option('--url');
+if (!url) {
+  const built = spawnSync('npm', ['run', '-s', 'lab:page'], { cwd: root, stdio: 'inherit' });
+  if (built.status !== 0) process.exit(1);
+  url = pathToFileURL(join(root, 'dist-lab/index.html')).href;
+}
+if (shots) mkdirSync(shots, { recursive: true });
+
+const SIZES = [{ width: 844, height: 390 }, { width: 844, height: 340 }, { width: 667, height: 375 }];
+const problems = [];
+const started = Date.now();
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+try {
+  await visit(SIZES[0]);
+  await Promise.all(SIZES.slice(1).map(visit));
+} finally {
+  await browser.close();
+}
+console.log(`${problems.length ? 'FAILED' : 'Passed'} in ${Math.round((Date.now() - started) / 1000)} s`);
+if (problems.length) {
+  for (const p of problems) console.log(`  ${p}`);
+  process.exit(1);
+}
+
+async function visit(size) {
+  const name = `${size.width}x${size.height}`;
+  const bad = (what) => problems.push(`${name}: ${what}`);
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => bad(`threw ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') bad(`console: ${m.text().slice(0, 200)}`); });
+  // The game draws at one canvas px to a CSS px for a software renderer, which is what a checking machine has. A phone does not say so.
+  await page.addInitScript(() => {
+    for (const G of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      const { getExtension } = G.prototype;
+      G.prototype.getExtension = function (ext) { return ext === 'WEBGL_debug_renderer_info' ? null : getExtension.call(this, ext); };
+    }
+  });
+  const keep = async (as) => { if (shots) await page.screenshot({ path: join(shots, `${name}-${as}.png`) }); };
+
+  await page.goto(url);
+  await page.waitForTimeout(350);
+  await keep('0-curtain');
+  await page.waitForFunction(() => window.__aussielab?.scene, null, { timeout: 45_000 });
+  await page.getByRole('button', { name: 'Bounce it' }).waitFor();
+  await page.waitForTimeout(500);
+  await check('first day');
+  await keep('1-first-day');
+  await page.getByRole('button', { name: 'Bounce it' }).click();
+  // It plays by itself from here.
+  await page.waitForTimeout(3500);
+  // The first size is watched at the speed it is played; the others are after what fits.
+  if (size !== SIZES[0]) await page.evaluate(() => window.__aussielab.ctrl.runner.setSpeed(4));
+  const played = await page.evaluate(() => window.__aussielab.ctrl.tick);
+  if (played < 20) bad(`the match had only got to tick ${played} after 3.5 s`);
+  await check('play');
+  await keep('2-play');
+
+  await moment('3-goal', { kind: 'goal' }, 30, 60);
+  const early = (await page.evaluate(() => window.__aussielab.stats())).textures;
+  await moment('4-set-shot', { kind: 'set-shot' }, 0, 50);
+  await moment('5-pack', { men: 3 }, 6, 22);
+
+  await page.locator('.ah-open').click();
+  await page.waitForTimeout(500);
+  await check('board');
+  await page.locator('.ah-mag').nth(0).click();
+  await page.waitForTimeout(350);
+  await keep('6-board-picked');
+  await page.locator('.ah-mag').nth(4).click();
+  await page.waitForTimeout(500);
+  await check('board, two picked');
+  await keep('7-board-swap');
+  await page.getByRole('button', { name: 'Send it out' }).click();
+  if (!(await page.evaluate(() => window.__aussielab.ctrl.pending()))) bad('the swap was sent out and nothing is waiting');
+  await moment('8-swap', { kind: 'swap' }, 0, 26);
+  if (await page.evaluate(() => window.__aussielab.ctrl.pending())) bad('the swap never happened');
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.waitForTimeout(300);
+  await check('menu');
+  await keep('9-menu');
+  await page.getByRole('button', { name: 'Back to it' }).click();
+  await moment('10-full-time', { over: true }, 30, 30);
+  await page.locator('.ah-final').waitFor({ timeout: 10_000 }).catch(() => bad('no card at full time'));
+  await page.waitForTimeout(400);
+  await check('final card');
+  await keep('11-final-card');
+
+  const { textures, textureMB, frameMs, mostPainted } = await page.evaluate(() => window.__aussielab.stats());
+  if (textures !== early) bad(`${early} textures after the first goal and ${textures} at the end`);
+  const { zoom, density } = await page.evaluate(() => window.__aussielab.scene.layout);
+  if (zoom < 2) bad(`zoom ${zoom} at density ${density}`);
+  console.log(`${name}: zoom ${zoom}, density ${density}, ${textures} textures (${textureMB.toFixed(1)} MB), ${frameMs.toFixed(1)} ms a frame here, at most ${mostPainted} men painted in one`);
+  await context.close();
+
+  /** On to the next one of these less a run-up, then play `ticks` of it and stop to look. */
+  async function moment(as, want, runUp, ticks) {
+    const found = await page.evaluate(([w, up]) => {
+      const { ctrl } = window.__aussielab;
+      ctrl.runner.pause();
+      const is = (s) => (w.over ? s.finished : w.men ? s.contest?.kind === 'mark' && s.contest.men.length >= w.men : s.events.some((e) => e.kind === w.kind));
+      const ok = ctrl.jump(is, up) || (ctrl.seek(0), ctrl.jump(is, up));
+      ctrl.play();
+      return ok && ctrl.tick;
+    }, [want, runUp]);
+    if (found === false) return bad(`no ${as} in the whole match`);
+    await page.waitForFunction((t) => window.__aussielab.ctrl.tick >= t || window.__aussielab.ctrl.snap.finished, found + ticks, { timeout: 15_000 }).catch(() => bad(`${as}: stuck after tick ${found}`));
+    if (!want.over) await page.evaluate(() => window.__aussielab.ctrl.runner.pause());
+    await page.waitForTimeout(150);
+    await check(as);
+    await keep(as);
+  }
+
+  async function check(when) {
+    for (const what of await page.evaluate(look)) bad(`${when}: ${what}`);
+  }
+}
+
+/** Runs in the page: what is wrong with what is on the glass now. */
+function look() {
+  const wrong = [];
+  const balls = window.__aussielab.balls();
+  if (balls !== 1) wrong.push(`${balls} balls`);
+  const seen = (n) => {
+    for (let p = n; p instanceof Element; p = p.parentElement) {
+      const c = getComputedStyle(p);
+      if (c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) < 0.1) return false;
+    }
+    return true;
+  };
+  const cards = document.querySelector('.ah-root')?.dataset.up || document.querySelector('.al-card, .al-menu:not([hidden])');
+  // Fixed places; a name over a man and a score popping up go where the men do. A card has the glass to itself.
+  const parts = cards ? [] : ['.ah-board', '.ah-ticker > *', '.ah-map', '.ah-banner', '.ah-receipt', '.ah-shot', '.ah-cards', '.ah-open', '.al-dock'];
+  const boxes = parts.flatMap((q) => [...document.querySelectorAll(q)].filter(seen).map((n) => ({ q, r: n.getBoundingClientRect() }))).filter((b) => b.r.width * b.r.height > 0);
+  boxes.forEach((a, i) => {
+    for (const b of boxes.slice(i + 1)) {
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (w > 1 && h > 1) wrong.push(`${a.q} and ${b.q} overlap by ${Math.round(w)}x${Math.round(h)}`);
+    }
+    if (a.r.left < -1 || a.r.top < -1 || a.r.right > innerWidth + 1 || a.r.bottom > innerHeight + 1) wrong.push(`${a.q} runs off the glass`);
+  });
+  const small = new Set();
+  for (const n of document.querySelectorAll('.ah-root *, .al-root *, .al-card *')) {
+    if (![...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) || !seen(n)) continue;
+    const px = parseFloat(getComputedStyle(n).fontSize);
+    if (px < 12) small.add(`"${n.textContent.trim().slice(0, 24)}" is ${px} px`);
+  }
+  for (const n of document.querySelectorAll('.ah-root button, .al-root button, .al-card button')) {
+    const r = n.getBoundingClientRect();
+    if (r.width && seen(n) && Math.min(r.width, r.height) < 43.5) small.add(`the button "${(n.getAttribute('aria-label') ?? n.textContent).slice(0, 24)}" is ${Math.round(r.width)}x${Math.round(r.height)}`);
+  }
+  return [...wrong, ...small];
+}

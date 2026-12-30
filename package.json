@@ -19,6 +19,7 @@
     "balance": "vite-node scripts/balance.ts --",
     "aussie": "vite-node scripts/aussie.ts --",
     "lab:page": "vite-node scripts/lab-page.ts",
+    "smoke:aussie": "node scripts/smoke-aussielab.mjs",
     "soak": "vite-node scripts/soak.ts --",
     "qa:progression": "vite-node scripts/qa-progression.ts --",
     "qa:sponsors": "vite-node scripts/qa-sponsors.ts --",
