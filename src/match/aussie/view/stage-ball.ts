@@ -14,6 +14,7 @@ import type { Anchors, AnchorsOf, Spot, StageBall, StageBody } from './contracts
 import { hash, squareTo } from './look';
 import { LIFT_PX, toField, toWorld } from './project';
 import { between, clamp01, mix, smooth, spotAt, spotGap, spotOn, type Leg, type State } from './stage-state';
+import { upFrom } from './stage-umpires';
 
 /** Below this a pair of hands is not over his head, world px. */
 const FIGURE_HEAD = 30;
@@ -71,7 +72,7 @@ export class BallPath {
     const keeper = BallPath.keeper(st);
     if (keeper >= 0) {
       if (BallPath.keeper(was) === keeper) return false;
-      const d = dist(toField(from.x, from.ground), keeper ? st.umps[keeper]!.at : CENTRE);
+      const d = dist(toField(from.x, from.ground), keeper ? st.umps[keeper]!.at : upFrom(snap));
       if (!keeper && d > CUT_M) {
         start('toss', from, 0);
         return true;
@@ -88,7 +89,7 @@ export class BallPath {
     }
     if (b.kind === 'loose') {
       if (p.kind === 'loose' && dist(p.at, b.at) < 0.4) return false;
-      if (snap.phase === 'dead') {
+      if (snap.phase === 'dead' && snap.reason !== 'held') {
         // Through the posts, or over the line: the sim has finished with it, and it has not finished bouncing.
         const f = p.kind === 'air' ? p : null;
         const secs = f ? f.ticks * TICK_S : 1;
@@ -113,10 +114,10 @@ export class BallPath {
     const { snap, leg } = st;
     const b = snap.ball;
     if (b.kind !== 'air' || leg.kind !== 'sim' || b.t0 !== snap.tick) return;
-    if (b.what === 'bounce') leg.from = spotAt(b.from, 0);
+    if (b.what === 'bounce' && snap.phase !== 'ball-up') leg.from = spotAt(b.from, 0);
     if (b.what === 'tap' || b.what === 'spill') leg.bow = this.swing(st, b);
-    if (b.what === 'throw-in') {
-      const i = b.from.y < CENTRE.y ? 1 : 2;
+    if (b.what === 'throw-in' || (b.what === 'bounce' && snap.phase === 'ball-up')) {
+      const i = b.what === 'bounce' ? 0 : b.from.y < CENTRE.y ? 1 : 2;
       const { at, p, id } = this.people.umpire(st, st, i, 0, snap.tick);
       leg.from = spotOn(at, this.anchors(id, p).hands, 0);
       return;

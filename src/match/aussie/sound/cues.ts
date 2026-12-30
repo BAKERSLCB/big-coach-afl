@@ -146,7 +146,9 @@ function eventCues(history: readonly AussieEvent[], k: number, s: AussieSnapshot
   const along = (kind: AussieEvent['kind']): boolean => history.some((x) => x.tick === e.tick && x.kind === kind);
   const { whistle } = SOUND;
   switch (e.kind) {
-    case 'bounce': case 'ball-up': return add('slam');
+    case 'bounce': return add('slam');
+    // Thrown up, and not into the ground.
+    case 'ball-up': return add('pip', 0.7);
     case 'tap': return add('tap');
     case 'kick': return boot(e, act?.kind === 'snap', add);
     case 'shot': return boot(e, e.how === 'snap', add);
@@ -161,7 +163,9 @@ function eventCues(history: readonly AussieEvent[], k: number, s: AussieSnapshot
     case 'gather': return add('gather', e.contested ? 1.25 : 0.8);
     case 'run-bounce': return add('runBounce');
     // He got it away, or they both go down.
-    case 'tackle': return e.away ? undefined : add('fall');
+    case 'tackle':
+      if (e.trapped) add('whistle', 0.9, { delay: whistle.plain });
+      return e.away ? undefined : add('fall');
     case 'out':
       if (e.side === 'home' && triedForGoal(history, k)) add('groan', 0.85);
       return add('whistle');
@@ -177,15 +181,21 @@ function eventCues(history: readonly AussieEvent[], k: number, s: AussieSnapshot
       add('groan', 1, { delay: 0.12 });
       return horns(`${town}:${e.tick}`, SOUND.horns.away, SOUND.horns.soft, add);
     // It goes once: on the clock when somebody still has his kick, and with the end of it when nobody has.
-    case 'quarter-start': case 'quarter-end': case 'time': return add('siren');
+    case 'quarter-start': case 'time': return add('siren');
+    case 'quarter-end': return sirenBefore(history, k) ? undefined : add('siren');
     case 'end':
-      if (!history.some((x) => x.kind === 'time' && x.tick <= e.tick)) add('siren');
+      if (!sirenBefore(history, k)) add('siren');
       // Both ends of the ground, over the top of it.
       return e.score && points(e.score.home) > points(e.score.away) ? horns(`${town}:end`, SOUND.horns.cars, 1, add, 1.4) : undefined;
     default:
   }
 }
 
+/** The siren for this quarter has gone already, and somebody had his kick after it. */
+function sirenBefore(history: readonly AussieEvent[], k: number): boolean {
+  for (let i = k - 1; i >= 0 && history[i]!.kind !== 'quarter-start'; i--) if (history[i]!.kind === 'time') return true;
+  return false;
+}
 /** The home side has just had a shot, and that was where it went. */
 function triedForGoal(history: readonly AussieEvent[], k: number): boolean {
   for (let i = k - 1; i >= 0 && history[k]!.tick - history[i]!.tick < ticksIn(3); i--) if (history[i]!.kind === 'shot') return history[i]!.side === 'home';

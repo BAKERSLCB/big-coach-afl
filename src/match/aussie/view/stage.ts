@@ -21,7 +21,7 @@ import { LIFT_PX, toWorld } from './project';
 import { BallPath } from './stage-ball';
 import { place } from './stage-place';
 import { clamp01, mix, roughAnchors, spotAt, type State } from './stage-state';
-import { newUmpires, pickUmpire, stepUmpires } from './stage-umpires';
+import { newUmpires, pickUmpire, stepUmpires, upFrom } from './stage-umpires';
 
 export { roughAnchors, softLift } from './stage-state';
 
@@ -77,7 +77,7 @@ export class Stage implements StageApi {
   get lastBall(): Readonly<Spot> {
     const { snap, leg, men, ball } = this.b;
     const keeper = BallPath.keeper(this.b);
-    if (keeper >= 0) return spotAt(keeper ? this.b.umps[keeper]!.at : CENTRE, 1.2);
+    if (keeper >= 0) return spotAt(keeper ? this.b.umps[keeper]!.at : upFrom(snap), 1.2);
     if (snap.ball.kind !== 'held' || (leg.kind === 'over' && this.tick < leg.at + leg.ticks)) return ball;
     return spotAt(men[snap.ball.by]!.at, 1.2);
   }
@@ -228,7 +228,7 @@ export class Stage implements StageApi {
     const t = st.umps[i]!;
     const has = i === BallPath.keeper(st) && time >= st.leg.at + st.leg.ticks && !(next.snap.phase === 'bounce' && alpha > 0.4);
     const b = next.snap.ball;
-    const goes = next !== st && ((next.snap.phase === 'bounce' && st.snap.phase === 'set-up') || (has && b.kind === 'air' && b.what === 'throw-in'));
+    const goes = next !== st && ((next.snap.phase === 'bounce' && st.snap.phase === 'set-up') || (has && b.kind === 'air' && (b.what === 'throw-in' || next.snap.phase === 'ball-up')));
     const bouncing = goes ? Math.max(1e-6, alpha) : 0;
     return pickUmpire(t, i, st.snap, st.reads, time, next === st ? t.beat : mix(t.beat, next.umps[i]!.beat, alpha), bouncing, has);
   }

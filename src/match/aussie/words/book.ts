@@ -4,7 +4,8 @@
 // the same book. The two voices (moments.ts, remarks.ts) and the paper (report.ts) all read from it.
 import { TICK_S } from '../../core/engine';
 import { AUSSIE } from '../knobs';
-import { CENTRE, HALF_GOAL, HALF_MOUTH, goalOf, otherSide, upfield, type Side } from '../ground';
+import { matchLength } from '../clock';
+import { CENTRE, HALF_GOAL, HALF_MOUTH, endsIn, goalOf, otherSide, upfield, type Ends, type Side } from '../ground';
 import { ON_GROUND, SPOTS } from '../sheets';
 import { points, type AussieEvent, type AussieSnapshot, type CallKind, type Line } from '../snapshot';
 import type { Vec } from '../../core/vec';
@@ -13,8 +14,9 @@ import { SIDES, sideOf } from './names';
 export type Zone = 'back' | 'ruck' | 'mid' | 'forward';
 /** Which end of the board a spot is. */
 export const zoneOf = (spot: number): Zone => (spot < 4 ? 'back' : spot === 4 ? 'ruck' : spot < 8 ? 'mid' : 'forward');
-export const metresToGoal = (side: Side, at: Vec): number => {
-  const g = goalOf(side);
+/** `ends`: which way they were kicking (`endsAt` an event). */
+export const metresToGoal = (side: Side, at: Vec, ends: Ends): number => {
+  const g = goalOf(side, ends);
   return Math.sqrt((at.x - g.x) * (at.x - g.x) + (at.y - g.y) * (at.y - g.y));
 };
 
@@ -57,8 +59,10 @@ export interface Moved { man: number; was: number; now: number; own: Tally; met:
 export const doneBy = (m: Moved, foe: number): Tally => m.foes.get(foe) ?? nothing();
 export interface Swap {
   tick: number;
-  /** Seconds of play before it. */
+  /** Seconds of play before it, the quarter, and whether it was in the break after it. */
   at: number;
+  quarter: number;
+  onBreak: boolean;
   side: Side;
   /** Before the first bounce: the board he starts with. */
   start: boolean;
@@ -103,6 +107,7 @@ export interface Score {
   /** Seconds of play before it, and whether the siren had gone. */
   at: number;
   siren: boolean;
+  quarter: number;
   side: Side;
   man: number | null;
   goal: boolean;
@@ -133,8 +138,11 @@ export class Book {
   /** Ticks of play, and the bounce it is running from: it stops from a goal to the next bounce, and for nothing else but the siren. */
   private played = 0;
   private running: number | null = null;
-  /** The siren has gone, and somebody still has his kick. */
+  /** The siren has gone for this quarter, and somebody still has his kick. */
   siren = false;
+  /** Which quarter it is, or has just been, and whether they are having the break after it. */
+  quarter = 1;
+  onBreak = false;
   /** Whoever got it out of a stoppage, on the tick he does it. */
   cleared: AussieEvent | null = null;
   chain: Chain | null = null;
@@ -210,6 +218,7 @@ export class Book {
 
   write(e: AussieEvent): void {
     const { side, man } = e;
+    this.quarter = e.quarter ?? this.quarter;
     // A call is the coach's doing: whatever they were in the middle of goes on.
     if (e.kind === 'call') return void this.asked.push({ side: side!, kind: e.call!, tick: e.tick, man, off: null });
     if (e.kind === 'call-off') {
@@ -232,6 +241,15 @@ export class Book {
       this.flight = this.hands = this.mark = null;
     }
     switch (e.kind) {
+      case 'quarter-start':
+        this.siren = this.onBreak = false;
+        break;
+      case 'quarter-end':
+        this.stop(e.tick);
+        // By the clock, and not by however long the siren had to wait for a ball in the air.
+        this.played = Math.round(matchLength(this.quarter) / TICK_S);
+        this.onBreak = true;
+        break;
       case 'bounce':
         this.bounces++;
         this.running = e.tick;
@@ -297,7 +315,7 @@ export class Book {
         break;
       default:
     }
-    if (DEAD.has(e.kind)) this.spell.over = true;
+    if (DEAD.has(e.kind) || e.trapped) this.spell.over = true;
     this.ledger(e);
     this.flight = e.kind === 'kick' || e.kind === 'shot' ? e : null;
     this.last = e;
@@ -306,11 +324,11 @@ export class Book {
   /** Ball to a side, off nobody or off the other lot. */
   private won(side: Side, at: Vec, turnover: boolean): void {
     if (this.chain?.side === side) {
-      this.chain.at = Math.max(this.chain.at, upfield(side, at));
+      this.chain.at = Math.max(this.chain.at, upfield(side, at, endsIn(this.quarter)));
       return;
     }
     if (this.chain) this.spell.turnovers++;
-    const from = upfield(side, at);
+    const from = upfield(side, at, endsIn(this.quarter));
     this.chain = { side, from, at: from, disposals: 0, ticks: [], switched: false, turnover };
   }
   private disposal(side: Side, at: Vec, tick: number): void {
@@ -332,7 +350,7 @@ export class Book {
     if (goal) this.run = this.run.side === side ? { side, goals: this.run.goals + 1 } : { side, goals: 1 };
     const now = { home: this.points('home'), away: this.points('away') };
     for (const s of SIDES) this.behind[s] = Math.max(this.behind[s], now[otherSide(s)] - now[s]);
-    this.scores.push({ tick: e.tick, at: this.playedAt(e.tick), siren: this.siren, side, man: e.man, goal, was, now });
+    this.scores.push({ tick: e.tick, at: this.playedAt(e.tick), siren: this.siren, quarter: this.quarter, side, man: e.man, goal, was, now });
     if (goal) this.stop(e.tick);
   }
   private stop(tick: number): void {
@@ -349,7 +367,7 @@ export class Book {
     this.spots[b] = nowB;
     const moved = (man: number, was: number, now: number): Moved => ({ man, was, now, own: nothing(), met: this.opponentOf(man), foes: new Map(), done: false });
     const pair = [moved(a, nowB, nowA), moved(b, nowA, nowB)].sort((x, y) => SPOTS[y.now]!.x - SPOTS[x.now]!.x || x.man - y.man) as [Moved, Moved];
-    this.swaps.push({ tick: e.tick, at: this.playedAt(e.tick), side: e.side!, start: this.bounces === 0, ends: pair, home: [a, b].every((m) => this.spots[m] === this.start[m]), closed: false });
+    this.swaps.push({ tick: e.tick, at: this.playedAt(e.tick), quarter: this.quarter, onBreak: this.onBreak, side: e.side!, start: this.bounces === 0, ends: pair, home: [a, b].every((m) => this.spots[m] === this.start[m]), closed: false });
   }
   /** Whatever a moved man does, or the man he has picked up, goes against the swap. */
   private ledger(e: AussieEvent): void {
@@ -394,8 +412,8 @@ export function openingOf(history: readonly AussieEvent[], cur: AussieSnapshot, 
   return [...out, { kind: 'passage', tick: 0, side: null, man: null, other: null, at }];
 }
 
-/** How long a match is, seconds of play. Null with no clock, or one for each quarter. */
-export const lengthOf = ({ clock }: AussieSnapshot): number | null => (clock?.quarters === 1 ? AUSSIE.match.length : null);
+/** How long a match is, seconds of play. Null with no clock. */
+export const lengthOf = ({ clock }: AussieSnapshot): number | null => (clock ? matchLength(clock.quarters) : null);
 
 /** The ball is on its way back in. */
 const RESTARTS: ReadonlySet<string> = new Set(['passage', 'throw-in', 'ball-up', 'kick-in', 'free', 'quarter-start']);

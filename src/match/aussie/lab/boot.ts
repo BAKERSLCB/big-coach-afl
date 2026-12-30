@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { getRoot } from '../../../ui/dom';
 import { densityScaleConfig, trackDensity } from '../../../world/density';
+import { atBreak } from '../clock';
 import { applyAussie, checkAussie } from '../knobs';
 import type { AussieSceneApi, AussieSceneData, Called } from '../view/contracts';
 import { Booth, pageSpeaker, warmUp } from '../sound';
@@ -113,7 +114,8 @@ export function bootAussieLab(alone = false): void {
         // A tick in the address is a moment to look at; anything else is a match, and it starts itself.
         // One that is all over has its card, and there is nothing to play.
         if (params.tick === 0 || (isOver(lab.snap) && !lab.runner.finished)) lab.play();
-        else if (!lab.runner.finished) panel.invite();
+        // At a break the card has the way in on it.
+        else if (!lab.runner.finished && !atBreak(lab.snap)) panel.invite();
       },
     };
     // A frame for the curtain to be seen before the painting starts.

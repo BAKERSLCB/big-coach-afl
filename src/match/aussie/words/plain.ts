@@ -1,7 +1,9 @@
 // src/match/aussie/words/plain.ts — the lab's event feed: one flat sentence an event, for a person
 // checking the sim against what they are told. No jokes and no picking and choosing; every event gets a
 // line and the same event always gets the same one.
+import { breakName, quarterName } from '../clock';
 import { saidMetres } from '../ground';
+import { AUSSIE } from '../knobs';
 import { SPOTS } from '../sheets';
 import { points, type AussieEvent } from '../snapshot';
 import { nameOf, type Teams } from './names';
@@ -28,7 +30,7 @@ export function plainLine(e: AussieEvent, teams: Teams): string {
     case 'mark': return `${and(`${man} marks${other && e.contested ? ` over ${other}` : ''}`, e.grab && 'a big grab', e.contested && !e.grab && 'contested', e.intercept && 'an intercept', e.led && 'on the lead')}.`;
     case 'spoil': return `${man} spoils${other ? ` ${other}` : ''}.`;
     case 'drop': return e.late ? `${man} only just gets a hand to it.` : `${man} drops the mark${other ? `, with ${other} on him` : ''}.`;
-    case 'tackle': return `${man} tackles ${other ?? 'his man'}${e.away ? ', who gets a handball off' : ', and the ball spills'}.`;
+    case 'tackle': return `${man} tackles ${other ?? 'his man'}${e.away ? ', who gets a handball off' : e.trapped ? ', and the ball is locked up' : ', and the ball spills'}.`;
     case 'rebound': return `${team} bring it out of their back half.`;
     case 'set-shot': return `${man} goes back for a set shot${metres}.`;
     case 'shot': return `${man} ${e.how === 'snap' ? 'snaps' : 'shoots'}${metres}${e.how === 'run' ? ' on the run' : ''}.`;
@@ -40,10 +42,10 @@ export function plainLine(e: AussieEvent, teams: Teams): string {
     case 'call': return `${team} call for ${CALL_WORDS[e.call ?? 'long']}${e.man === null ? '' : `, and ${man} drops back`}.`;
     case 'call-off': return `${team} are done with ${CALL_WORDS[e.call ?? 'long']}${e.why === 'done' ? ', three entries on' : ''}.`;
     case 'end': return `Full time.${score}`;
-    case 'quarter-start': return 'The quarter starts.';
-    case 'quarter-end': return `The quarter ends.${score}`;
+    case 'quarter-start': return `The ${quarterName(e.quarter ?? 1, AUSSIE.match.quarters)} quarter starts. They have changed ends.`;
+    case 'quarter-end': return `${breakName(e.quarter ?? 1, AUSSIE.match.quarters)}.${score}`;
     case 'throw-in': return 'The boundary umpire throws it in.';
-    case 'ball-up': return 'The umpire balls it up.';
+    case 'ball-up': return 'The umpire throws it up.';
     case 'kick-in': return `${e.man === null ? team : man} kicks in after the behind.`;
     case 'free': return `Free kick to ${e.man === null ? team : man}${other ? ` against ${other}` : ''}.`;
   }

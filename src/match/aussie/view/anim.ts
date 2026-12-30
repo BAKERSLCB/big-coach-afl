@@ -160,7 +160,7 @@ function travel(p: Part): AnimPick {
 /** On his toes: round the circle at a bounce, or at the foot of a pack. */
 function readyForIt(m: ManView, s: AussieSnapshot, reads: Reads): boolean {
   if (s.phase === 'bounce' || (s.phase === 'set-up' && s.tick - s.phaseAt > 10)) return dist(m.at, CENTRE) < 9;
-  if (s.phase === 'throw-in') return dist(m.at, s.restart?.kind === 'throw-in' ? s.restart.at : reads.ball) < 9;
+  if (s.phase === 'throw-in' || s.phase === 'ball-up') return dist(m.at, s.restart?.kind === s.phase ? s.restart.at : reads.ball) < 9;
   return s.phase === 'play' && s.ball.kind !== 'held' && dist(m.at, highBall(s.ball)?.to ?? reads.ball) < 7;
 }
 

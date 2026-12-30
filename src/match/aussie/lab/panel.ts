@@ -48,7 +48,7 @@ const HOW = [
   'They play it. You run the magnet board and make the calls.',
   'Swap any two men. It happens at the next stoppage.',
   'Three calls, one at a time, straight away. Hold one for its price.',
-  'Six through the big posts, one either side. Most at the siren wins.',
+  'Four quarters, changing ends each time. The match waits for you at every break.',
 ];
 
 const said = (kind: EventKind, also: (e: AussieEvent) => boolean = () => true) => (s: AussieSnapshot): boolean => s.events.some((e) => e.kind === kind && also(e));
@@ -70,7 +70,9 @@ const JUMPS: Readonly<Record<string, readonly [when: (s: AussieSnapshot) => bool
   'Off the post': [said('behind', (e) => e.post === true), 40],
   'Out of bounds': [said('out'), 40],
   'Swap happens': [said('swap'), 20],
-  Siren: [(s) => s.events.some((e) => e.kind === 'time' || e.kind === 'end'), 60],
+  'Ball-up': [said('tackle', (e) => e.trapped === true), 30],
+  Siren: [(s) => s.events.some((e) => e.kind === 'time' || e.kind === 'quarter-end' || e.kind === 'end'), 60],
+  'Next quarter': [said('quarter-start'), 1],
 };
 
 const put = (n: HTMLElement, text: string): void => { if (n.textContent !== text) n.textContent = text; };

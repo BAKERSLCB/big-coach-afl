@@ -1,9 +1,9 @@
-// src/match/aussie/words/report.ts — the local paper: a headline, three short paragraphs and the two lists
-// everybody turns to first, goals and best. Pure: the same match always gets the same paper. What happened
+// src/match/aussie/words/report.ts — the local paper: a headline, three short paragraphs and the three lists
+// everybody turns to first, the quarters, goals and best. Pure: the same match always gets the same paper. What happened
 // and how comes first and the magnets second, because a card may only have room for those two.
 import { makeRng } from '../../../utils/rng';
 import type { Side } from '../ground';
-import type { AussieEvent, AussieSnapshot } from '../snapshot';
+import { atEachSiren, points, type AussieEvent, type AussieSnapshot } from '../snapshot';
 import { fillLine, hashText } from './fill';
 import { nameOf, SIDES, type Teams } from './names';
 import { reportFacts, type Facts, type ReportFill } from './reportFacts';
@@ -31,6 +31,7 @@ export function matchReport(history: readonly AussieEvent[], teams: Teams, coach
       [write(`open:${f.story.key}`, OPENERS[f.story.key], f.story.fill), ...(swing ? [write(`swing:${swing.key}`, whole(SWINGS[swing.key], swing.fill), swing.fill)] : [])].join(' '),
       f.magnets.map((m, i) => write(`magnet:${m.key}:${i}`, MAGNETS[m.key], m.fill)).join(' '),
       [write(`man:${f.man.key}`, MEN[f.man.key], f.man.fill), write('rival', RIVALS, f.rival), ...(extra ? [write(`extra:${extra.key}`, EXTRAS[extra.key], extra.fill)] : [])].join(' '),
+      ...quarters(teams, last),
       goals(f, teams),
       `Best. ${SIDES.map((s) => `${teams[s].name}: ${f.best[s].map((id) => nameOf(teams, id)).join(', ')}.`).join(' ')}`,
     ],
@@ -39,6 +40,15 @@ export function matchReport(history: readonly AussieEvent[], teams: Teams, coach
 
 /** The lines that ask for nothing the match has not got: a rushed behind belongs to nobody. */
 const whole = (lines: readonly string[], fill: ReportFill): readonly string[] => lines.filter((l) => fillLine(l, fill) !== null);
+
+/** "Quarter by quarter. Coolibah Flat: 1.2, 2.2, 4.3, 6.3 (39)." The way every paper has always set it: what was on the board at each siren. */
+function quarters(teams: Teams, { byQuarter }: AussieSnapshot): string[] {
+  if (!byQuarter || byQuarter.length < 2) return [];
+  return [`Quarter by quarter. ${SIDES.map((s) => {
+    const all = atEachSiren(byQuarter, s);
+    return `${teams[s].name}: ${all.map((l) => `${l.goals}.${l.behinds}`).join(', ')} (${points(all[all.length - 1]!)}).`;
+  }).join(' ')}`];
+}
 
 /** "Goals. Coolibah Flat: Mercer 2, Farr." Most first. */
 function goals({ book }: Facts, teams: Teams): string {

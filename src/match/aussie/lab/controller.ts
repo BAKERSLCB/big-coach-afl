@@ -6,6 +6,7 @@ import { Runner } from '../../core/engine';
 import { decodeFlag, encodeFlag } from '../../core/flag';
 import { hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams } from '../../lab/runControl';
 import { boardOf, previewCall, previewSwap, type CallPreview, type SwapPreview } from '../board';
+import { breakOver, lastSiren } from '../clock';
 import type { Side } from '../ground';
 import { addInput, parseSwaps, swapProblem, swapsText, type SwapInput } from '../inputs';
 import { DEFAULT_AWAY, DEFAULT_HOME, type TeamSheet } from '../sheets';
@@ -121,10 +122,13 @@ export class AussieLab implements CoachHost {
     if (tick === 0) this.keepGoing(() => this.seek(0));
   }
   swap(a: number, b: number): string | null {
-    const { finished, clock } = this.runner.cur;
-    const problem = finished || clock?.left === 0 ? 'The siren has gone.' : swapProblem(a, b);
-    if (!problem) this.write({ a, b });
-    return problem;
+    const { finished, clock, phase } = this.runner.cur;
+    const problem = finished || lastSiren(clock) ? 'The siren has gone.' : swapProblem(a, b);
+    if (problem) return problem;
+    this.write({ a, b });
+    // In a break it is on the board at once, so he can make another: a tick on, and the match still waiting for him.
+    if (phase === 'interval') this.keepGoing(() => this.step());
+    return null;
   }
   cancel(): void {
     if (this.pending()) this.write({ a: 0, b: 0, cancel: true });
@@ -132,7 +136,7 @@ export class AussieLab implements CoachHost {
 
   call(kind: CallKind | null): string | null {
     const { finished, clock } = this.runner.cur;
-    if (finished || clock?.left === 0) return 'The siren has gone.';
+    if (finished || lastSiren(clock)) return 'The siren has gone.';
     if (kind !== this.calling()) this.write({ a: 0, b: 0, call: kind ?? 'drop' });
     return null;
   }
@@ -142,6 +146,15 @@ export class AussieLab implements CoachHost {
   }
   previewCall(kind: CallKind): CallPreview {
     return previewCall(kind, this.side, this.teams, this.snap, this.runner.history);
+  }
+
+  /** Nobody wants to watch them jog to the other end: the picture goes to the last tick of the break, and the siren. */
+  startQuarter(): void {
+    const { cur } = this.runner;
+    if (cur.phase !== 'interval') return;
+    const last = breakOver(cur) - 1;
+    if (cur.tick < last) this.runner.skipUntil((s) => s.tick >= last);
+    this.play();
   }
 
   /** Seeking stops the clock. Do it and leave the match playing, or not, as it was. */

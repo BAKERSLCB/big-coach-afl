@@ -548,11 +548,11 @@ function compose(f: Frame, s: AussieSnapshot, ball: Readonly<Spot>, together: bo
     else f.men(byRange(s.men, at).slice(0, 4));
     return;
   }
-  if (s.phase === 'set-up' || s.phase === 'bounce' || s.phase === 'ball-up' || s.phase === 'throw-in') {
+  if (s.phase === 'set-up' || s.phase === 'bounce' || s.phase === 'ball-up' || s.phase === 'throw-in' || s.phase === 'interval') {
     // One frame, held: they come into it. Room over the top for the ball.
     f.hold(ball.x, ball.ground + 30, 130, 14);
     // From the line to where it is coming down, and the two who are going up for it.
-    if (s.restart?.kind === 'throw-in') {
+    if (s.restart?.kind === 'throw-in' || s.restart?.kind === 'ball-up') {
       f.man(s.restart.at);
       f.men(s.restart.rucks.map((id) => s.men[id]!));
     }

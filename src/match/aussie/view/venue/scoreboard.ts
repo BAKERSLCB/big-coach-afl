@@ -3,6 +3,7 @@
 // umpire by the time it takes to find a nine. The face is a picture of its own, redrawn when it changes. Pure.
 import { mix, noise2, PixelBuffer, shade } from '../../../../art/pixel';
 import { points, type AussieEvent, type AussieSnapshot, type Line } from '../../snapshot';
+import { breakName } from '../../clock';
 import type { Side } from '../../ground';
 import type { ClubPaint } from '../contracts';
 import { toWorld } from '../project';
@@ -45,7 +46,7 @@ export function boardState(s: AussieSnapshot, past: readonly AussieEvent[]): Boa
     if (age < HEARS) score[e.side][plate] = Math.max(0, score[e.side][plate] - 1);
     else off = { side: e.side, plate };
   }
-  const strip = s.finished || s.phase === 'over' ? 'FULL TIME' : s.clock ? `${s.clock.quarters > 1 ? `Q${s.clock.quarter}  ` : 'TO GO  '}${clock(s.clock.left)}` : s.passage ? `PASSAGE ${s.passage.n} OF ${s.passage.of}` : 'HOME OF THE HOT PIE';
+  const strip = s.finished || s.phase === 'over' ? 'FULL TIME' : s.phase === 'interval' && s.clock ? breakName(s.clock.quarter, s.clock.quarters).toUpperCase().replace('-', ' ') : s.clock ? `${s.clock.quarters > 1 ? `Q${s.clock.quarter}  ` : 'TO GO  '}${clock(s.clock.left)}` : s.passage ? `PASSAGE ${s.passage.n} OF ${s.passage.of}` : 'HOME OF THE HOT PIE';
   return { score, off, strip };
 }
 export const boardKey = (b: BoardState): string => `${b.score.home.goals}.${b.score.home.behinds}-${b.score.away.goals}.${b.score.away.behinds}-${b.off?.side ?? ''}${b.off?.plate ?? ''}-${b.strip}`;

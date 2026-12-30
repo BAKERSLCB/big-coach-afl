@@ -5,6 +5,7 @@
 import { TICK_S } from '../../../core/engine';
 import { dist } from '../../../core/vec';
 import { el } from '../../../../ui/dom';
+import { breakName } from '../../clock';
 import { ARC, CENTRE, LENGTH, saidMetres, type Side } from '../../ground';
 import { ballPlace, points, type AussieSnapshot } from '../../snapshot';
 import type { AussieLayout } from '../layout';
@@ -39,11 +40,6 @@ export function clockText(s: number): string {
   const whole = Math.ceil(s - 1e-9);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
-export function breakName(quarter: number, quarters: number): string {
-  if (quarter >= quarters) return 'Full time';
-  if (quarter * 2 === quarters) return 'Half time';
-  return quarter === 1 ? 'Quarter time' : 'Three-quarter time';
-}
 
 /** What is going on. `mine`: whose 50 is `our 50`; null for nobody's, and the letters are used. */
 export function chipFor(s: AussieSnapshot, teams: Teams, mine: Side | null): Chip {
@@ -62,6 +58,7 @@ export function chipFor(s: AussieSnapshot, teams: Teams, mine: Side | null): Chi
       switch (s.reason) {
         case 'goal': return chip('Goal', '', { big: true });
         case 'behind': return chip('Behind');
+        case 'held': return chip('Ball-up');
         case 'out': return chip(s.restart?.kind === 'free' ? 'Out on the full' : 'Out of bounds');
         default: return chip('');
       }
@@ -81,7 +78,7 @@ export function boardModel(s: AussieSnapshot, teams: Teams, mine: Side | null): 
   const over = isOver(s);
   // A ball in the air is still theirs who kicked it; one on the grass is anybody's.
   const loose = s.ball.kind === 'loose' || (s.ball.kind === 'air' && (s.ball.what === 'spill' || s.ball.what === 'bounce'));
-  const having: Side | null = over || s.phase === 'dead' || s.phase === 'set-up' || loose ? null : s.possession;
+  const having: Side | null = over || s.phase === 'dead' || s.phase === 'set-up' || s.phase === 'interval' || loose ? null : s.possession;
   const side = (k: Side): BoardSide => ({ name: teams[k].name, short: teams[k].short, line: scoreText(s.score[k]), total: String(points(s.score[k])), ball: having === k, right: s.attack[k] > 0 });
   const c = s.clock;
   const [period, time] = over ? ['Full time', '']

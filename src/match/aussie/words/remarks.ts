@@ -3,7 +3,7 @@
 // done at both ends of the ground. Pure, like moments.ts; commentary.ts picks the best of these and keeps
 // her from going on about any of them.
 import { otherSide, upfield, type Side } from '../ground';
-import type { AussieEvent } from '../snapshot';
+import { endsAt, type AussieEvent } from '../snapshot';
 import { callNews } from './callNews';
 import { BOOK, doneBy, metresToGoal, zoneOf, type Moved, type Swap, type Tally } from './book';
 import { countWord, list, some, wideness, type Fill } from './fill';
@@ -81,9 +81,9 @@ export function swapNews(e: AussieEvent, s: Scene): Remark | null {
     const fill = { ...sideFill(s, coach), ...menFill(teams, e.man, e.other) };
     if (zoneOf(me.now) === 'forward' && zoneOf(me.was) !== 'forward') {
       if (e.kind === 'goal') return { keys: ['paid:goal'], worth: 10, fill, topic: `paid:goal:${me.own.goals}`, once: true };
-      if (e.kind === 'mark' && metresToGoal(coach, e.at) <= CALLER.fifty) return { keys: ['paid:mark'], worth: 8, fill, topic: 'paid:mark' };
+      if (e.kind === 'mark' && metresToGoal(coach, e.at, endsAt(e)) <= CALLER.fifty) return { keys: ['paid:mark'], worth: 8, fill, topic: 'paid:mark' };
     }
-    if (zoneOf(me.now) === 'back' && zoneOf(me.was) !== 'back' && (e.kind === 'spoil' || e.intercept) && upfield(coach, e.at) < 40) return { keys: ['paid:back'], worth: 8, fill, topic: 'paid:back' };
+    if (zoneOf(me.now) === 'back' && zoneOf(me.was) !== 'back' && (e.kind === 'spoil' || e.intercept) && upfield(coach, e.at, endsAt(e)) < 40) return { keys: ['paid:back'], worth: 8, fill, topic: 'paid:back' };
     return null;
   }
   if (e.kind === 'spoil') return null;
@@ -92,7 +92,7 @@ export function swapNews(e: AussieEvent, s: Scene): Remark | null {
   if (!moved || moved.swap.start || zoneOf(moved.me.now) !== 'back' || zoneOf(moved.me.was) === 'back') return null;
   const fill = { ...sideFill(s, otherSide(coach)), ...menFill(teams, e.man, on, moved.mate.man) };
   if (e.kind === 'goal') return { keys: ['hole:goal'], worth: 10, fill, topic: `hole:goal:${doneBy(moved.me, e.man).goals}`, once: true };
-  return metresToGoal(sideOf(e.man), e.at) <= CALLER.fifty ? { keys: ['hole:mark'], worth: 8, fill, topic: 'hole:mark' } : null;
+  return metresToGoal(sideOf(e.man), e.at, endsAt(e)) <= CALLER.fifty ? { keys: ['hole:mark'], worth: 8, fill, topic: 'hole:mark' } : null;
 }
 
 /** What she makes of a swap as the magnets go up. */
@@ -119,7 +119,7 @@ export function swapView(s: Scene): Remark | null {
 /** Going back for a shot: where he is and how he kicks. */
 export function shotView(e: AussieEvent, s: Scene): Remark {
   const f = footballer(s.teams, e.man!);
-  const metres = e.metres ?? metresToGoal(e.side!, e.at);
+  const metres = e.metres ?? metresToGoal(e.side!, e.at, endsAt(e));
   const wide = wideness(e.at, metres);
   const where = wide >= CALLER.wide ? 'set:wide' : metres >= CALLER.long ? 'set:long' : wide < CALLER.angle ? 'set:front' : null;
   const { kicking } = f.stats;
@@ -136,7 +136,7 @@ export function whyRemarks(e: AussieEvent, s: Scene): Remark[] {
     out.push({ keys: all, worth, fill, topic: topic ?? all[0]!, ...(once && { once }) });
   };
   const shot = before.last?.kind === 'shot' ? before.last : null;
-  const metres = shot ? (shot.metres ?? metresToGoal(shot.side!, shot.at)) : 0;
+  const metres = shot ? (shot.metres ?? metresToGoal(shot.side!, shot.at, endsAt(shot))) : 0;
   const wide = shot ? wideness(shot.at, metres) : 0;
   const news = swapNews(e, s);
   if (news) out.push(news);
@@ -162,7 +162,7 @@ export function whyRemarks(e: AussieEvent, s: Scene): Remark[] {
     const { chain } = book;
     const own = chain?.side === side ? chain : null;
     const mark = shot.how === 'set' && book.mark?.man === shot.man ? book.mark : null;
-    const crumbed = shot.how !== 'set' && book.hands && shot.tick - book.hands.tick <= BOOK.crumb && upfield(side, book.hands.at) > 65;
+    const crumbed = shot.how !== 'set' && book.hands && shot.tick - book.hands.tick <= BOOK.crumb && upfield(side, book.hands.at, endsAt(book.hands)) > 65;
     if (own && own.from <= BOOK.coastFrom) add('goal:coast', 7, fill);
     if (own?.switched) add('goal:switch', 7, fill);
     if (own?.turnover) add('goal:turnover', 6, fill);

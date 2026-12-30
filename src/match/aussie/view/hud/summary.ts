@@ -7,6 +7,7 @@ import { CALLS } from '../../inputs';
 import { points, type AussieEvent, type AussieSnapshot } from '../../snapshot';
 import type { AussieLayout } from '../layout';
 import { isOver, nameOf, scoreLong, sheetOf, shirt, sideOf, SIDES, wear, type Teams } from './host';
+import { quarterModel, quarterTable } from './breakCard';
 import { askedOf, askedReceipt, hadAGo } from './callTally';
 import { daysOf, daySentence, movedOn, movesOf, receiptFor, teamDays, worth, type Receipt, type TeamDay } from './tally';
 
@@ -137,6 +138,7 @@ export class SummaryCard {
     const half = Math.ceil(m.rows.length / 2);
     this.pages = [
       [...(report ? [el('h4', { text: report.head })] : []),
+        ...((s.byQuarter?.length ?? 0) > 1 ? [col('Quarter by quarter', quarterTable(quarterModel(s, this.teams), this.teams))] : []),
         ...(this.mine === null ? [] : [col('Your moves and calls', ...(moves.length ? moves : [el('p', { class: 'ah-f-move', text: 'None. You picked them and got out of their way.' })]))]),
         ...(best.length ? [col('Best on ground', ...best)] : [])],
       report ? [el('div', { class: 'ah-f-report' }, el('strong', { text: report.head }), ...report.lines.map((text) => el('p', { text })))] : [],

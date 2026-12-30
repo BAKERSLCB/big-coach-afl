@@ -1,6 +1,7 @@
 // src/match/aussie/view/hud/coach.ts — the sums behind the magnet board and the bench's offers: what a swap
 // does at each end, said in a line that always owns up to both, who has got hold of whom, and the move the
 // bench would make about it. Every number comes from the host's `preview`, which is the sim's own table.
+import { matchLength, toGo } from '../../clock';
 import { otherSide, type Side } from '../../ground';
 import { SPOTS, type TeamSheet } from '../../sheets';
 import { points, type AussieEvent, type AussieSnapshot, type EventKind } from '../../snapshot';
@@ -209,10 +210,10 @@ export function settleSwap(h: Previewer & Pick<CoachHost, 'teams'>, want: Want, 
 }
 /** More than a kick behind with half the match gone: somebody else up forward, if there is a man for it. */
 const CHASE = 7;
-export const chasing = (s: AussieSnapshot, side: Side, length: number): boolean =>
-  points(s.score[otherSide(side)]) - points(s.score[side]) >= CHASE && s.clock !== null && s.clock.left <= length / 2;
-export function chaseSwap(h: Previewer, s: AussieSnapshot, length: number, said: readonly string[] = []): Bench | null {
-  if (!chasing(s, h.side, length)) return null;
+export const chasing = (s: AussieSnapshot, side: Side): boolean =>
+  points(s.score[otherSide(side)]) - points(s.score[side]) >= CHASE && s.clock !== null && toGo(s.clock) <= matchLength(s.clock.quarters) / 2;
+export function chaseSwap(h: Previewer, s: AussieSnapshot, said: readonly string[] = []): Bench | null {
+  if (!chasing(s, h.side)) return null;
   return bestFor(pairs(h, 'chase').filter((c) => fresh(c, said) && worth(c.net) >= -CHASE_COSTS), 'goals');
 }
 export const swapKey = (a: number, b: number): string => `${Math.min(a, b)}:${Math.max(a, b)}`;

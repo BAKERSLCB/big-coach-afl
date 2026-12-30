@@ -6,7 +6,9 @@
 import { TICK_S } from '../../../core/engine';
 import type { Vec } from '../../../core/vec';
 import { el } from '../../../../ui/dom';
+import { breakName } from '../../clock';
 import { saidMetres, type Side } from '../../ground';
+import { AUSSIE } from '../../knobs';
 import { points, type AussieEvent, type Line, type ManView } from '../../snapshot';
 import type { HudFrame } from '../contracts';
 import { FIGURE_HALF, FIGURE_PX, type AussieLayout, type Rect } from '../layout';
@@ -71,16 +73,21 @@ export function popupFor(e: AussieEvent, was: Before, teams: Teams, mine: Side |
     case 'spoil': return was.kick?.inside50 && was.kick.side !== e.side ? up('Saved it!', 'tag', HOLD.tag) : null;
     case 'out': return e.full ? up('On the full', 'word', HOLD.word, { sub: p ? `${p.name} will want that back` : '', man: null, tall: 0, tick: e.tick + 1 }) : null;
     case 'time': return up('Siren!', 'slam', HOLD.grab, { side: null, tone: 'hot', man: null, sub: p ? `${p.name} still has his kick` : 'Not over yet', tall: p ? LEAP : 0, tick: e.tick });
-    case 'quarter-end': return up('Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: 'That is the quarter', tall: 0 });
+    case 'tackle': return e.trapped ? up('Ball up', 'word', HOLD.word, { side: null, tone: 'cold', man: null, sub: 'Nobody can get it out', tall: 0, tick: e.tick + 1 }) : null;
+    case 'quarter-end': {
+      const name = breakName(e.quarter ?? 1, AUSSIE.match.quarters);
+      const sub = e.score ? wonBy(e.score, teams, 'All square') : '';
+      return was.siren ? up(name, 'word', HOLD.goal, { side: null, tone: 'hot', man: null, sub, tall: 0, tick: e.tick }) : up('Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: name, tall: 0, tick: e.tick });
+    }
     case 'end': return up(was.siren ? 'Full time!' : 'Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: e.score ? wonBy(e.score, teams) : '', tall: 0, tick: e.tick });
     default: return null;
   }
 }
 
 /** `Mallee Towers by 11`. */
-export function wonBy(score: Readonly<Record<Side, Line>>, teams: Teams): string {
+export function wonBy(score: Readonly<Record<Side, Line>>, teams: Teams, level = 'All square. Nobody gets the cake'): string {
   const by = points(score.home) - points(score.away);
-  return by === 0 ? 'All square. Nobody gets the cake' : `${teams[by > 0 ? 'home' : 'away'].name} by ${some(Math.abs(by), 'point').toLowerCase()}`;
+  return by === 0 ? level : `${teams[by > 0 ? 'home' : 'away'].name} by ${some(Math.abs(by), 'point').toLowerCase()}`;
 }
 
 /** Every word in the log up to `time`, in order. A tag is dropped if something else was only just up, so there are never more than somebody can read. */
@@ -95,6 +102,7 @@ export function popupsIn(events: readonly AussieEvent[], time: number, teams: Te
     else if (e.kind === 'shot') was.shot = e;
     else if (e.kind === 'mark' || e.kind === 'gather') was.kick = null;
     else if (e.kind === 'time') was.siren = true;
+    else if (e.kind === 'quarter-start') was.siren = false;
     // He has the glass to himself. What is still up about his own mark comes down while the picture is away at the goals; a tag hangs off the man, so it goes as the picture does.
     const up = out[out.length - 1];
     if (e.kind === 'set-shot' && up) up.until = e.tick + (up.man !== e.man ? 0 : up.size === 'tag' ? LOOK.from : LOOK.from + LOOK.for);
