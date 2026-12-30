@@ -31,8 +31,8 @@ export interface AussieLabParams {
   sky?: Weather;
 }
 
-/** The match a bare `#aussielab` opens on: goals at both ends early, the lead changing hands six times, and a winner kicked after the last siren. */
-export const FIRST_MATCH = 318;
+/** The match a bare `#aussielab` opens on: goals at both ends early, a kick after the siren at every break, three big grabs, and a winner in the last half minute. */
+export const FIRST_MATCH = 583;
 
 type Extras = Pick<AussieLabParams, 'swaps' | 'knobs' | 'sky'>;
 function extras(swaps: string | null, knobs: string | null, sky: string | null): Extras {

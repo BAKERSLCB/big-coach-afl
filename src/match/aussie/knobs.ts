@@ -163,7 +163,7 @@ export const AUSSIE = {
     /** Points a kick inside 50 gains for each point of Aerial a key forward has over his man. */
     target: 0.08,
     /** What a handball gives up against a kick, in points: it gains no ground. Less with a man on him. */
-    handball: 0.85, handballRushed: 0.6,
+    handball: 0.6, handballRushed: 0.45,
   },
   /** Off the ball (shape.ts). */
   shape: {

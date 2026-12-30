@@ -182,8 +182,8 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `choose.lineIn` | 9 | … how far in from the boundary it is aimed, metres | look |
 | `choose.lineWorth` | 0.6 | … and the points it is worth to him | look |
 | `choose.target` | 0.08 | Points a kick into the 50 gains for each point of Aerial a key forward has over his man. **What sends the ball to a tall you swing forward** | A1 |
-| `choose.handball` | 0.85 | Points a handball gives up against a kick | look |
-| `choose.handballRushed` | 0.6 | … with a man on him | look |
+| `choose.handball` | 0.6 | Points a handball gives up against a kick. Was 0.85 | A2 |
+| `choose.handballRushed` | 0.45 | … with a man on him. Was 0.6 | A2 |
 | `shape.follow` | 0.48 | How far the whole side slides up and down with the ball, 0 to 1 | look |
 | `shape.across` | 0.22 | … and across | A1 |
 | `shape.deepest` | 9 | Nearest to either goal line anybody holds a spot, metres | look |

@@ -86,18 +86,20 @@ describe('four quarters', () => {
     }
   });
 
-  it('are a draw when nobody is in front at the last siren', () => {
-    let draws = 0;
-    for (let seed = 1; seed <= 60 && !draws; seed++) {
-      const { sim, events } = playOut(TEAMS.even!, TEAMS.even2!, seed);
-      const { home, away } = sim.state.score;
-      if (points(home) !== points(away)) continue;
-      draws++;
-      expect(events[events.length - 1]!.kind).toBe('end');
-      expect(sim.state.quarter).toBe(4);
-      expect(sim.state.men.some((m) => m.act?.kind === 'mob')).toBe(false);
+  it('are a draw when nobody is in front at the last siren: no more time, and nobody to cheer', () => {
+    const sim = new AussieSim(local, mallee, 2);
+    const st = sim.state;
+    while (st.quarter < 4 || st.left > 1) sim.step();
+    st.score.away = { ...st.score.home };
+    const events: AussieEvent[] = [];
+    while (!sim.finished) {
+      sim.step();
+      if (!sim.finished) events.push(...st.events);
     }
-    expect(draws).toBe(1);
+    const last = events[events.length - 1]!;
+    expect([last.kind, last.quarter]).toEqual(['end', 4]);
+    expect(points(last.score!.home)).toBe(points(last.score!.away));
+    expect(st.men.some((m) => m.act?.kind === 'mob' || m.act?.kind === 'gutted')).toBe(false);
   });
 });
 
