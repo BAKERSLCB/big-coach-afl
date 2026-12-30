@@ -56,7 +56,7 @@ export const AUSSIE = {
     stretch: 1.6, halfVolley: 60,
     /** Rating points of advantage for one percentage point, and the most it can move. */
     perPoint: 0.5, most: 10,
-    front: 4, runUp: 3, runUpFrom: 4.5,
+    front: 4, runUp: 3, runUpFrom: 5.2,
     /** Percentage points of spoils that are marks to the other side when everybody knows who it is for (`call.tell`) and he is no better than his man. */
     known: 20,
     extraDefender: 9, extraAttacker: 6,
@@ -95,7 +95,7 @@ export const AUSSIE = {
     /** Nobody but the man on the mark stands this near the line from him to the goals, metres either side. */
     lane: 4.5,
     /** Points a shot must be worth before a player on the move takes one. */
-    runWorth: 2.2, setWorth: 2.2,
+    runWorth: 1.9, setWorth: 1.9,
     /** … and what having one is worth on top of its points, against giving it to somebody else. */
     eager: 1,
   },
@@ -143,8 +143,8 @@ export const AUSSIE = {
   choose: {
     think: 1.2, rushed: 0.7, again: 0.5,
     carryMost: 18, bounceEvery: 9, pressureAt: 3,
-    worthBack: 0.4, worthFront: 4.4,
-    turnover: 0.8, free: 0.8, noise: 0.7,
+    worthBack: 0.4, worthFront: 5.4,
+    turnover: 0.65, free: 0.8, noise: 0.7,
     kickLeast: 10.5,
     /** Points off a kick to a man who is covered, outside the 50, and off one that goes backward (twice over inside his own 40 m). */
     pack: 1.6, back: 0.8,

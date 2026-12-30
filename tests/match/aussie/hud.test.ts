@@ -6,7 +6,7 @@ import { clubMatch, CLUB_IDS } from '../../../src/match/aussie/lab/clubs';
 import type { CallPreview, EndPreview } from '../../../src/match/aussie/board';
 import { SPOTS } from '../../../src/match/aussie/sheets';
 import { AussieSim } from '../../../src/match/aussie/sim';
-import type { AussieEvent, AussieSnapshot } from '../../../src/match/aussie/snapshot';
+import { endsAt, type AussieEvent, type AussieSnapshot } from '../../../src/match/aussie/snapshot';
 import { bannerAt } from '../../../src/match/aussie/view/hud/banners';
 import { callButtons, priceOf } from '../../../src/match/aussie/view/hud/callButtons';
 import { askedOf, askedReceipt } from '../../../src/match/aussie/view/hud/callTally';
@@ -40,11 +40,11 @@ const last = (seed: number): AussieSnapshot => ticksOf(seed)[ticksOf(seed).lengt
 beforeAll(() => SEEDS.forEach((seed) => ticksOf(seed)), 30_000);
 
 describe('what goes up over the play', () => {
-  it('is at most twenty-five words in a match, with none for a plain mark, tackle or kick', () => {
+  it('is at most forty words in four quarters, with none for a plain mark, tackle or kick', () => {
     for (const seed of SEEDS) {
       const events = eventsTo(seed);
       const up = popupsIn(events, Infinity, teams, 'home');
-      expect(up.length, `seed ${seed}`).toBeLessThanOrEqual(25);
+      expect(up.length, `seed ${seed}`).toBeLessThanOrEqual(40);
       for (const p of up) expect(p.text).not.toMatch(/^(mark|tackle|kick|handball)/i);
       expect(up.filter((p) => p.text === 'Goal!')).toHaveLength(events.filter((e) => e.kind === 'goal').length);
     }
@@ -201,7 +201,7 @@ describe('the three calls', () => {
   });
 
   it('is not judged on a kick that had already left the boot, nor at all if it was on for under five seconds', () => {
-    const at = goalOf('home');
+    const at = goalOf('home', 1);
     const ev = (kind: AussieEvent['kind'], tick: number, more: Partial<AussieEvent> = {}): AussieEvent => ({ kind, tick, side: 'home', man: 1, other: null, at, ...more });
     const asked = (tick: number, off: number): AussieEvent[] => [ev('call', tick, { call: 'long', man: null }), ev('call-off', off, { call: 'long', why: 'dropped', man: null })];
     const log = (call: number, off: number): AussieEvent[] => [ev('kick', 100, { inside50: true }), ev('mark', 140), ev('shot', 300), ev('goal', 340), ev('kick', 700, { inside50: true }), ev('mark', 740), ev('end', 900), ...asked(call, off)].sort((a, b) => a.tick - b.tick);
@@ -384,7 +384,7 @@ describe('what a move has done', () => {
       expect(side.marks).toBe(men.reduce((n, d) => n + d.marks, 0));
       expect(side.tackles).toBe(men.reduce((n, d) => n + d.tackles, 0));
       // A man who marks it in range has marked it inside 50, whoever kicked it.
-      for (const k of ['home', 'away'] as const) expect(teamDays(eventsTo(seed))[k].marksInside).toBe(eventsTo(seed).filter((e) => e.kind === 'mark' && e.side === k && dist(e.at, goalOf(k)) <= ARC).length);
+      for (const k of ['home', 'away'] as const) expect(teamDays(eventsTo(seed))[k].marksInside).toBe(eventsTo(seed).filter((e) => e.kind === 'mark' && e.side === k && dist(e.at, goalOf(k, endsAt(e))) <= ARC).length);
     }
   });
 });

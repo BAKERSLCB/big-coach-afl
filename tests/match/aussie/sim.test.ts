@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Runner, replayTo } from '../../../src/match/core/engine';
 import { boardOf } from '../../../src/match/aussie/board';
 import { AUSSIE } from '../../../src/match/aussie/knobs';
-import { exitOf, inside } from '../../../src/match/aussie/ground';
+import { exitOf, inside, upfield } from '../../../src/match/aussie/ground';
 import { playOut } from '../../../src/match/aussie/measure';
 import { SPOTS, TEAMS, fitAt, ratingsAt } from '../../../src/match/aussie/sheets';
 import { AussieSim } from '../../../src/match/aussie/sim';
@@ -70,7 +70,7 @@ describe('the match', () => {
       while (!sim.finished) {
         sim.step();
         for (const e of sim.finished ? [] : sim.state.events) if (e.kind === 'goal' && flight) {
-          expect(exitOf(flight.from, flight.to)).toMatchObject({ kind: 'goal', side: e.side, at: e.at });
+          expect(exitOf(flight.from, flight.to, sim.state.ends)).toMatchObject({ kind: 'goal', side: e.side, at: e.at });
           expect(flight.leaves).toMatchObject({ kind: 'goal', at: e.at });
           seen++;
         }
@@ -82,8 +82,8 @@ describe('the match', () => {
 });
 
 describe('starting again', () => {
-  it('is from where the ball went dead: a throw-in, a kick-in, a free on the line, or the middle after a goal and only a goal', () => {
-    const n = { 'throw-in': 0, 'kick-in': 0, free: 0, goal: 0 };
+  it('is from where the ball went dead: a throw-in, a kick-in, a ball-up, a free on the line, or the middle after a goal or a break and only then', () => {
+    const n = { 'throw-in': 0, 'ball-up': 0, 'kick-in': 0, free: 0, goal: 0, quarter: 0 };
     for (let seed = 1; seed <= 12; seed++) {
       const sim = new AussieSim(local!, mallee!, seed);
       let why = '';
@@ -96,6 +96,15 @@ describe('starting again', () => {
         if (sim.finished) break;
         for (const e of sim.state.events) {
           if (e.kind === 'goal' || e.kind === 'behind' || e.kind === 'out' || e.kind === 'time') { why = e.kind; at = e.at; side = e.side; full = !!e.full; began = sim.tick; }
+          if (e.trapped || e.kind === 'quarter-start') { why = e.kind; at = e.at; side = null; full = false; began = sim.tick; }
+          if (e.kind === 'ball-up') {
+            expect(why).toBe('tackle');
+            // Right there, or a few steps in from the line, between a man of each side.
+            expect(Math.hypot(e.at.x - at.x, e.at.y - at.y)).toBeLessThan(AUSSIE.ballUp.inFrom + 0.5);
+            expect((sim.tick - began) / 20).toBeLessThan(AUSSIE.passage.deadPause + AUSSIE.ballUp.most + AUSSIE.passage.ruckWait + 0.1);
+            expect(Object.values(sim.state.rucks).map((id) => sim.state.men[id]!.side).sort()).toEqual(['away', 'home']);
+            n['ball-up']++;
+          }
           if (e.kind === 'throw-in') {
             expect(why).toBe('out');
             expect(full).toBe(false);
@@ -118,11 +127,11 @@ describe('starting again', () => {
             const m = sim.state.men[e.man!]!;
             expect(m.side).not.toBe(side);
             // From his own goal square, on foot.
-            expect(m.side === 'home' ? m.body.pos.x : 100 - m.body.pos.x).toBeLessThan(6);
+            expect(upfield(m.side, m.body.pos, sim.state.ends)).toBeLessThan(6);
             expect(SPOTS[m.spot]!.x).toBeLessThan(40);
             n['kick-in']++;
           }
-          if (e.kind === 'passage' && sim.state.passage > 1) { expect(why).toBe('goal'); n.goal++; }
+          if (e.kind === 'passage' && sim.state.passage > 1) { expect(['goal', 'quarter-start']).toContain(why); n[why === 'goal' ? 'goal' : 'quarter']++; }
         }
       }
     }
@@ -143,25 +152,26 @@ describe('starting again', () => {
 });
 
 describe('what a footy crowd would groan at', () => {
-  it('never stops play but for a score, a ball out or the siren, and always restarts the way the rules say', () => {
-    const AFTER: Record<string, string[]> = { goal: ['passage', 'end'], behind: ['kick-in', 'end'], out: ['throw-in', 'free', 'end'] };
+  it('never stops play but for a score, a ball out, one locked up or the siren, and always restarts the way the rules say', () => {
+    const AFTER: Record<string, string[]> = { goal: ['passage', 'quarter-end', 'end'], behind: ['kick-in', 'quarter-end', 'end'], out: ['throw-in', 'free', 'quarter-end', 'end'], held: ['ball-up', 'quarter-end', 'end'], 'quarter-end': ['quarter-start'], 'quarter-start': ['passage'] };
     let stops = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const events = eventsOf(seed);
       let why = '';
       for (const e of events) {
-        if (why && ['passage', 'kick-in', 'throw-in', 'free', 'end'].includes(e.kind)) {
+        if (why && ['passage', 'kick-in', 'throw-in', 'ball-up', 'free', 'quarter-start', 'quarter-end', 'end'].includes(e.kind)) {
           expect(AFTER[why], `seed ${seed} at ${e.tick}`).toContain(e.kind);
           why = '';
           stops++;
         }
-        if (e.kind in AFTER) why = e.kind;
+        if (e.trapped) why = 'held';
+        else if (e.kind in AFTER) why = e.kind;
         // The siren with a kick to come: nothing after it but the kick, what it does, and the end.
-        if (e.kind === 'time') expect(events.filter((x) => x.tick > e.tick).every((x) => ['shot', 'goal', 'behind', 'out', 'end'].includes(x.kind))).toBe(true);
+        if (e.kind === 'time') expect(events.filter((x) => x.tick > e.tick && x.quarter === e.quarter).every((x) => ['shot', 'goal', 'behind', 'out', 'quarter-end', 'end', 'swap'].includes(x.kind))).toBe(true);
       }
       expect(events[events.length - 1]!.kind).toBe('end');
       expect(events.filter((e) => e.kind === 'end')).toHaveLength(1);
-      expect(events.filter((e) => e.kind === 'time').length).toBeLessThan(2);
+      for (const q of [1, 2, 3, 4]) expect(events.filter((e) => e.kind === 'time' && e.quarter === q).length).toBeLessThan(2);
     }
     expect(stops).toBeGreaterThan(100);
   });
@@ -182,7 +192,7 @@ describe('what a footy crowd would groan at', () => {
     expect(runs).toBeLessThanOrEqual(3);
   });
 
-  it('says a clearance once, with the disposal that made it, after every bounce or throw-in that somebody wins', () => {
+  it('says a clearance once, with the disposal that made it, after every bounce, ball-up or throw-in that somebody wins', () => {
     let n = 0;
     for (let seed = 1; seed <= 4; seed++) {
       const events = eventsOf(seed);
@@ -239,11 +249,11 @@ describe('the magnet board', () => {
         expect(stopped, `seed ${seed} at ${sim.tick}`).toBe(false);
         sim.step();
         if (sim.tick > 60 && sim.state.phase.kind === 'dead') expect(sim.state.pending.home).toEqual([0, 11]);
-        stopped = ['set-up', 'throw-in', 'kick-in', 'free'].includes(sim.snapshot().phase) && sim.tick > 60;
+        stopped = ['set-up', 'throw-in', 'ball-up', 'kick-in', 'free'].includes(sim.snapshot().phase) && sim.tick > 60;
       }
       seen.add(sim.snapshot().phase);
     }
-    expect([...seen].sort()).toEqual(['free', 'kick-in', 'set-up', 'throw-in']);
+    expect([...seen].sort()).toEqual(['ball-up', 'free', 'kick-in', 'set-up', 'throw-in']);
     const sim = new AussieSim(local!, mallee!, 3, [{ ...swing, tick: 60 }]);
     while (boardOf(sim.snapshot().men, 'home')[11] !== 0) sim.step();
     expect(sim.state.events.some((e) => e.kind === 'swap')).toBe(true);

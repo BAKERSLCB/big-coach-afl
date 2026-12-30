@@ -149,14 +149,15 @@ function field(t: UmpTrack, s: AussieSnapshot, reads: Reads, cut: boolean): void
       return;
     }
     t.raised = Infinity;
-    t.out ??= wayOut(t.at, s);
+    // Somewhere he can get to: near the line the way out is along it.
+    t.out ??= keepIn(wayOut(t.at, s), 2.5);
     steer(t, t.out, UMP.backing, UMP.away);
   } else {
     t.raised = Infinity;
     const talking = t.said !== null && s.tick - t.said.at < (t.said.what === 'mark' ? UMP.arm : UMP.blow);
     if (talking) stop(t);
     else if (s.phase === 'dead') steer(t, s.reason === 'held' ? to : { x: to.x, y: to.y - 2 }, 5);
-    else if (s.phase === 'play' && t.out && dist(t.at, t.out) > 1.5) steer(t, t.out, UMP.backing);
+    else if (s.phase === 'play' && t.out && dist(t.at, t.out) > 1.5 && dist(t.at, reads.ball) < UMP.far) steer(t, t.out, UMP.backing);
     else if (s.phase === 'play') {
       t.out = null;
       follow(t, s, reads);

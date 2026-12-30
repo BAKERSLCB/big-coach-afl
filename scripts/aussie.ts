@@ -7,6 +7,7 @@
 //   npm run aussie -- --call slow --lead 1,12 --left 120   ... or made late with a lead like that
 //   npm run aussie -- --knobs kick.long:55,mark.attacker:34
 //   npm run aussie -- --from 1001 --seeds 100     another block of seeds, to run in parallel
+//   npm run aussie -- --gap 20              even sides, the home one that many rating points better at everything
 //   npm run aussie -- --list               every knob and its value
 import { applyAussie, listAussie } from '../src/match/aussie/knobs';
 import { compareCall, compareSwap, looks, measure, readEntries } from '../src/match/aussie/measure';
@@ -33,8 +34,11 @@ const named = (side: string, or: string): ReturnType<typeof club> => {
   console.error(`No club called "${id}". There is ${ALL_IDS.join(', ')}.`);
   process.exit(1);
 };
-const home = named('home', 'even');
-const away = named('away', 'even2');
+const gap = Number(opt('gap', '0'));
+const better = (t: ReturnType<typeof club>, by: number): ReturnType<typeof club> =>
+  by ? { ...t, men: t.men.map((m) => ({ ...m, stats: Object.fromEntries(Object.entries(m.stats).map(([k, v]) => [k, v + by])) as unknown as typeof m.stats })) } : t;
+const home = better(named('home', 'even'), gap / 2);
+const away = better(named('away', 'even2'), -gap / 2);
 const from = Number(opt('from', '1'));
 const seeds = Array.from({ length: Number(opt('seeds', '400')) }, (_, i) => from + i);
 const f = (n: number, d = 2): string => n.toFixed(d);
@@ -47,6 +51,9 @@ console.log(`A match: ${each(t.kicks)} kicks, ${each(t.handballs)} handballs, ${
 console.log(`         ${each(t.spoils)} spoils, ${each(t.tackles)} tackles, ${each(t.switches)} switches, ${each(t.rebounds)} rebounds`);
 console.log(`         ${each(t.goals)} goals, ${each(t.behinds)} behinds, ${each(t.outs)} out (${each(t.full)} on the full); longest without a goal ${f(dry[Math.floor(dry.length / 2)]!, 0)} s, one in ten ${f(dry[Math.floor(dry.length * 0.9)]!, 0)} s`);
 console.log(`Points a match ${f(t.points.home / t.runs, 1)} to ${f(t.points.away / t.runs, 1)}; home win share ${f((100 * t.wins.home) / t.runs, 1)}%`);
+const share = (n: number, of: number): string => f((100 * n) / Math.max(1, of), 1);
+console.log(`Against §9: scoring shots a side ${f((t.goals + t.behinds) / t.runs / 2, 1)}, goals ${share(t.goals, t.goals + t.behinds)}% of them, points a side ${f((t.points.home + t.points.away) / t.runs / 2, 1)}, shots from a turnover ${share(t.turnovers, t.shots)}%, free kicks ${each(t.frees)}`);
+console.log(`         draws ${share(t.draws, t.runs)}%, under two goals in it ${share(t.close, t.runs)}%, ball-ups ${each(t.ballUps)}; points by quarter ${t.quarters.map((q) => f(q / t.runs, 1)).join(' / ')}`);
 
 const l = looks(home, away, seeds.slice(0, 40));
 const three = (v: readonly number[]): string => v.map((x) => f(x)).join(' / ');

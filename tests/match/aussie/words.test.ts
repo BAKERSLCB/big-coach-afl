@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { saidMetres } from '../../../src/match/aussie/ground';
 import { ON_GROUND, SPOTS, startBoard } from '../../../src/match/aussie/sheets';
 import { AussieSim } from '../../../src/match/aussie/sim';
-import { points, type AussieEvent, type AussieSnapshot, type EventKind } from '../../../src/match/aussie/snapshot';
+import { atEachSiren, points, type AussieEvent, type AussieSnapshot, type EventKind } from '../../../src/match/aussie/snapshot';
 import { CALLS, Commentary, hangTicks, type Call } from '../../../src/match/aussie/words/commentary';
 import { CALLER_LINES } from '../../../src/match/aussie/words/callerLines';
 import { EXPERT_LINES, YARNS } from '../../../src/match/aussie/words/expertLines';
@@ -21,18 +21,15 @@ const callsOf = (seed: number): readonly Call[] => {
   return said.get(seed)!;
 };
 /** A match with Walsh and Hogan swapped, from its log as a Runner keeps it: nothing from the first tick. */
-function swapped(seed: number, tick: number): { log: AussieEvent[]; end: AussieSnapshot; minute: number } {
+function swapped(seed: number, tick: number): { log: AussieEvent[]; end: AussieSnapshot } {
   const sim = new AussieSim(teams.home, teams.away, seed, [{ tick, side: 'home', a: 0, b: 11 }]);
   const log: AussieEvent[] = [];
-  const full = sim.snapshot().clock!.left;
-  let minute = 1;
   while (!sim.finished) {
     sim.step();
     const s = sim.snapshot();
     log.push(...s.events);
-    if (s.events.some((e) => e.kind === 'swap')) minute = Math.floor((full - s.clock!.left) / 60) + 1;
   }
-  return { log, end: sim.snapshot(), minute };
+  return { log, end: sim.snapshot() };
 }
 const FOE = ON_GROUND + startBoard(teams.away)[SPOTS[0]!.opponent]!;
 const MOVED: ({ seed: number } & ReturnType<typeof swapped>)[] = [];
@@ -430,13 +427,21 @@ describe('the paper', () => {
       const r = matchReport(eventsTo(seed), teams, 'home', end);
       expect(matchReport(eventsTo(seed).filter((e) => e.tick > 0), teams, 'home', end)).toEqual(r);
       expect(r.head.length).toBeGreaterThan(5);
-      expect(r.lines).toHaveLength(5);
+      expect(r.lines).toHaveLength(6);
+      // What was on the board at each siren, and the last of them is the score.
+      expect(r.lines[3]).toMatch(/^Quarter by quarter\. /);
+      for (const side of ['home', 'away'] as const) {
+        const board = atEachSiren(end.byQuarter!, side);
+        expect(board).toHaveLength(4);
+        expect(board[3]).toEqual(end.score[side]);
+        expect(r.lines[3]).toContain(`${teams[side].name}: ${board.map((l) => `${l.goals}.${l.behinds}`).join(', ')} (${points(end.score[side])}).`);
+      }
       for (const l of [r.head, ...r.lines]) expect(l).not.toMatch(/[{}]|undefined|null|  /);
       for (const side of ['home', 'away'] as const) expect(r.lines[0]).toContain(`${end.score[side].goals}.${end.score[side].behinds} (${points(end.score[side])})`);
       // Every goal is on the list, against the man who kicked it.
       const kicked = new Map<number, number>();
       for (const e of eventsTo(seed)) if (e.kind === 'goal' && e.man !== null) kicked.set(e.man, (kicked.get(e.man) ?? 0) + 1);
-      for (const [id, n] of kicked) expect(r.lines[3]).toMatch(new RegExp(`${nameOf(teams, id)}${n > 1 ? ` ${n}` : '[,.]'}`));
+      for (const [id, n] of kicked) expect(r.lines[4]).toMatch(new RegExp(`${nameOf(teams, id)}${n > 1 ? ` ${n}` : '[,.]'}`));
     }
   });
 
@@ -458,7 +463,7 @@ describe('the paper', () => {
       const [goals, theirs] = [0, FOE].map((id) => m.log.filter((e) => e.kind === 'goal' && e.man === id && e.tick > made.tick).length);
       expect(story).toContain('Walsh');
       expect(story).toContain('Hogan');
-      expect(story).toContain(`in the ${nthWord(m.minute)} minute`);
+      expect(story).toContain(`in the ${['first', 'second', 'third', 'last'][made.quarter! - 1]} quarter`);
       const [up, down] = story.split('Down back') as [string, string];
       if (goals) expect(up).toContain(some(goals, 'goal'));
       if (theirs) expect(down).toContain(some(theirs, 'goal'));

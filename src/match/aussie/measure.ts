@@ -1,4 +1,4 @@
-// src/match/aussie/measure.ts — what happens over many seeds: the rates A1 is judged on and
+// src/match/aussie/measure.ts — what happens over many seeds: the rates §9 of the design asks for and
 // the paired comparison that shows what a swap gains and what it leaves. Run it with
 // `npm run aussie` (scripts/aussie.ts); the tests use it on fewer seeds.
 import { MAX_MATCH_TICKS, TICK_S } from '../core/engine';
@@ -25,13 +25,30 @@ export interface Tally {
   deepTargets: Record<Side, number>;
   deepMarks: Record<Side, number>;
   wins: Record<Side, number>;
+  /** Locked up and thrown up. */
+  ballUps: number;
+  /** Matches nobody won, and ones that finished with less than two goals in it, a draw being one. */
+  draws: number;
+  close: number;
+  /** Every shot, and how many came from a ball won off the other side in play and not from a bounce, a throw-in or a kick-in. */
+  shots: number;
+  turnovers: number;
+  /** Free kicks: only out on the full pays one until A3. */
+  frees: number;
+  /** Points in each quarter, both sides. */
+  quarters: number[];
 }
 const pair = (): Record<Side, number> => ({ home: 0, away: 0 });
 export const emptyTally = (): Tally => ({
   runs: 0, passages: 0, seconds: 0, goals: 0, behinds: 0, outs: 0, full: 0, dry: [], kicks: 0, handballs: 0, switches: 0,
   marks: 0, contested: 0, grabs: 0, intercepts: 0, spoils: 0, tackles: 0, rebounds: 0,
-  points: pair(), entries: pair(), forwardMarks: pair(), deepTargets: pair(), deepMarks: pair(), wins: pair(),
+  points: pair(), entries: pair(), forwardMarks: pair(), deepTargets: pair(), deepMarks: pair(), wins: pair(), ballUps: 0, draws: 0, close: 0, shots: 0, turnovers: 0, frees: 0, quarters: [],
 });
+
+/** The ball is nobody's again. */
+const STOPS: ReadonlySet<string> = new Set(['passage', 'throw-in', 'ball-up', 'kick-in', 'free', 'goal', 'behind', 'out', 'quarter-end']);
+/** Whoever does one of these has it. */
+const HAS_IT: ReadonlySet<string> = new Set(['mark', 'gather', 'kick', 'handball', 'shot', 'run-bounce']);
 
 /** Play one seed out; every event in order, and the finished sim. */
 export function playOut(home: TeamSheet, away: TeamSheet, seed: number, swaps: readonly SwapInput[] = []): { sim: AussieSim; events: AussieEvent[] } {
@@ -54,9 +71,26 @@ export function measure(home: TeamSheet, away: TeamSheet, seeds: readonly number
     t.seconds += sim.tick * TICK_S;
     let entry: Side | null = null;
     let deep = false;
+    // Who has had it since the last time it was nobody's, and whether he took it off the other side.
+    let having: Side | null = null;
+    let won = false;
     const goals = [0, ...events.filter((e) => e.kind === 'goal').map((e) => e.tick), sim.tick];
     t.dry.push(Math.max(...goals.slice(1).map((at, i) => at - goals[i]!)) * TICK_S);
+    sim.state.byQuarter.forEach((q, i) => (t.quarters[i] = (t.quarters[i] ?? 0) + points(q.home) + points(q.away)));
     for (const e of events) {
+      if (STOPS.has(e.kind) || e.trapped) {
+        having = null;
+        won = false;
+      } else if (e.side && HAS_IT.has(e.kind) && e.side !== having) {
+        won = having !== null;
+        having = e.side;
+      }
+      if (e.kind === 'ball-up') t.ballUps++;
+      if (e.kind === 'free') t.frees++;
+      if (e.kind === 'shot') {
+        t.shots++;
+        if (won) t.turnovers++;
+      }
       if (e.kind === 'goal') t.goals++;
       else if (e.kind === 'behind') t.behinds++;
       else if (e.kind === 'out') {
@@ -90,7 +124,9 @@ export function measure(home: TeamSheet, away: TeamSheet, seeds: readonly number
     const a = points(sim.state.score.away);
     t.points.home += h;
     t.points.away += a;
+    if (Math.abs(h - a) < 12) t.close++;
     if (h === a) {
+      t.draws++;
       t.wins.home += 0.5;
       t.wins.away += 0.5;
     } else t.wins[h > a ? 'home' : 'away']++;

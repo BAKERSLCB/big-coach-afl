@@ -98,9 +98,9 @@ describe('what they do to the ground', () => {
       for (let i = 0; i < 160; i++) sim.step();
       for (let i = 0; i < 600; i++) {
         sim.step();
-        if (sim.state.phase.kind !== 'play' || upfield('home', ballSpot(sim.state)) < 40) continue;
+        if (sim.state.phase.kind !== 'play' || upfield('home', ballSpot(sim.state), sim.state.ends) < 40) continue;
         n++;
-        if (upfield('home', man.body.pos) > upfield('home', ballSpot(sim.state))) late++;
+        if (upfield('home', man.body.pos, sim.state.ends) > upfield('home', ballSpot(sim.state), sim.state.ends)) late++;
       }
     }
     expect(n).toBeGreaterThan(500);

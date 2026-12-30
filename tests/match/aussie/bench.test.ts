@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AussieLab } from '../../../src/match/aussie/lab/controller';
 import { CLUB_IDS } from '../../../src/match/aussie/lab/clubs';
-import { AUSSIE } from '../../../src/match/aussie/knobs';
 import { SPOTS } from '../../../src/match/aussie/sheets';
 import { points, type AussieSnapshot } from '../../../src/match/aussie/snapshot';
 import { chasing, crossedPairs, ruckLoss, settleSwap, swapKey, worth, WORTH, type Bench, type Trouble } from '../../../src/match/aussie/view/hud/coach';
 import { askPace, betterText, offerFor, settled, wordFor, type Asked } from '../../../src/match/aussie/view/hud/offer';
 import { teams } from './match';
+import { matchLength, toGo } from '../../../src/match/aussie/clock';
 
 const SEEDS = [1, 2, 3, 5, 44];
 const lab = (seed: number): AussieLab => new AussieLab({ seed, home: 'local', away: 'mallee', tick: 0, swaps: [] }, () => {});
@@ -43,12 +43,12 @@ describe('the bench', () => {
         const chase = swap.how === 'chase';
         // Chasing goals late it may cost something, and the card says so. Any other time it is worth it or it is not said.
         if (chase) {
-          expect(chasing(s, 'home', AUSSIE.match.length)).toBe(true);
+          expect(chasing(s, 'home')).toBe(true);
           expect(swap.net.yours).toBeGreaterThanOrEqual(2);
           expect(worth(swap.net)).toBeGreaterThanOrEqual(-3);
         } else expect(worth(swap.net)).toBeGreaterThan(WORTH);
         expect(ruckLoss(swap.preview)).toBe(0);
-        expect(s.clock!.left).toBeGreaterThanOrEqual(25);
+        expect(toGo(s.clock!)).toBeGreaterThanOrEqual(25);
         // It says somebody is being beaten only when it moves him, and the one doing it is worse off for it.
         expect(trouble !== null).toBe(swap.how === 'on');
         if (!trouble) continue;
@@ -69,7 +69,7 @@ describe('the bench', () => {
     for (const seed of SEEDS) {
       const { put, left, wrong } = coached(seed, true);
       expect(put[0]!.swap.how).toBe('set');
-      expect(put[0]!.s.clock!.left, `seed ${seed}`).toBeGreaterThan(AUSSIE.match.length - 120);
+      expect(put[0]!.s.clock!.quarter, `seed ${seed}`).toBe(1);
       expect(left?.how, `seed ${seed}`).not.toBe('set');
       // Sending his best defender forward late to chase a game leaves something to put right behind him. Nothing else does.
       if (!put.some((x) => x.swap.how === 'chase')) expect([left, wrong], `seed ${seed}`).toEqual([null, []]);
@@ -110,8 +110,9 @@ describe('the bench', () => {
     while (!(settled(runner.cur, runner.cur.tick) && offerFor(host, runner.cur, runner.history, runner.cur.tick, []))) runner.step();
     const s = runner.cur;
     const two: Asked[] = [{ at: -9000, key: 'x' }, { at: -8000, key: 'y' }];
-    const at = (left: number, asked: readonly Asked[]) => offerFor(host, { ...s, clock: { ...s.clock!, left } }, runner.history, s.tick, asked);
-    const half = AUSSIE.match.length / 2;
+    const at = (left: number, asked: readonly Asked[]) => offerFor(host, { ...s, clock: { ...s.clock!, quarters: 1, quarter: 1, left } }, runner.history, s.tick, asked);
+    // A match of one long quarter has as much to go as there is on the clock.
+    const half = matchLength(1) / 2;
     expect(at(half + 1, two.slice(1))).not.toBeNull();
     expect(at(half + 1, two)).toBeNull();
     expect(at(half - 1, two)).not.toBeNull();

@@ -8,7 +8,7 @@ import { TEAMS } from '../../../src/match/aussie/sheets';
 describe('what the match is judged on', () => {
   const seeds = (n: number, from = 1): number[] => Array.from({ length: n }, (_, i) => from + i);
 
-  it('is a game of kicks, marks and scores between even sides, six to eight minutes long', () => {
+  it('is a game of kicks, marks and scores between even sides, nine to eleven minutes long', () => {
     const t = measure(TEAMS.even!, TEAMS.even2!, seeds(20));
     const each = (n: number): number => n / t.runs;
     expect(each(t.kicks)).toBeGreaterThan(48);
@@ -21,8 +21,11 @@ describe('what the match is judged on', () => {
     expect(each(t.goals)).toBeLessThan(9);
     // Nobody sits through half a match without one.
     expect([...t.dry].sort((a, b) => a - b)[Math.floor(t.runs / 2)]).toBeLessThan(200);
-    expect(t.seconds / t.runs / 60).toBeGreaterThan(6);
-    expect(t.seconds / t.runs / 60).toBeLessThan(8);
+    expect(t.seconds / t.runs / 60).toBeGreaterThan(9);
+    expect(t.seconds / t.runs / 60).toBeLessThan(11);
+    // Rare enough to notice, and not so rare that nobody knows what one is.
+    expect(each(t.ballUps)).toBeGreaterThan(1);
+    expect(each(t.ballUps)).toBeLessThan(4);
     expect([t.switches, t.rebounds, t.grabs, t.intercepts, t.spoils].every((n) => n > 0)).toBe(true);
   }, 60_000);
 

@@ -173,6 +173,8 @@ export function startRestart(st: AussieState): void {
   st.reboundFor = r.kind === 'kick-in' ? r.side : null;
   st.phase = { kind: r.kind, start: st.tick };
   if (thrown) st.rucks = rucksFor(st, r.at);
+  // The umpire has it, where he is going to throw it up.
+  if (r.kind === 'ball-up') st.ball = { kind: 'loose', at: { ...r.at } };
   for (const m of st.men) {
     m.lead = null;
     m.hold = null;

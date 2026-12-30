@@ -28,9 +28,12 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `height.from` | 190 | Height, cm, that adds nothing | §5.2 |
 | `height.perCm` | 0.5 | Aerial and Ruck points a centimetre | §5.2 |
 | `height.cap` | 6 | Most points height can add or take | §5.2 |
-| `match.length` | 415 | Seconds on the clock, siren to siren. It stops from a goal to the next bounce, so this is about 7.7 minutes to watch | look |
-| `match.outro` | 5 | Seconds the men are still out there after the siren | look |
-| `match.lastGoal` | 2.6 | Seconds held on a goal kicked after the siren, before it is all over | look |
+| `match.quarter` | 120 | Seconds on the clock in a quarter. It stops from a goal to the next bounce | §2, O1 |
+| `match.quarters` | 4 | Quarters. The sides change ends between them | §2 |
+| `match.outro` | 5 | Seconds the men are still out there after the last siren | look |
+| `match.lastGoal` | 2.6 | Seconds held on a goal kicked after a siren, before the break or the end | look |
+| `match.pullUp` | 2.4 | A break: seconds the siren is left to be a siren. Then the coach's card comes up, and the men start for the other end | A2 |
+| `match.change` | 17 | … and seconds in all until they are set at the other end. **Start** goes straight to the end of it | A2 |
 | `passage.deadPause` | 1.8 | Seconds held on a behind, a ball out or time | look |
 | `passage.goalPause` | 3.8 | … after a goal, while they get round him and start back | look |
 | `passage.party` | 3.4 | Seconds his mates stay round him before they head back | look |
@@ -80,7 +83,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `mark.most` | 10 | Most points Aerial can move | §5.2 |
 | `mark.front` | 4 | Points for the front spot | A1 |
 | `mark.runUp` | 3 | Points for a run at it | A1 |
-| `mark.runUpFrom` | 4.5 | Metres a second that count as a run | A1 |
+| `mark.runUpFrom` | 5.2 | Metres a second that count as a run. At 4.5 there were 2.0 big grabs in four quarters, over the band | A2 |
 | `mark.known` | 20 | Percentage points of spoils that become marks to the other side when everybody knows who it is for and he is no better than his man (`call.tell`). **What makes Go long cost without a mismatch** | §7 |
 | `mark.extraDefender` | 9 | Points off for each extra defender | §5.2 |
 | `mark.extraAttacker` | 6 | Points on for each extra attacker | §5.2 |
@@ -104,7 +107,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `loose.rollMost` | 5 | Furthest a loose ball rolls, metres | A1 |
 | `loose.prop` | 1.7 | Times harder a man stops and turns for a loose ball when he is about to run past it | look |
 | `tackle.away` | 40 | Share handballed away in time | §5.4 |
-| `tackle.spill` | 22 | Share spilled. The other three rows arrive with A3 | §5.4 |
+| `tackle.spill` | 22 | Share spilled. Holding the ball arrives with A3 | §5.4 |
 | `tackle.miss` | 12 | % of tackles the man with the ball breaks | §5.4 |
 | `tackle.reach` | 1.3 | Metres to lay a tackle | look |
 | `tackle.notice` | 0.2 | Seconds from going for him to having hold of him, so the arms go out first | look |
@@ -118,6 +121,10 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `tackle.holdMost` | 0.9 | Most | A1.5 |
 | `tackle.drag` | 1.4 | Metres a second he drags the tackler meanwhile | A1.5 |
 | `tackle.down` | 1.1 | Seconds a man taken to ground is out of it | A1.5 |
+| `tackle.trap` | 10 | Not got away, % that is locked up under them: a ball-up | A2 |
+| `tackle.trapEach` | 12 | … and more for each other man right there on top of it | A2 |
+| `tackle.trapNear` | 3 | … within this many metres | A2 |
+| `tackle.trapHold` | 1.2 | Seconds he is held before the umpire has seen enough. Longer than any other tackle, so it is seen that it is not coming out | A2 |
 | `ruck.perPoint` | 0.5 | Points a point of Ruck edge | §5.5 |
 | `ruck.most` | 25 | Most Ruck can move | §5.5 |
 | `ruck.toHand` | 60 | % of won taps that reach a midfielder | §5.5 |
@@ -144,8 +151,8 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `shot.runIn` | 1.9 | Seconds running in | A1.5 |
 | `shot.short` | 1.2 | Metres short of his mark he kicks it | A1.5 |
 | `shot.lane` | 4.5 | Metres either side of the line from him to the goals that everybody but the man on the mark clears out of | look |
-| `shot.runWorth` | 2.2 | Points a shot must be worth before a moving man takes it | look |
-| `shot.setWorth` | 2.2 | … before a man with a mark takes it, from where he would kick it | look |
+| `shot.runWorth` | 1.9 | Points a shot must be worth before a moving man takes it. Was 2.2 | A2 |
+| `shot.setWorth` | 1.9 | … before a man with a mark takes it, from where he would kick it. Was 2.2 | A2 |
 | `shot.eager` | 1 | Points a shot is worth on top of its chance, against giving it to somebody else | look |
 | `choose.think` | 1.2 | Seconds before a man in space decides | look |
 | `choose.rushed` | 0.7 | … with someone on him | look |
@@ -154,8 +161,8 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `choose.bounceEvery` | 9 | Metres between running bounces | §5.1 |
 | `choose.pressureAt` | 3 | Metres to the nearest opponent that count as pressure | A1 |
 | `choose.worthBack` | 0.4 | Points having the ball is worth on your own goal line | A1 |
-| `choose.worthFront` | 4.4 | … on theirs | look |
-| `choose.turnover` | 0.8 | How much of the other side's gain counts against a risky ball | A1 |
+| `choose.worthFront` | 5.4 | … on theirs. Was 4.4 | A2 |
+| `choose.turnover` | 0.65 | How much of the other side's gain counts against a risky ball. Was 0.8 | A2 |
 | `choose.free` | 0.8 | Points for finding a man in space | A1 |
 | `choose.noise` | 0.7 | Spread of a decision, points. Higher is less predictable | A1 |
 | `choose.kickLeast` | 10.5 | Shortest kick, metres. Under `kick.markFrom` it cannot be a mark | look |
@@ -235,6 +242,11 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `throwIn.most` | 4 | Most, waiting for the rucks | look |
 | `throwIn.ruckFrom` | 26 | Metres the ruck will come for it. Further off, the nearest tall goes up | look |
 | `throwIn.clear` | 9 | Metres the men not in it keep off | look |
+| `ballUp.inFrom` | 5 | Locked up nearer the line than this it is thrown up this far in, metres | A2 |
+| `ballUp.up` | 1.3 | Seconds in the air | A2 |
+| `ballUp.peak` | 4.6 | Height, metres | A2 |
+| `ballUp.least` | 1.6 | Least seconds before it goes up | A2 |
+| `ballUp.most` | 4 | Most, waiting for the rucks. `passage.ruckWait` more for one who is still coming | A2 |
 | `freeKick.inFrom` | 1.5 | Out on the full: metres in from the line it is taken | look |
 | `freeKick.pause` | 1.3 | Seconds between the whistle and the ball coming back to him | look |
 | `kickIn.kick` | 15 | Shortest kick worth having from the goal square, metres | look |
