@@ -271,9 +271,9 @@ export class Camera implements CameraApi {
   private star(s: AussieSnapshot): ManView | null {
     return this.scorer !== null && s.tick - s.phaseAt >= CAM.signal ? s.men[this.scorer]! : null;
   }
-  /** Is it leaving whoever has the ball for a moment, to show what he is kicking at, or who kicked it? */
+  /** Is it leaving whoever has the ball for a moment, to show what he is kicking at, or who kicked it? Or for good, because it is a break and the ball is not what anybody is walking to. */
   private leaves(s: AussieSnapshot, foot: number): boolean {
-    return this.star(s) !== null || (lookingAtGoals(s) && !this.together(s, foot));
+    return walking(s) || this.star(s) !== null || (lookingAtGoals(s) && !this.together(s, foot));
   }
   /** Lining one up: is there a picture with him and the goals in it, from his mark back to where he turns round, and none of it under a corner? The same all shot long. */
   together(s: AussieSnapshot, foot = this.cover): boolean {
@@ -483,7 +483,7 @@ const windingUp = (s: AussieSnapshot): boolean => {
 const walking = (s: AussieSnapshot): boolean => s.phase === 'interval' && s.tick - s.phaseAt >= AUSSIE.match.pullUp / TICK_S;
 
 /** Dead, and on its way back to where it starts from: somebody has it, and it is not where it was. The picture goes there at its own pace. */
-const fetching = (s: AussieSnapshot): boolean => s.phase === 'set-up' || walking(s) || (s.ball.kind !== 'air' && (s.phase === 'throw-in' || s.phase === 'ball-up' || s.phase === 'kick-in' || s.phase === 'free'));
+const fetching = (s: AussieSnapshot): boolean => s.phase === 'set-up' || (s.ball.kind !== 'air' && (s.phase === 'throw-in' || s.phase === 'ball-up' || s.phase === 'kick-in' || s.phase === 'free'));
 
 function paceOf(s: AussieSnapshot): Pace {
   const at = (pull: number): Pace => ({ pull, most: CAM.most, push: CAM.push });
