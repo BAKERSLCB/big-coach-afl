@@ -6,7 +6,7 @@
 import { TICK_S } from '../../core/engine';
 import { dist, dot, type Vec } from '../../core/vec';
 import type { Act, ManView } from '../snapshot';
-import { ANIM, overShoulder, loop, type AnimPick, type Part, type Track } from './anim-track';
+import { ANIM, overShoulder, loop, ruckManner, type AnimPick, type Part, type Track } from './anim-track';
 import { cued, ends, lifted } from './anim-cues';
 import type { FootAnim } from './art/footballer/picture';
 import { hash } from './look';
@@ -21,7 +21,9 @@ const BEATEN = 0.72;
 export const airReel = (act: Act): FootAnim => REEL[act.kind] ?? (act.with === null ? 'chestMark' : 'overheadMark');
 
 /** Square to where it is coming from; but one that comes over the shoulder of a man at full pace he takes over his shoulder. */
-export const takesFacing = (act: Act, m: ManView, t: Track): Vec => (airReel(act) === 'chestMark' && act.kind !== 'receive' && t.over ? m.heading : t.sky);
+export const takesFacing = (act: Act, m: ManView, t: Track): Vec => (takesOver(act, t) ? m.heading : t.sky);
+/** Over his shoulder and into his hands out in front of him, and he never breaks stride. */
+export const takesOver = (act: Act, t: Track): boolean => t.over && act.kind !== 'receive' && airReel(act) === 'chestMark';
 
 export function airborne(p: Part, act: Act): AnimPick | null {
   const { m, t, ctx, show } = p;
@@ -36,8 +38,8 @@ export function airborne(p: Part, act: Act): AnimPick | null {
     return show('fumble', cued('fumble', e), null, { up: lifted(reel, e, lead), reach: act.with === null ? 'chest' : 'high' });
   }
   if (e > ends(reel)) return null;
-  const beaten = act.kind === 'ruck' && ctx.snap.contest?.stageOnly.loser === m.id;
-  return show(reel, f, e < 0 ? takesFacing(act, m, t) : null, { up: lifted(reel, e, lead) * (beaten ? BEATEN : 1) });
+  const ruck = act.kind === 'ruck' && f > 2 ? { manner: ruckManner(ctx.snap, m, act.with), ...(f > 3 && f < 9 && t.won && { push: t.won }) } : {};
+  return show(reel, f, e < 0 ? takesFacing(act, m, t) : null, { up: lifted(reel, e, lead) * (t.won < 0 ? BEATEN : 1), ...(takesOver(act, t) && { reach: 'high' as const }), ...ruck });
 }
 
 /** Before he leaves the ground. */

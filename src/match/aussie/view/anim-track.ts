@@ -9,8 +9,8 @@ import { ballPlace, type Act, type ActKind, type AussieSnapshot, type BallView, 
 import { FRAMES, type FootAnim, type View } from './art/footballer/picture';
 import { PX_PER_LOOP } from './art/footballer/strides';
 import type { Facing } from './contracts';
-import { faceToward, hash, sameFacing, squareTo, turnBy } from './look';
-import { toWorld } from './project';
+import { faceToward, hash, hashName, sameFacing, squareTo, turnBy } from './look';
+import { toField, toWorld } from './project';
 
 /** Paces (m/s), distances (metres) and timings (ticks unless they say otherwise). They move the picture only. */
 export const ANIM = {
@@ -71,6 +71,10 @@ export interface Track {
   sky: Vec;
   /** It was coming over his shoulder, and he flat out, when he went for it. */
   over: boolean;
+  /** What he was doing about the goal, until they go back for the bounce. */
+  glad: Act | null;
+  /** At a ruck: he gets there, or he is beaten to it. Nothing shows it until he is on his way up. */
+  won: -1 | 0 | 1;
   /** On the ground, or about to be, and when he gets off it. */
   fall: Fall | null;
   /** The tick the ball reached his hands in the picture. */
@@ -97,11 +101,12 @@ export const GET_UP = 8;
 /** The man who made the tackle is up first: this much of the time the other one is out of it. */
 const UP_FIRST = 0.7;
 /** On his way to the ground: how, the tick his knees reach it, and the tick he starts to get up. */
-export interface Fall { how: 'tackled' | 'tackler' | 'slid'; hit: number; up: number }
+export interface Fall { how: 'tackled' | 'tackler' | 'slid' | 'lunge'; hit: number; up: number }
 
 /** Has he gone down, or is he still down from before? */
 export function newlyDown(s: AussieSnapshot, m: ManView, was: Pick<Track, 'fall'>): Fall | null {
   const act = m.act;
+  if (act?.kind === 'lunge') return { how: 'lunge', hit: act.hit, up: Math.max(act.hit + 5, act.until - GET_UP) };
   if (act?.kind === 'tackled') return { how: 'tackled', hit: act.hit, up: act.until - GET_UP };
   if (act?.kind === 'tackle' && act.with !== null) {
     const o = s.men[act.with]!.act;
@@ -135,6 +140,8 @@ export interface AnimPick {
   face: Vec | null;
   reach?: 'high' | 'chest' | 'low';
   push?: -1 | 0 | 1;
+  manner?: 0 | 1 | 2;
+  flat?: true;
 }
 /** Puts a pick together: he looks the way he is going, on the grass, with the ball if it is his. */
 export type Show = (anim: FootAnim, frame: number, face?: Vec | null, more?: Partial<AnimPick>) => AnimPick;
@@ -212,20 +219,38 @@ export function newTrack(s: AussieSnapshot, m: ManView): Track {
   const facing = faceToward(m.heading, { view: 'front', left: s.attack[m.side] < 0 });
   const t: Track = {
     act: m.act, pace: m.speed, gait: gaitFor(m.speed, 0), beat: (hash(m.id) % 24) / 24, facing, wish: facing, shown: null, way: scale(m.heading, m.speed), turned: -Infinity, stood: -Infinity, drop: null, back: false, calling: false,
-    sky: m.heading, over: false, fall: null, got: -Infinity, hands: 'chest', at: { ...m.at }, nudge: { x: 0, y: 0 },
+    sky: m.heading, over: false, glad: null, won: 0, fall: null, got: -Infinity, hands: 'chest', at: { ...m.at }, nudge: { x: 0, y: 0 },
   };
   t.fall = newlyDown(s, m, t);
   noteBall(t, s, m);
   return t;
 }
 
+/**
+ * From one ruck to the other as they are drawn, a direction on the grass: side by side as we see them,
+ * now level and now one a little nearer to us, each on the side he defends.
+ */
+export function ruckWay(s: AussieSnapshot, m: ManView, hit: number): Vec {
+  const down = [0, 0.45, -0.45][hash(hit, 7) % 3]!;
+  const d = toField(1, down);
+  return scale(norm(d), s.attack[m.side]);
+}
+/** Which of the three ways of going up is his; two of a kind and the visitor has to think of something else. */
+export function ruckManner(s: AussieSnapshot, m: ManView, other: number | null): 0 | 1 | 2 {
+  const own = (x: ManView): number => hashName(x.name) % 3;
+  const o = other === null ? null : s.men[other]!;
+  return ((own(m) + (o && o.id < m.id && own(o) === own(m) ? 1 : 0)) % 3) as 0 | 1 | 2;
+}
+
 /** Remember how the ball he is going for is coming. */
 function noteBall(t: Track, s: AussieSnapshot, m: ManView): void {
   const b = s.ball;
+  if (m.act?.kind !== 'ruck') t.won = 0;
+  else if (s.contest?.kind === 'ruck') t.won = s.contest.stageOnly.winner === m.id ? 1 : s.contest.stageOnly.loser === m.id ? -1 : 0;
   if (b.kind !== 'air' || !m.act || b.t0 + b.ticks !== m.act.hit) return;
   t.hands = reachFor(b);
-  // The bounce comes straight up: the two rucks look at each other.
-  const from = b.what === 'bounce' && m.act.with !== null ? sub(s.men[m.act.with]!.at, m.at) : sub(b.from, b.to);
+  // The two rucks look at each other.
+  const from = m.act.kind === 'ruck' && m.act.with !== null ? ruckWay(s, m, m.act.hit) : sub(b.from, b.to);
   if (dot(from, from) > 0.01) t.sky = norm(from);
 }
 
@@ -237,6 +262,7 @@ export function follow(was: Track, s: AussieSnapshot, m: ManView, reads: Reads):
   if (t.gait !== was.gait) t.stood = s.tick;
   t.way = add(scale(was.way, 1 - ANIM.wayEase), scale(m.heading, m.speed * ANIM.wayEase));
   t.fall = newlyDown(s, m, was);
+  t.glad = m.act?.kind === 'cheer' || m.act?.kind === 'mob' ? m.act : s.phase === 'dead' && s.reason === 'goal' ? was.glad : null;
   noteBall(t, s, m);
   if (m.act && m.act.hit !== was.act?.hit) t.over = t.gait === 3 && dot(m.heading, t.sky) < -0.3;
   if (s.ball.kind === 'held' && s.ball.by === m.id && m.act?.hit === s.tick && TAKES.has(m.act.kind)) t.got = s.tick;
@@ -249,7 +275,8 @@ export function follow(was: Track, s: AussieSnapshot, m: ManView, reads: Reads):
 
 /** On his own, near enough, and his side has it: hand up. Now and then, by the clock and who he is. */
 function calls(s: AussieSnapshot, m: ManView, t: Track): boolean {
-  if (s.phase !== 'play' || s.ball.kind !== 'held' || s.ball.by === m.id || m.act || t.gait > 1) return false;
+  // With a shot being lined up the only arms in the air belong to the man on the mark.
+  if (s.phase !== 'play' || s.shot || s.ball.kind !== 'held' || s.ball.by === m.id || m.act || t.gait > 1) return false;
   const c = s.men[s.ball.by]!;
   if (c.side !== m.side || dist(c.at, m.at) > ANIM.call.near || hash(m.id, Math.floor(s.tick / ANIM.call.every)) % 2) return false;
   return s.men.every((o) => o.side === m.side || dist(o.at, m.at) > ANIM.call.room);

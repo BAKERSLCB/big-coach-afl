@@ -3,7 +3,7 @@
 import { behind, over, spine, top, type Ask } from './ask';
 import type { Hand, Key } from './rig';
 
-export type StandAnim = 'idle' | 'spent' | 'crouch' | 'gutted' | 'sight' | 'onMark' | 'cheer' | 'pump' | 'mob' | 'land';
+export type StandAnim = 'idle' | 'spent' | 'crouch' | 'gutted' | 'sight' | 'onMark' | 'cheer' | 'pump' | 'mob' | 'land' | 'socks';
 
 export function standing(anim: StandAnim, q: Ask): readonly Key[] {
   const { v, w, back, from, hang, inside, tucked, safe, clear } = q;
@@ -44,6 +44,19 @@ export function standing(anim: StandAnim, q: Ask): readonly Key[] {
         nearArm: { to: 'ball', grip: [-9, 3], bend: [-0.4, 1], aim: v(-6, -8, -6), ...(back ? behind : top) }, farArm: { to: 'ball', grip: [9, 1], bend: [0.7, 1], aim: 184, ...(back ? behind : over) },
       });
       return [k(0), k(3)];
+    }
+    case 'socks': {
+      // Down he goes for one, then the other. It has never made anybody kick straighter.
+      const bend = (o: Partial<Key>, x: number, up: number, sink = 0): Key => ({
+        square: true, dip: 15 + sink, lean: v(19, 26, 17), stretch: -11 - sink * 0.4, tilt: v(20, 32, 17), head: v(9, 14, 7), nod: 5, near: [-20, 0, 0], far: [22, 0, 0], ...inside({ to: [-12, 24], hand: 'fist', ...own }),
+        farArm: { to: 'floor', grip: [x, up], hand: 'fist', bend: [1, 0.2], aim: 95, ...over }, ...o,
+      });
+      const stand: Key = { lean: 4, near: [-17, 0, 0], far: [18, 0, 0], ...inside(hang.nearArm), farArm: hang.farArm };
+      return [
+        stand, bend({}, 25, 24), bend({}, 25, 17, 3), bend({}, 26, 36, -1), bend({}, v(-6, 4, -8), 18, 3), bend({}, v(-6, 5, -8), 37, -1),
+        { ...stand, dip: 5, lean: v(10, 14, 9), stretch: -4, tilt: v(8, 12, 7), farArm: { to: [16, 27], hand: 'fist', bend: [1, 0.6] } },
+        { ...stand, head: -3, stretch: 1 },
+      ];
     }
     case 'onMark': {
       // As tall as he can get, and a bit of a bounce to put him off.

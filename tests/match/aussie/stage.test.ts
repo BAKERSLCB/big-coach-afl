@@ -92,7 +92,7 @@ describe('the stage', () => {
 
   it('shows the moment on its tick, with the wind-up before it, however short', () => {
     const seen = new Map<ActKind, number>();
-    for (const seed of SEEDS) {
+    for (const seed of [...SEEDS, 3, 4]) {
       for (const { p: c, bodies, before } of film(seed)) {
         for (const m of c.men) {
           const act = m.act;
@@ -146,7 +146,8 @@ describe('the stage', () => {
 
   it('goes up as a pair for a grab: the man underneath is in front, and both have their moment together', () => {
     let grabs = 0;
-    for (const seed of SEEDS) film(seed).forEach(({ p, ...st }) => {
+    // Only a few a match, so a few matches.
+    for (const seed of [1, 2, 3, 4, 5, 6]) film(seed).forEach(({ p, ...st }) => {
       const m = p.men.find((x) => x.act?.kind === 'grab' && x.act.hit === p.tick);
       if (!m) return;
       const [top, under] = [st.bodies[m.id]!, st.bodies[m.act!.with!]!];
@@ -158,6 +159,23 @@ describe('the stage', () => {
       grabs++;
     });
     expect(grabs).toBeGreaterThan(5);
+  });
+
+  it('stand side by side to ruck, and the ball comes off the hand of the one who won it', () => {
+    let taps = 0;
+    for (const seed of SEEDS) film(seed).forEach(({ p, bodies, ball }) => {
+      const men = p.men.filter((m) => m.act?.kind === 'ruck' && m.act.hit === p.tick);
+      const by = p.ball.kind === 'air' && p.ball.what === 'tap' && p.ball.t0 === p.tick ? p.ball.by : null;
+      if (men.length !== 2 || by === null) return;
+      const at = `seed ${seed} tick ${p.tick}`;
+      const [a, b] = men.map((m) => bodies[m.id]!) as [StageBody, StageBody];
+      expect(Math.abs(a.x - b.x), at).toBeGreaterThan(16);
+      const [won, lost] = a.id === by ? [a, b] : [b, a];
+      expect(off(ball, won, 'fist'), at).toBeLessThan(4);
+      expect(off(ball, lost, 'fist'), at).toBeGreaterThan(off(ball, won, 'fist') + 6);
+      taps++;
+    });
+    expect(taps).toBeGreaterThan(8);
   });
 
   it('is the same picture after a seek as by playing to it', () => {
@@ -243,6 +261,38 @@ describe('the umpires', () => {
     }
   });
 
+  it('one of them brings it back in from the boundary: it is in his hands, over his head, and his arms follow it', () => {
+    let throws = 0;
+    const signs = { plain: 0, full: 0 };
+    for (const seed of SEEDS) {
+      const all = film(seed);
+      all.forEach(({ p, bodies, ball }, i) => {
+        const out = p.events.find((e) => e.kind === 'out');
+        if (out) {
+          const anim = out.full ? 'fullSignal' : 'markSignal';
+          // On the run when it goes out, he takes a step or two to pull up.
+          expect(all.slice(i, i + 20).some((f) => f.bodies.slice(25, 27).some((b) => b.picture.anim === anim)), `seed ${seed} tick ${p.tick} ${anim}`).toBe(true);
+          signs[out.full ? 'full' : 'plain']++;
+        }
+        if (!p.events.some((e) => e.kind === 'throw-in')) return;
+        const at = `seed ${seed} tick ${p.tick}`;
+        const u = bodies.slice(25, 27).find((b) => b.picture.anim === 'throwIn')!;
+        expect(u, at).toBeDefined();
+        expect(u.picture.frame, at).toBe(MOMENT.throwIn);
+        // He had it before he threw it, and it starts from where his hands are.
+        const j = u.id - 1000 + 24;
+        expect(holding(all[i - 3]!.bodies[j]!.picture), at).toBe(true);
+        expect(ball.visible, at).toBe(true);
+        expect(Math.hypot(ball.x - u.x, ball.ground - u.ground), at).toBeLessThan(20);
+        for (let k = 1; k <= 10; k++) expect(all[i + k]!.bodies[j]!.picture.anim, at).toBe('throwIn');
+        throws++;
+      });
+    }
+    expect(throws).toBeGreaterThan(2);
+    expect(signs.plain).toBeGreaterThan(2);
+    expect(signs.full).toBeGreaterThan(0);
+  });
+
   it('signal a goal with both hands and both flags, and a behind with one', () => {
     const want = { goal: ['goalSignal', 'flags'], behind: ['behindSignal', 'oneFlag'] } as const;
     for (const seed of SEEDS) {
@@ -267,6 +317,36 @@ describe('the umpires', () => {
 });
 
 describe('the rest of it', () => {
+  it('while he lines it up his socks get a pull, the one man waves his arms at him, and somebody else is on his toes', () => {
+    let shots = 0;
+    let toes = 0;
+    for (const seed of SEEDS) film(seed).forEach(({ p, bodies }) => {
+      const m = p.men.find((x) => x.act?.kind === 'set-sight');
+      if (!m) return;
+      if (m.act!.from === p.tick - 6) {
+        shots++;
+        expect(bodies[m.id]!.picture.anim).toBe('socks');
+      }
+      const waving = p.men.filter((x) => bodies[x.id]!.picture.anim === 'onMark');
+      expect(waving.every((x) => x.act?.kind === 'on-mark'), `seed ${seed} tick ${p.tick}`).toBe(true);
+      if (p.men.some((x) => bodies[x.id]!.picture.anim === 'crouch')) toes++;
+    });
+    expect(shots).toBeGreaterThan(3);
+    expect(toes / shots).toBeGreaterThan(5);
+  });
+
+  it('the scorer gets mates from both sides of him, one of them up on his back', () => {
+    let best = 0;
+    for (const seed of SEEDS) film(seed).forEach(({ p, bodies }) => {
+      const mob = p.men.filter((m) => m.act?.kind === 'mob' && bodies[m.id]!.picture.anim === 'mob' && m.act.with !== null);
+      if (mob.length < 2) return;
+      const x = bodies[mob[0]!.act!.with!]!.x;
+      const sides = new Set(mob.map((m) => bodies[m.id]!).filter((b) => Math.abs(b.x - x) < 30).map((b) => Math.sign(b.x - x)));
+      if (sides.size > 1) best = Math.max(best, mob.length);
+    });
+    expect(best).toBeGreaterThan(2);
+  });
+
   it('a goal is a party for one side and not the other', () => {
     const seen = new Set<string>();
     for (const seed of SEEDS) film(seed).forEach(({ p, ...st }) => {

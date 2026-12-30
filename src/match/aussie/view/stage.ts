@@ -53,10 +53,11 @@ export class Stage implements StageApi {
         const pick = pickAnim(m, st.men[id]!, this.context(st, time));
         return { p: pictureOf(m, pick, st.men[id]!.facing, time), pick };
       },
-      umpire: (st, next, alpha, time) => {
-        const u = st.umps[0]!;
-        const at = next !== st ? lerp(u.at, next.umps[0]!.at, alpha) : u.at;
-        return { at, id: UMPIRES[0]!.id, p: pictureOf({ id: UMPIRES[0]!.id, tired: 0 }, this.umpirePick(st, next, 0, alpha, time), u.facing, time) };
+      umpire: (st, next, i, alpha, time) => {
+        const u = st.umps[i]!;
+        const { id } = UMPIRES[i]!;
+        const at = next !== st ? lerp(u.at, next.umps[i]!.at, alpha) : u.at;
+        return { at, id, p: pictureOf({ id, tired: 0 }, this.umpirePick(st, next, i, alpha, time), u.facing, time) };
       },
     });
     this.a = this.b = this.cold(s);
@@ -75,7 +76,8 @@ export class Stage implements StageApi {
   /** Where to look for the ball on the last tick seen: the ball itself, or the chest of whoever has it, so a camera does not follow every pump of his arm. */
   get lastBall(): Readonly<Spot> {
     const { snap, leg, men, ball } = this.b;
-    if (BallPath.umpires(this.b)) return spotAt(CENTRE, 1.2);
+    const keeper = BallPath.keeper(this.b);
+    if (keeper >= 0) return spotAt(keeper ? this.b.umps[keeper]!.at : CENTRE, 1.2);
     if (snap.ball.kind !== 'held' || (leg.kind === 'over' && this.tick < leg.at + leg.ticks)) return ball;
     return spotAt(men[snap.ball.by]!.at, 1.2);
   }
@@ -219,8 +221,10 @@ export class Stage implements StageApi {
 
   private umpirePick(st: State, next: State, i: number, alpha: number, time: number): AnimPick {
     const t = st.umps[i]!;
-    const has = i === 0 && BallPath.umpires(st) && time >= st.leg.at + st.leg.ticks && !(next.snap.phase === 'bounce' && alpha > 0.4);
-    const bouncing = next !== st && next.snap.phase === 'bounce' && st.snap.phase === 'set-up' ? alpha : 0;
+    const has = i === BallPath.keeper(st) && time >= st.leg.at + st.leg.ticks && !(next.snap.phase === 'bounce' && alpha > 0.4);
+    const b = next.snap.ball;
+    const goes = next !== st && ((next.snap.phase === 'bounce' && st.snap.phase === 'set-up') || (has && b.kind === 'air' && b.what === 'throw-in'));
+    const bouncing = goes ? Math.max(1e-6, alpha) : 0;
     return pickUmpire(t, i, st.snap, st.reads, time, next === st ? t.beat : mix(t.beat, next.umps[i]!.beat, alpha), bouncing, has);
   }
 

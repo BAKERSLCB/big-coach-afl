@@ -82,7 +82,10 @@ function dyed(b: PixelBuffer, hip: P, neck: P, c: Colour, kit: Kit, at: { ch: nu
   const y0 = Math.max(0, Math.floor(Math.min(hip[1], neck[1]) - r)), y1 = Math.min(b.h - 1, Math.ceil(Math.max(hip[1], neck[1]) + r));
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * b.w + x;
-    const tone = MARKS.indexOf(words[i]!);
+    const was = words[i]!;
+    // Bare grass, skin and ink, which is nearly all of it, go by on one test.
+    if (was === 0 || (was & 0xfcfcfc) !== 0) continue;
+    const tone = MARKS.indexOf(was);
     if (tone < 0) continue;
     const dx = x - neck[0], dy = y - neck[1];
     const across = (dx * vy - dy * vx) / det, down = (cos * dy - sin * dx) / det;

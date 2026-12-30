@@ -53,29 +53,31 @@ describe('slowing down', () => {
     }
   });
   it('gives nothing away before it is taken: the same pace whoever has won it, and however', () => {
-    const all = ticksOf(1);
-    const shots = play(all);
-    const shape = (l: number): string => [10, 8, 6, 4, 2, 0.5].map((b) => {
-      const s = shots.filter((x) => x.pace > 0 && x.time <= l - b).slice(-1)[0]!;
-      return ((s.pace - 1) / 0.06).toFixed(0);
-    }).join();
     const taken = new Map<string, Set<string>>();
-    let last = -Infinity;
-    for (const c of marks(all)) {
-      if ((c.lands - last) / 20 < MOMENT_FEEL.every) continue;
-      last = c.lands;
-      const k = c.stageOnly.outcome + (c.stageOnly.grab ? ' grab' : '');
-      taken.set(k, (taken.get(k) ?? new Set()).add(shape(c.lands)));
+    for (const seed of [1, 2, 3]) {
+      const all = ticksOf(seed);
+      const shots = play(all);
+      const shape = (l: number): string => [10, 8, 6, 4, 2, 0.5].map((b) => {
+        const s = shots.filter((x) => x.pace > 0 && x.time <= l - b).slice(-1)[0]!;
+        return ((s.pace - 1) / 0.06).toFixed(0);
+      }).join();
+      for (const c of marks(all)) {
+        const way = shape(c.lands);
+        // The ones it lets go by at full pace are not in this.
+        if (way.endsWith(',0')) continue;
+        const k = c.stageOnly.outcome + (c.stageOnly.grab ? ' grab' : '');
+        taken.set(k, (taken.get(k) ?? new Set()).add(way));
+      }
     }
     expect(taken.size).toBeGreaterThan(2);
     // One frame's difference in when it starts is all there is between them.
     const starts = [...taken.values()].flatMap((v) => [...v]).map((v) => v.split(',').map(Number));
     for (const a of starts) for (const [i, v] of a.entries()) expect(Math.abs(v - starts[0]![i]!)).toBeLessThanOrEqual(1);
-    // And turning over what the contest has been settled as changes nothing.
-    const c = marks(all)[3]!;
-    const lie = all.map((s) => (s.contest?.lands === c.lands ? { ...s, contest: { ...s.contest, stageOnly: { outcome: 'spoil' as const, winner: null, loser: null, grab: !c.stageOnly.grab } } } : s));
-    const span = { from: c.lands - 30, to: c.lands };
-    expect(play(lie, span)).toEqual(play(all, span));
+    // And turning over what every contest has been settled as changes nothing: not the pace, nor which of them is slowed.
+    const all = ticksOf(1);
+    const lie = all.map((s) => (s.contest ? { ...s, contest: { ...s.contest, stageOnly: { outcome: 'spoil' as const, winner: null, loser: null, grab: !s.contest.stageOnly.grab } } } : s));
+    const quiet = (x: readonly AussieSnapshot[]): AussieSnapshot[] => x.map((s) => (s.events.some((e) => e.kind === 'mark') ? { ...s, events: [] } : s));
+    expect(play(quiet(lie))).toEqual(play(quiet(all)));
   });
   it('hangs on longer, and slower, for a big grab, and only once he has it', () => {
     let seen = 0;

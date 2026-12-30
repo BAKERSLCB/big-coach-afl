@@ -1,11 +1,14 @@
 // src/match/aussie/view/moment.ts — the few moments the picture plays differently. A ball coming down on
-// a pack is slowed, the same whoever is going to get it, so the pace never gives it away; only once a
+// a pack is slowed, the same whoever is going to get it, so the pace never gives it away. There is only
+// room for a few, so it holds out for a good one: by how many are under it, how near a goal it is and how
+// long it has been in the air, which anybody at the ground can see, and it gets less fussy as it waits. Only once a
 // big grab is held does it hang there a little longer. A big tackle and a big grab stop the picture dead
 // for a blink and jolt it. The scene feeds the pace to the runner as less real time, so the match plays
 // the same ticks. It hears of what happened from the events and the acts, and may not look at how a
 // contest has been settled. None of it above normal speed, nor for anybody who has asked for less motion.
 import { TICK_S } from '../../core/engine';
 import { dot, norm, scale, sub, type Vec } from '../../core/vec';
+import { LENGTH } from '../ground';
 import type { AussieEvent, AussieSnapshot, ManView } from '../snapshot';
 import type { Point } from './layout';
 import { toWorld } from './project';
@@ -17,8 +20,8 @@ export const MOMENT_FEEL = {
   from: 0.55, by: 0.3, hold: 0.15, back: 0.5,
   /** The same after a big grab. */
   grabHold: 0.45, grabBack: 0.85,
-  /** At most one in this many seconds of the match. */
-  every: 12,
+  /** At most one in this many seconds of the match; one as good as `fussy` is slowed as soon as that is up, and one a point worse for each `less` seconds it has waited since. */
+  every: 12, fussy: 4, less: 9,
   /** How much closer the camera comes for a pack, and for the ruck. */
   lean: 0.16, ruckLean: 0.07,
   /** A tackle is a big one when they come together at this, m/s. */
@@ -49,6 +52,8 @@ export class Director {
   /** The tick the last one that was slowed came down. */
   private slowed = -Infinity;
   private blows: Blow[] = [];
+  /** How fast each man was coming in when he started his tackle, m/s: by the time his arms are round him they are one body. */
+  private readonly closing = new Map<number, number>();
   private shown = -Infinity;
   private blow: { px: number; age: number } | null = null;
 
@@ -66,7 +71,8 @@ export class Director {
     this.last = s;
     const c = s.contest;
     if (c && c.lands !== this.pack?.lands && bothSides(s, c.men)) {
-      const slow = c.kind === 'mark' && (c.lands - this.slowed) * TICK_S >= MOMENT_FEEL.every;
+      const waited = Math.min((c.lands - this.slowed) * TICK_S, c.lands * TICK_S + MOMENT_FEEL.every) - MOMENT_FEEL.every;
+      const slow = c.kind === 'mark' && waited >= 0 && worth(s, c.men.length) >= MOMENT_FEEL.fussy - waited / MOMENT_FEEL.less;
       if (slow) this.slowed = c.lands;
       const w = toWorld(c.at.x, c.at.y);
       this.pack = { lands: c.lands, at: { x: w.x, y: w.y - MOMENT_FEEL.up }, slow, grab: false };
@@ -76,7 +82,8 @@ export class Director {
       if (this.pack && this.pack.lands === s.tick) this.pack.grab = true;
       this.blows.push({ tick: s.tick, px: MOMENT_FEEL.shake });
     }
-    if (was && s.men.some((m) => bigHit(was, s, m))) this.blows.push({ tick: s.tick, px: MOMENT_FEEL.tackleShake });
+    for (const m of was ? s.men : []) if (m.act?.kind === 'tackle' && was!.men[m.id]!.act?.from !== m.act.from) this.closing.set(m.id, closing(was!, m));
+    if (s.men.some((m) => m.act?.kind === 'tackle' && m.act.hit === s.tick && (this.closing.get(m.id) ?? 0) > MOMENT_FEEL.bigHit)) this.blows.push({ tick: s.tick, px: MOMENT_FEEL.tackleShake });
   }
 
   /** How to play the picture at `time` (ticks and a fraction), `real` seconds after the last one. */
@@ -116,12 +123,21 @@ export class Director {
   }
 }
 
+/** How good a contest it looks from the outer, 0 to 6 or so: nothing here knows who will win it. */
+function worth(s: AussieSnapshot, men: number): number {
+  const { x } = s.contest!.at;
+  const b = s.ball;
+  const way = s.possession ? s.attack[s.possession] : 0;
+  const out = way > 0 ? LENGTH - x : way < 0 ? x : LENGTH;
+  const hang = b.kind === 'air' ? b.ticks * TICK_S : 0;
+  return men - 1 + (out < 28 ? 2 : out < 45 ? 1 : 0) + (hang > 2 ? 1 : 0);
+}
 const bothSides = (s: AussieSnapshot, men: readonly number[]): boolean => new Set(men.map((id) => s.men[id]!.side)).size > 1;
 const going = (m: ManView): Vec => scale(m.heading, m.speed);
 
-/** Has he just hit somebody at a run? By how fast they were closing a tick ago: by now they are one body. */
-function bigHit(was: AussieSnapshot, s: AussieSnapshot, m: ManView): boolean {
-  if (m.act?.kind !== 'tackle' || m.act.hit !== s.tick || m.act.with === null) return false;
+/** How fast he and the man he is going for were coming together, a tick ago. */
+function closing(was: AussieSnapshot, m: ManView): number {
+  if (m.act?.with == null) return 0;
   const [a, b] = [was.men[m.id]!, was.men[m.act.with]!];
-  return dot(sub(going(a), going(b)), norm(sub(b.at, a.at))) > MOMENT_FEEL.bigHit;
+  return dot(sub(going(a), going(b)), norm(sub(b.at, a.at)));
 }

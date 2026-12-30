@@ -6,8 +6,8 @@ import { TICK_S } from '../../core/engine';
 import { clamp, clampLen, dist, lerp, scale, sub, type Vec } from '../../core/vec';
 import { CENTRE } from '../ground';
 import { ballPlace, type BallView } from '../snapshot';
-import { reachFor, TAKES, type AnimContext, type AnimPick } from './anim-track';
-import { airReel, takesFacing } from './anim-air';
+import { reachFor, ruckManner, TAKES, type AnimContext, type AnimPick } from './anim-track';
+import { airReel, takesFacing, takesOver } from './anim-air';
 import { lifted } from './anim-cues';
 import { holding, MOMENT, RELEASED, type FootAnim, type FootPicture } from './art/footballer/picture';
 import type { Anchors, AnchorsOf, Spot, StageBall, StageBody } from './contracts';
@@ -25,6 +25,10 @@ const HOME = 4;
 const NEAR = [2.4, 3.4] as const;
 /** Turns a second: a drop punt goes end over end backwards, a snap tumbles as it goes, a handball comes over slowly. */
 const SPIN = { punt: 1.6, snap: 1.15, handball: 0.9 } as const;
+/** High enough to clear the top of a man's hair, world px, and the ticks from the end it is up there from. */
+const OVERHEAD = { up: 46, from: 3 } as const;
+/** How much higher than the sim has it a tap is drawn, world px, at the most. */
+const TAP_UP = 18;
 /** Out of play it rolls on no further than this, metres: there is a fence. */
 const FENCE_M = 3.4;
 
@@ -32,16 +36,16 @@ type Air = Extract<BallView, { kind: 'air' }>;
 /** What the ball needs to know of the people: the picture of any man or umpire at a time. */
 export interface People {
   picture(st: State, id: number, time: number): { p: FootPicture; pick: AnimPick };
-  /** The field umpire's, who has it before a bounce. */
-  umpire(st: State, next: State, alpha: number, time: number): { at: Vec; p: FootPicture; id: number };
+  /** The umpire's who has it before a bounce or a throw-in, `i` of the five. */
+  umpire(st: State, next: State, i: number, alpha: number, time: number): { at: Vec; p: FootPicture; id: number };
 }
 
 export class BallPath {
   constructor(private readonly anchors: AnchorsOf, private readonly people: People) {}
 
-  /** In the umpire's hands, or on its way to them. */
-  static umpires(st: State): boolean {
-    return st.snap.phase === 'set-up' && st.snap.ball.kind === 'loose';
+  /** Which umpire has it, or is about to. -1: none. */
+  static keeper(st: State): number {
+    return st.umps.findIndex((u) => u.has);
   }
 
   /** Has it changed hands, been let go or been lost? Then a new leg starts from where it was drawn. Says so if the picture has to cut. */
@@ -54,10 +58,11 @@ export class BallPath {
       st.leg = { kind, from, at: tick, ticks, angle: was.angle, spin: 'loose', ...more };
     };
     const from = this.at(was, st, 1, tick);
-    if (BallPath.umpires(st)) {
-      if (BallPath.umpires(was)) return false;
-      const d = dist(toField(from.x, from.ground), CENTRE);
-      if (d > CUT_M) {
+    const keeper = BallPath.keeper(st);
+    if (keeper >= 0) {
+      if (BallPath.keeper(was) === keeper) return false;
+      const d = dist(toField(from.x, from.ground), keeper ? st.umps[keeper]!.at : CENTRE);
+      if (!keeper && d > CUT_M) {
         start('toss', from, 0);
         return true;
       }
@@ -99,6 +104,12 @@ export class BallPath {
     const b = snap.ball;
     if (b.kind !== 'air' || leg.kind !== 'sim' || b.t0 !== snap.tick) return;
     if (b.what === 'bounce') leg.from = spotAt(b.from, 0);
+    if (b.what === 'throw-in') {
+      const i = b.from.y < CENTRE.y ? 1 : 2;
+      const { at, p, id } = this.people.umpire(st, st, i, 0, snap.tick);
+      leg.from = spotOn(at, this.anchors(id, p).hands, 0);
+      return;
+    }
     if (b.by === null || (b.what !== 'kick' && b.what !== 'shot' && b.what !== 'handball')) return;
     const m = snap.men[b.by]!;
     const t = st.men[m.id]!;
@@ -126,9 +137,10 @@ export class BallPath {
     const { snap, leg } = st;
     const b = snap.ball;
     const manAt = (id: number): Vec => (next !== st ? lerp(st.men[id]!.at, next.men[id]!.at, alpha) : st.men[id]!.at);
-    if (BallPath.umpires(st)) {
+    const keeper = BallPath.keeper(st);
+    if (keeper >= 0) {
       const down = next.snap.phase === 'bounce' && st.snap.phase === 'set-up';
-      const u = down ? this.people.umpire(st, st, 0, st.snap.tick) : this.people.umpire(st, next, alpha, time);
+      const u = down ? this.people.umpire(st, st, keeper, 0, st.snap.tick) : this.people.umpire(st, next, keeper, alpha, time);
       const hand = spotOn(u.at, this.painted(u.id, u.p), 0);
       // Down it goes, hard, in the last of the ticks before it bounces.
       if (down) return between(hand, spotAt(CENTRE, 0), alpha);
@@ -163,6 +175,8 @@ export class BallPath {
     out.x += (leg.from.x - first.x) * w;
     out.ground += (leg.from.ground - first.ground) * w;
     out.height += (leg.from.height - first.height) * w;
+    // A tap goes over the heads of the two who went up for it, not through them.
+    if (b.what === 'tap') out.height += TAP_UP * Math.sin(Math.PI * Math.min(1, u * 1.15));
     const taker = b.leaves ? null : this.taker(st, b);
     if (taker) {
       const at = manAt(taker.id);
@@ -174,32 +188,35 @@ export class BallPath {
       out.x += taker.x * bend + (feet.x - end.x) * home;
       out.ground += (feet.y - end.ground) * home;
       out.height += (taker.up - end.height) * bend;
+      // From behind him it comes over the top of his head and drops in front, not through the back of it.
+      const left = b.t0 + b.ticks - time;
+      if (taker.over) out.height += Math.max(0, OVERHEAD.up - out.height) * near * clamp01(left) * (1 - smooth((left - OVERHEAD.from) / 3));
     }
     out.height = Math.max(1, out.height);
     return out;
   }
 
   /** Whose hands, or fist, it is coming to, and where they are from the grass under him on the tick it gets there. */
-  private taker(st: State, b: Air): { id: number; x: number; up: number } | null {
+  private taker(st: State, b: Air): { id: number; x: number; up: number; over: boolean } | null {
     const lands = b.t0 + b.ticks;
     const { snap } = st;
     for (const m of snap.men) {
       const act = m.act;
       if (!act || act.hit !== lands || act.from === lands) continue;
-      const won = snap.contest?.stageOnly.winner === m.id;
+      const won = act.kind === 'ruck' ? st.men[m.id]!.won > 0 : snap.contest?.stageOnly.winner === m.id;
       if (!TAKES.has(act.kind) && act.kind !== 'drop' && !((act.kind === 'spoil' || act.kind === 'ruck') && won)) continue;
       // The way he will be turned by then: he comes round to it as he leaves the ground.
       const facing = squareTo(takesFacing(act, m, st.men[m.id]!));
       const look = (anim: FootAnim, more: Partial<FootPicture> = {}): Anchors => this.anchors(m.id, { anim, frame: MOMENT[anim]!, ...facing, ball: true, tired: 0, ...more });
       if (act.kind === 'receive') {
         const a = look('receive', { reach: reachFor(b) }).ball;
-        return { id: m.id, x: a.x, up: a.up };
+        return { id: m.id, x: a.x, up: a.up, over: false };
       }
       if (act.kind === 'gather') continue;
       const reel = airReel(act);
       const up = lifted(reel, 0, act.hit - act.from);
-      const a = act.kind === 'drop' ? look('fumble', { reach: act.with === null ? 'chest' : 'high', ball: false }).hands : TAKES.has(act.kind) ? look(reel).ball : look(reel, { ball: false }).fist;
-      return { id: m.id, x: a.x, up: a.up + up };
+      const a = act.kind === 'drop' ? look('fumble', { reach: act.with === null ? 'chest' : 'high', ball: false }).hands : TAKES.has(act.kind) ? look(reel, takesOver(act, st.men[m.id]!) ? { reach: 'high' } : {}).ball : look(reel, { ball: false, ...(act.kind === 'ruck' && { push: 1 as const, manner: ruckManner(snap, m, act.with) }) }).fist;
+      return { id: m.id, x: a.x, up: a.up + up, over: takesOver(act, st.men[m.id]!) };
     }
     return null;
   }
@@ -212,8 +229,8 @@ export class BallPath {
     out.ground = s.ground;
     out.height = s.height;
     const b = st.snap.ball;
-    const umpire = BallPath.umpires(st) ? st.snap.men.length : -1;
-    const who = b.kind === 'held' ? b.by : umpire;
+    const keeper = BallPath.keeper(st);
+    const who = b.kind === 'held' ? b.by : keeper < 0 ? -1 : st.snap.men.length + keeper;
     out.by = who < 0 ? -1 : bodies[who]!.id;
     out.visible = who < 0 || !holding(bodies[who]!.picture);
     // Nobody is painted with a ball that is somewhere else.
@@ -221,6 +238,11 @@ export class BallPath {
     if (out.visible && who >= 0 && b.kind !== 'held') out.by = -1;
     [out.angle, out.turn] = BallPath.spin(st, time, out.visible);
     out.depth = out.ground + 0.5;
+    if (b.kind === 'air' && !b.leaves && b.t0 + b.ticks - time < 1.2) {
+      const to = this.taker(st, b);
+      // Down the far side of a man going away from us: his head is in the way of it.
+      if (to?.over && bodies[to.id]!.facing.view === 'back') out.depth = bodies[to.id]!.depth - 0.5;
+    }
     const high = clamp01(out.height / 110);
     out.shadow = { x: out.x, y: out.ground, rx: mix(4.5, 2.5, high), ry: mix(2.2, 1.3, high), alpha: out.visible ? mix(1, 0.45, high) : 0 };
   }

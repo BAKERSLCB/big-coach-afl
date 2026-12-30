@@ -1,5 +1,6 @@
 // src/match/aussie/view/art/footballer/officials.ts — what the umpires wear that nobody else does. The
-// one in the middle and the two on the boundary are in lime with a whistle; the goal umpires are the
+// one in the middle and the two on the boundary are in hot pink and white shorts, which no club would be
+// seen dead in, with a whistle; the goal umpires are the
 // best-dressed men on the ground: a long white coat, a broad white hat, and two white flags.
 import { ink, PixelBuffer, tools, type P, type Ramp } from '../../../../../labs/art/chibi/ink';
 import type { Kit } from '../../../sheets';
@@ -8,8 +9,8 @@ import { girth, trunk } from './kit';
 import type { View } from './picture';
 import type { Arm, Pose } from './rig';
 
-export const LIME = 0xc6ea2e;
-export const FIELD_KIT: Kit = { design: 'plain', main: LIME, trim: 0x23262f, ink: 0x23262f, shorts: 0x23262f, socks: 0x23262f, sockTrim: LIME };
+const PINK = 0xff5fa8;
+export const FIELD_KIT: Kit = { design: 'plain', main: PINK, trim: 0xf4f1e6, ink: 0x23262f, shorts: 0xf4f1e6, socks: 0xf4f1e6, sockTrim: PINK };
 export const GOAL_KIT: Kit = { design: 'plain', main: 0xf2f0ea, trim: 0xf2f0ea, ink: 0x23262f, shorts: 0x2a2f3d, socks: 0x2a2f3d, sockTrim: 0x2a2f3d };
 export const WHITE: Ramp = [0x6d6a80, 0xbdb9c9, 0xf2f0ea, 0xfffdf6, 0xffffff];
 

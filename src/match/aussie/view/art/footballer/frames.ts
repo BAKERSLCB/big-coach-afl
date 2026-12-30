@@ -13,18 +13,19 @@ import { FRAMES, holding, LOOPS, reel, type FootAnim, type FootPicture } from '.
 import { footballerPose } from './poses';
 
 /** Room for a whole match's worth of pictures and a ceiling on their memory. */
-export const LIMITS = { frames: 8192, bytes: 24 * 1024 * 1024, heads: 200 } as const;
+export const LIMITS = { frames: 12288, bytes: 24 * 1024 * 1024, heads: 200 } as const;
 
 /** New pictures in one frame of the match: for anybody, for somebody who can't wait, and how many frames makes anybody that. */
-export const PAINT = { most: 3, hard: 6, wait: 3 } as const;
+export const PAINT = { most: 2, hard: 3, wait: 3 } as const;
 
 /** Actions somebody else is part of, or that the ball arrives at or leaves from: late, and the two don't meet. */
 const NOW: ReadonlySet<FootAnim> = new Set<FootAnim>([
-  'dropPunt', 'snap', 'handball', 'scoop', 'receive', 'chestMark', 'overheadMark', 'specky', 'fumble', 'ridden', 'fly', 'spoil', 'ruck', 'tackle', 'tackled', 'bringDown', 'bounceDown', 'throwUp', 'goalSignal', 'behindSignal',
+  'dropPunt', 'snap', 'handball', 'scoop', 'receive', 'chestMark', 'overheadMark', 'specky', 'fumble', 'ridden', 'fly', 'spoil', 'ruck', 'tackle', 'tackled', 'bringDown', 'bounceDown', 'throwUp', 'throwIn', 'goalSignal', 'behindSignal',
 ]);
 /** Which actions read which of a picture's extras. The rest are left out of the key, so they can't split it. */
 const TIRES: ReadonlySet<FootAnim> = new Set<FootAnim>(['idle', 'jog', 'walk']);
-const REACHES: ReadonlySet<FootAnim> = new Set<FootAnim>(['receive', 'fumble']);
+const REACHES: ReadonlySet<FootAnim> = new Set<FootAnim>(['receive', 'fumble', 'chestMark']);
+const PUSHES: ReadonlySet<FootAnim> = new Set<FootAnim>(['bodyUp', 'ruck']);
 
 /** A name for everything painted into a man that isn't his pose: the same name, the same art. */
 export function footballerTag(f: Footballer): string {
@@ -39,7 +40,8 @@ export function pictureKey(p: FootPicture, frame = p.frame): string {
   const extra =
     (TIRES.has(anim) && p.tired ? 't' : '') +
     (REACHES.has(anim) && p.reach && p.reach !== 'chest' ? p.reach[0]! : '') +
-    (anim === 'bodyUp' && p.push ? 'p' + p.push : '') +
+    (PUSHES.has(anim) && p.push ? 'p' + p.push : '') +
+    (anim === 'ruck' && p.manner ? 'm' + p.manner : '') +
     ((anim === 'down' || anim === 'getUp') && p.flat ? 'f' : '');
   return `${anim}/${reel(anim, frame)}/${p.view}${p.left ? '<' : '>'}${ball}${p.blink ? 'z' : ''}/${extra}`;
 }

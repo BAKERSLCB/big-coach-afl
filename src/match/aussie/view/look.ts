@@ -3,7 +3,8 @@
 // spot. So a direction on the grass is turned into one of six drawn ways round (three views, each
 // mirrored), with bands he has to leave before he changes, and a man on his own feet comes round one of
 // the six at a time. Pure, and stepped once a tick, so a replay turns him at the same moment.
-import type { Vec } from '../../core/vec';
+import { dist, type Vec } from '../../core/vec';
+import type { AussieSnapshot, ManView } from '../snapshot';
 import type { Facing } from './contracts';
 import { dirOnScreen } from './project';
 
@@ -29,6 +30,18 @@ export function faceToward(d: Vec, was: Facing): Facing {
 
 /** Square to a direction whichever way he was turned before, so it can be known ahead of time. */
 export const squareTo = (d: Vec): Facing => faceToward(d, { view: 'front', left: dirOnScreen(d).x < 0 });
+
+/** A direction on the grass, `a` radians further round. */
+export const turned = (d: Vec, a: number): Vec => ({ x: d.x * Math.cos(a) - d.y * Math.sin(a), y: d.x * Math.sin(a) + d.y * Math.cos(a) });
+
+/** While a man lines up a shot the others do not stand to attention: is this one having a shove and a shuffle with whoever is on him? A second or two at a time. */
+export function jostling(m: ManView, s: AussieSnapshot): boolean {
+  if (!s.shot || s.shot.by === m.id || m.act || m.speed > 0.3 || s.ball.kind !== 'held') return false;
+  const o = s.men.find((x) => x.side !== m.side && !x.act && x.speed <= 0.3 && x.id !== s.shot!.by && dist(x.at, m.at) < 4);
+  // The two of them at the same time.
+  const n = Math.floor(s.tick / 32);
+  return o ? hash(Math.min(m.id, o.id), n, 5) % 3 !== 0 : hash(m.id, n, 5) % 5 === 0;
+}
 
 export const sameFacing = (a: Facing, b: Facing): boolean => a.view === b.view && a.left === b.left;
 

@@ -7,6 +7,7 @@ import type { Act } from '../snapshot';
 import { ANIM, loop, type AnimPick, type Part } from './anim-track';
 import { FRAMES, LIFT } from './art/footballer/picture';
 import { hash, hashName } from './look';
+import { toWorld } from './project';
 
 /** Down and toward the viewer: where a man shows off to. */
 const CAMERA: Vec = { x: 1, y: 0.55 };
@@ -42,7 +43,11 @@ export function celebrating(p: Part, act: Act): AnimPick | null {
   if (act.kind === 'mob') {
     const star = act.with === null ? null : ctx.men[act.with]!;
     if (!star || dist(star.at, t.at) > ON_HIM) return null;
-    return show('mob', loop('mob', ctx.time * TICK_S * ANIM.party + (hash(m.id, 5) % 8)), sub(star.at, t.at), { ball: false });
+    // The ones behind him are up on his back, arms over the top of him.
+    const [me, him] = [toWorld(t.at.x, t.at.y), toWorld(star.at.x, star.at.y)];
+    const f = ctx.time * TICK_S * ANIM.party + (hash(m.id, 5) % 8);
+    const on = him.y - me.y > 3.5 && Math.abs(him.x - me.x) < 10 ? Math.min(1, s / 0.4) * (9 + 0.5 * hop(f)) : 0;
+    return show('mob', loop('mob', f), sub(star.at, t.at), { ball: false, up: on });
   }
   // A second to see it go through, and off he goes.
   if (s < 0.3) return null;

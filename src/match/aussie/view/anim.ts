@@ -17,10 +17,12 @@ import { afterGoal, celebrating } from './anim-party';
 import { ANIM, goalFor, highBall, LOCKED, loop, overShoulder, TAKES, type AnimContext, type AnimPick, type Part, type Reads, type Show, type Track } from './anim-track';
 import { FRAMES, LOOPS, type FootAnim, type FootPicture } from './art/footballer/picture';
 import type { Facing } from './contracts';
-import { hash } from './look';
+import { hash, jostling } from './look';
 
 /** Ticks from one hop to the next for the man on the mark. */
 const HOP = 9;
+/** Ticks it takes to pull up two socks. */
+const SOCKS = 15;
 
 /**
  * What he is doing at `ctx.time`. `beat` is how far round his stride he is by then. Everything is timed
@@ -66,6 +68,8 @@ function choose(p: Part): AnimPick {
       case 'set-walk':
         return t.gait > 0 ? show('walk', p.stride('walk')) : show('idle', p.timed('idle', ANIM.breathe), sub(goalFor(snap, m), m.at));
       case 'set-sight':
+        // Socks first, both of them, whatever the clock says. Then he has a look at it.
+        if (time - act.from < SOCKS && act.hit - act.from > SOCKS) return show('socks', Math.min(FRAMES.socks - 1, Math.floor(((time - act.from) / SOCKS) * FRAMES.socks)), sub(goalFor(snap, m), m.at));
         return show('sight', p.timed('sight', ANIM.sight), sub(goalFor(snap, m), m.at));
       case 'set-run':
         return show('runUp', p.stride('runUp'), sub(goalFor(snap, m), m.at));
@@ -115,6 +119,11 @@ function choose(p: Part): AnimPick {
       }
     }
   }
+  // Standing about after a goal he is still pleased about it.
+  if (t.glad && !act && t.gait === 0) {
+    const still = celebrating(p, t.glad);
+    if (still) return still;
+  }
   return reaching(p) ?? bending(p) ?? afterGoal(p) ?? travel(p);
 }
 
@@ -139,7 +148,7 @@ function travel(p: Part): AnimPick {
   }
   if (t.gait === 0) {
     if (t.calling) return show('onMark', p.timed('onMark', ANIM.arms), eyes);
-    if (readyForIt(m, snap, reads)) return show('crouch', p.timed('crouch', ANIM.ready), eyes);
+    if (readyForIt(m, snap, reads) || jostling(m, snap)) return show('crouch', p.timed('crouch', ANIM.ready), eyes);
     return show(m.tired ? 'spent' : 'idle', p.timed('idle', ANIM.breathe), snap.phase === 'dead' && snap.reason !== 'goal' && snap.tick - snap.phaseAt > 16 ? m.heading : eyes);
   }
   if (t.calling) return show('walk', p.stride('walk'), way);
@@ -151,15 +160,19 @@ function travel(p: Part): AnimPick {
 /** On his toes: round the circle at a bounce, or at the foot of a pack. */
 function readyForIt(m: ManView, s: AussieSnapshot, reads: Reads): boolean {
   if (s.phase === 'bounce' || (s.phase === 'set-up' && s.tick - s.phaseAt > 10)) return dist(m.at, CENTRE) < 9;
+  if (s.phase === 'throw-in') return dist(m.at, s.restart?.kind === 'throw-in' ? s.restart.at : reads.ball) < 9;
   return s.phase === 'play' && s.ball.kind !== 'held' && dist(m.at, highBall(s.ball)?.to ?? reads.ball) < 7;
 }
 
+const BLINKS: ReadonlySet<FootAnim> = new Set<FootAnim>(['idle', 'spent', 'crouch', 'sight', 'onMark', 'gutted']);
+
 /** The picture a pick and a way of facing come to. */
 export function pictureOf(m: Pick<ManView, 'id' | 'tired'>, pick: AnimPick, facing: Facing, time: number): FootPicture {
-  const blink = facing.view !== 'back' && hash(m.id, Math.floor(time / 3)) % 31 === 0;
+  // Only a man standing still is seen to: on the run it would be a picture painted for a fiftieth of a second.
+  const blink = BLINKS.has(pick.anim) && facing.view !== 'back' && hash(m.id, Math.floor(time / 3)) % 31 === 0;
   const legs = pick.anim === 'idle' || pick.anim === 'spent' || pick.anim === 'walk' || pick.anim === 'jog';
   return {
     anim: pick.anim, frame: LOOPS.has(pick.anim) ? loop(pick.anim, pick.frame) : pick.frame, view: facing.view, left: facing.left, ball: pick.ball, tired: legs ? m.tired : 0,
-    ...(pick.reach && { reach: pick.reach }), ...(pick.push !== undefined && { push: pick.push }), ...(blink && { blink: true }),
+    ...(pick.reach && { reach: pick.reach }), ...(pick.push !== undefined && { push: pick.push }), ...(pick.manner && { manner: pick.manner }), ...(pick.flat && { flat: true as const }), ...(blink && { blink: true }),
   };
 }

@@ -22,7 +22,7 @@ const turn = (store: FootballerFrames, on: ReturnType<typeof bare>, f: Footballe
 };
 
 describe('the paint', () => {
-  it('stops at three new pictures a frame, and six when it can’t wait', () => {
+  it('stops at two new pictures a frame, and three when it can’t wait', () => {
     const store = new FootballerFrames();
     const on = men.map(bare);
     store.begin(true);
