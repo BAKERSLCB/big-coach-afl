@@ -42,6 +42,9 @@ export function townOf(name: string): string {
 
 interface Painted { letters: Lettering; k: number; ku: number; mid: number; top: number; ink: number; edge: number }
 const NAME_TALL = 2.7;
+/** The names in the centre square, metres, and the hoop round the circle: from and to. */
+const SQUARE_TALL = 3.8;
+const HOOP = [CIRCLE + 0.4, CIRCLE + 2] as const;
 /** A name across the grass behind the goals. `top`: metres from the goal line to the tops of its letters, back from the camera. */
 function behindGoals(c: ClubPaint, far: boolean): Painted {
   const letters = lettering(townOf(c.name));
@@ -96,6 +99,11 @@ export function turfPainter(cv: VenueCanvas, o: TurfOptions, mask: ShadeMask, be
   const CREST = { tall: 4.6, wide: Math.min(11, (crest.w / crest.h) * 4.6 * 1.15) };
   const crestInk = readable(tone(9), luminance(o.home.main) > luminance(o.home.trim) ? o.home.main : o.home.trim);
   const crestEdge = crestInk === o.home.main ? o.home.trim : o.home.main;
+  // Across the centre square: whose ground it is on the far side, who paid for the paint on the near one.
+  const square = ([[townOf(o.home.name), -11.4], ["KEV'S PIES", 11.4]] as const).map(([text, y]) => {
+    const letters = lettering(text);
+    return { letters, y, wide: Math.min(27, (letters.w / letters.h) * SQUARE_TALL * 1.1) };
+  });
 
   /** Grass on the oval or the run-off: which tone, before the paint. */
   const mown = (x: number, y: number, n: number, m: number, out: number, wx: number, wy: number, blade: number): number => {
@@ -181,6 +189,20 @@ export function turfPainter(cv: VenueCanvas, o: TurfOptions, mask: ShadeMask, be
               if (u < -0.05 || u > 1.05 || q < -0.08 || q > 1.08) continue;
               const s = crest.dist(u * crest.w, q * crest.h);
               if (s < STROKE + 0.42) c = mix(s < STROKE * 1.05 ? crestInk : crestEdge, c, blade > 0.6 ? 0.66 : w > 0.1 ? 0.6 : 0.42);
+            }
+            const from = Math.sqrt((x - CENTRE.x) ** 2 + (y - CENTRE.y) ** 2);
+            if (from > HOOP[0] && from < HOOP[1]) {
+              const rim = Math.min(from - HOOP[0], HOOP[1] - from) < 0.3;
+              c = mix(rim ? crestEdge : crestInk, c, blade > 0.62 ? 0.66 : w > 0.1 ? 0.6 : 0.4);
+            }
+            for (const p of square) {
+              const q = (y - CENTRE.y - p.y) / SQUARE_TALL + 0.5;
+              if (q < -0.08 || q > 1.08) continue;
+              const u = (x - CENTRE.x) / p.wide + 0.5;
+              if (u < -0.03 || u > 1.03) continue;
+              const s = p.letters.dist(u * p.letters.w, q * p.letters.h);
+              if (s < STROKE * 1.05) c = mix(look.line, c, blade > 0.62 ? 0.74 : w > 0.1 ? 0.66 : 0.5);
+              else if (s < STROKE + 0.4) c = mix(crestEdge, c, 0.72);
             }
             if (fifty(x, y)) c = mix(look.line, c, blade > 0.68 ? 0.45 : 0.16);
           } else if (Math.abs(y - CENTRE.y) < HALF_MOUTH + 1 && (x < 0 || x > LENGTH)) {

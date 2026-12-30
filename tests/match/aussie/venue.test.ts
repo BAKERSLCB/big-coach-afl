@@ -11,13 +11,14 @@ import { castAt } from '../../../src/match/aussie/view/venue/cast';
 import { crowdMood } from '../../../src/match/aussie/view/venue/crowd';
 import { feet, hang, walk } from '../../../src/match/aussie/view/venue/fence';
 import { rugs } from '../../../src/match/aussie/view/venue/hill';
-import { CHUNK, OVER_DEPTH, paintVenue, paintVenueSoon } from '../../../src/match/aussie/view/venue/paintVenue';
+import { CHUNK, OVER_DEPTH, paintVenue, paintVenueSoon, venueJobs } from '../../../src/match/aussie/view/venue/paintVenue';
 import { cast } from '../../../src/match/aussie/view/venue/people';
 import { AISLE, AISLES, BOARD, headroom, hillZ, isNear, POSTS, reach, rowY, rowZ, STAND, TOWERS } from '../../../src/match/aussie/view/venue/plan';
-import { postPieces, type Piece } from '../../../src/match/aussie/view/venue/posts';
+import { postPieces, solid, type Piece } from '../../../src/match/aussie/view/venue/posts';
 import { boardKey, boardState, COLS, drawFace, FACE, shortName } from '../../../src/match/aussie/view/venue/scoreboard';
 import { APART, seats } from '../../../src/match/aussie/view/venue/seats';
 import { nearCars } from '../../../src/match/aussie/view/venue/site';
+import { birds, birdSheet, clouds, under } from '../../../src/match/aussie/view/venue/sky';
 import { signText, signWidth } from '../../../src/match/aussie/view/venue/signwriting';
 import { flakes, MOST, type Flake } from '../../../src/match/aussie/view/venue/weather';
 
@@ -63,7 +64,10 @@ describe('the picture of the ground', () => {
     expect(b.map((c) => [c.name, c.x, c.y])).toEqual(a.map((c) => [c.name, c.x, c.y]));
     for (let i = 0; i < a.length; i++) expect(Buffer.compare(Buffer.from(a[i]!.buf.data.buffer), Buffer.from(b[i]!.buf.data.buffer)), a[i]!.name).toBe(0);
     // Small enough jobs that the page keeps answering, and a bar that only goes up.
-    expect(shares.length).toBeGreaterThan(90);
+    let jobs = 0;
+    for (const run = venueJobs(at('fine')); !run.next().done;) jobs++;
+    expect(jobs).toBeGreaterThan(90);
+    expect(shares.length).toBeGreaterThan(5);
     expect(shares.every((s, i) => i === 0 || s >= shares[i - 1]!)).toBe(true);
     expect(shares[shares.length - 1]).toBe(1);
   }, 30_000);
@@ -133,6 +137,42 @@ describe('the posts', () => {
     const h = postPieces(home, away).map((p) => p.buf.h);
     for (const o of [0, 4]) { expect(h[o + 1]).toBe(h[o + 2]); expect(h[o]).toBe(h[o + 3]); expect(h[o + 1]!).toBeGreaterThan(h[o]! * 1.4); }
     expect(POSTS).toHaveLength(8);
+  });
+  it('thin out while the man with the ball is behind one, and only then', () => {
+    const post = POSTS[5]!;
+    const p = toWorld(post.x, post.y);
+    const him = (x: number, ground: number): number => solid(post, { x: p.x + x, ground: p.y + ground, up: 0, half: 13 });
+    expect(him(0, -10)).toBeCloseTo(0.35, 6);
+    expect(him(0, 12)).toBe(1);
+    expect(him(40, -10)).toBe(1);
+    expect(him(0, -140)).toBe(1);
+    // It comes and goes over a few strides, not in a blink: at a run he covers 5 px a tick.
+    for (let x = -40; x < 40; x += 5) expect(Math.abs(him(x + 5, -10) - him(x, -10))).toBeLessThan(0.3);
+  });
+});
+
+describe('over the ground', () => {
+  it('has clouds going by on a fine day, and none that jump into the picture', () => {
+    expect(clouds('rain', 5000, false)).toEqual([]);
+    for (let t = 0; t < 400_000; t += 1000) clouds('fine', t, false).forEach((c, i) => {
+      const n = clouds('fine', t + 1000, false)[i]!;
+      if (n.x < c.x) expect(c.x - 220).toBeGreaterThan(GROUND.x + GROUND.w - 12);
+      else expect(n.x - c.x).toBeLessThan(20);
+    });
+    expect(clouds('fine', 90_000, true)).toEqual(clouds('fine', 0, true));
+  });
+  it('has a mob of birds now and then, the same ones every time, well over their heads', () => {
+    let up = 0;
+    for (let t = 0; t < 260_000; t += 500) {
+      const mob = birds('fine', t, false);
+      expect(mob).toEqual(birds('fine', t, false));
+      if (mob.length) up++;
+      for (const b of mob) { expect(b.up).toBeGreaterThan(80); expect(under(b).x).toBeGreaterThan(b.x); }
+    }
+    expect(up / 520).toBeGreaterThan(0.2);
+    expect(up / 520).toBeLessThan(0.45);
+    expect(birds('fine', 16_000, true)).toEqual([]);
+    expect(new Set(birdSheet().frames.map((f) => f.name)).size).toBe(6);
   });
 });
 

@@ -37,15 +37,19 @@ export const isNear = (x: number, y: number): boolean => (x - CENTRE.x) / (A * A
 
 /** World pixels from the bottom of the oval down to a point on the grass: how tall a thing can stand there without reaching the play. */
 export function headroom(x: number, y: number): number {
-  const q = x - y;
-  // Along one screen column x - y is fixed; the oval's lowest point there solves a quadratic in p = x + y.
+  const at = columnAt(x - y);
+  return at ? (x + y) * PX_Y - at[1] : Infinity;
+}
+/** The top and the bottom of the oval, world pixels, down the screen column where x - y is `q`; null when that column misses it. */
+export function columnAt(q: number): [top: number, bottom: number] | null {
+  // x - y is fixed there, so it solves a quadratic in p = x + y.
   const a = 1 / (4 * A * A) + 1 / (4 * B * B);
   const u = q / 2 - CENTRE.x;
   const v = -q / 2 - CENTRE.y;
   const b = u / (A * A) + v / (B * B);
   const c = (u * u) / (A * A) + (v * v) / (B * B) - 1;
   const d = b * b - 4 * a * c;
-  return d <= 0 ? Infinity : (x + y - (-b + Math.sqrt(d)) / (2 * a)) * PX_Y;
+  return d <= 0 ? null : [((-b - Math.sqrt(d)) / (2 * a)) * PX_Y, ((-b + Math.sqrt(d)) / (2 * a)) * PX_Y];
 }
 
 // ── Paint on the grass ──
@@ -71,8 +75,6 @@ export const LEAN = FENCE + 0.75;
 
 // ── The posts: two tall ones and a shorter one either side, at both ends. ──
 export interface Post { x: number; y: number; tall: boolean; end: 'far' | 'near' }
-export const GOAL_POST_H = 118;
-export const BEHIND_POST_H = 76;
 export const POSTS: readonly Post[] = [0, LENGTH].flatMap((x) => [-1.5, -0.5, 0.5, 1.5].map((k) => ({
   x, y: CENTRE.y + k * POST_GAP, tall: Math.abs(k) < 1, end: x === 0 ? ('far' as const) : ('near' as const),
 })));

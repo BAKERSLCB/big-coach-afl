@@ -2,9 +2,28 @@
 // (art/match/crowd.ts); this reads the game for them: who has just done something, whose people have their
 // heads in their hands, and whether there is a ball up there worth looking at. A pure function of the
 // snapshot and the events so far, so a pause, a seek or a replay finds the same crowd in the same mood.
-import type { CrowdMood } from '../../../../art/match/crowd';
+import { buildCrowdAtlas, crowdShirts, type CrowdMood, type CrowdView } from '../../../../art/match/crowd';
+import { kitFromColors } from '../../../../art/match/kit';
 import { otherSide, type Side } from '../../ground';
 import type { AussieEvent, AussieSnapshot } from '../../snapshot';
+import type { ClubPaint, VenueOptions } from '../contracts';
+import { GRADES, lightAt, tintBuffer } from './light';
+
+type Atlas = ReturnType<typeof buildCrowdAtlas>;
+let kept: { key: string; front?: Atlas; back?: Atlas } = { key: '' };
+const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+/** Everybody in every pose, seen from one side, in these clubs' shirts and this light. The last lot is kept: it is painted with the ground, and wanted when the ground goes up. */
+export function crowdAtlas(o: VenueOptions, view: CrowdView): Atlas {
+  const key = JSON.stringify([o.home, o.away, o.weather]);
+  if (kept.key !== key) kept = { key };
+  const had = kept[view];
+  if (had) return had;
+  const kit = (c: ClubPaint, who: string) => kitFromColors([hex(c.main), hex(c.trim)], who);
+  const atlas = buildCrowdAtlas(crowdShirts(kit(o.home, 'home'), kit(o.away, 'away')), view);
+  const grade = GRADES[o.weather];
+  if (grade) tintBuffer(atlas.buf, lightAt(grade, 50, view === 'front' ? -4 : 80));
+  return (kept[view] = atlas);
+}
 
 /** What a thing is worth to the side that did it, what it costs the other, and how long it lasts in ticks. */
 function worth(e: AussieEvent): { up: number; down: number; ticks: number } | null {

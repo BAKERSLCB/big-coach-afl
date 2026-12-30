@@ -4,9 +4,10 @@
 // page still answering. The clubs and the weather are all it is told: the same fixture is the same picture.
 import { PixelBuffer } from '../../../../art/pixel';
 import type { Chunk, PaintedVenue, VenueOptions } from '../contracts';
-import { GROUND, type Rect } from '../layout';
+import { BEHIND_POST_H, GOAL_POST_H, GROUND, type Rect } from '../layout';
 import { VenueCanvas } from './canvas';
 import { carShade, paintCar } from './cars';
+import { crowdAtlas } from './crowd';
 import { paintFence } from './fence';
 import { fixtureShade, paintBench, paintBenchRoof, paintRoller, paintTower } from './fixtures';
 import { groves, trees } from './gums';
@@ -21,6 +22,7 @@ import { paintSeated, seats } from './seats';
 import { ShadeMask } from './shadows';
 import { farCars, nearCars, parked, roadCars, siteGround } from './site';
 import { paintStand, paintStandRoof, standShade } from './stand';
+import { drawCloud } from './sky';
 import { tiles, turfPainter } from './turf';
 
 /** Texture edge: a bigger one stalls a phone while it uploads. */
@@ -90,7 +92,7 @@ export function* venueJobs(o: VenueOptions): Generator<void, PaintedVenue> {
 
   // Where the sun does not get.
   const mask = new ShadeMask(GROUND, lookOf(weather).sun);
-  for (const p of POSTS) mask.pole(p.x, p.y, p.tall ? 118 : 76, 3);
+  for (const p of POSTS) mask.pole(p.x, p.y, p.tall ? GOAL_POST_H : BEHIND_POST_H, 3);
   standShade(mask); roomsShade(mask); fixtureShade(mask); boardShade(mask);
   for (const c of [...far, ...near, ...road]) carShade(mask, c);
   for (const p of people) if (p.legs === 'stand') { if (lookOf(weather).sun) mask.pole(p.at.x, p.at.y, 34, 5); else mask.blob(p.at.x, p.at.y, 7, 3); }
@@ -173,6 +175,11 @@ export function* venueJobs(o: VenueOptions): Generator<void, PaintedVenue> {
   yield* chunks('back', back, (c) => out.back.push(c));
   yield* chunks('over', over, (c) => out.standing.push({ ...c, depth: OVER_DEPTH }));
   yield* chunks('front', front, (c) => out.front.push(c));
+  crowdAtlas(o, 'front');
+  yield;
+  crowdAtlas(o, 'back');
+  yield;
+  if (weather === 'fine') drawCloud();
   return out;
 }
 
@@ -184,16 +191,21 @@ export function paintVenue(o: VenueOptions): PaintedVenue {
 /** How many jobs there are, near enough, for a loading bar: some weather is a coat of light over the lot. */
 const JOBS = { fine: 174, dusk: 222, rain: 222 } as const;
 
-/** The same, letting go of the page between jobs. `onShare`: how far through, 0 to 1. */
+/** How long it works before it lets the page have a turn, ms. Every turn costs a whole picture of the curtain, so a turn after each small job is most of the wait. */
+const STINT = 26;
+
+/** The same, letting go of the page every stint. `onShare`: how far through, 0 to 1. */
 export async function paintVenueSoon(o: VenueOptions, onShare: (share: number) => void): Promise<PaintedVenue> {
   const jobs = venueJobs(o);
   // A message to ourselves: the page gets its turn, without the wait a timer adds each time.
   const { port1, port2 } = new MessageChannel();
   const breath = (): Promise<void> => new Promise((next) => { port1.onmessage = () => { next(); }; port2.postMessage(0); });
-  for (let n = 0; ; n++) {
+  for (let n = 0, began = performance.now(); ; n++) {
     const step = jobs.next();
     if (step.done) { port1.close(); onShare(1); return step.value; }
+    if (performance.now() - began < STINT) continue;
     onShare(Math.min(0.99, n / JOBS[o.weather]));
     await breath();
+    began = performance.now();
   }
 }

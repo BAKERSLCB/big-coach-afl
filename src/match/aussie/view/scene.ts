@@ -18,12 +18,12 @@ import {
   type Footballer, type Worn,
 } from './art/footballer';
 import { Camera } from './camera';
-import { DEPTH, UMPIRES, type AnchorsOf, type AussieSceneApi, type AussieSceneData, type ClubPaint, type PaintedVenue, type StageBody, type VenueLayer, type VenueOptions } from './contracts';
+import { DEPTH, UMPIRES, type AnchorsOf, type AussieSceneApi, type AussieSceneData, type ClubPaint, type PaintedVenue, type StageBody, type VenueOptions } from './contracts';
 import { aussieLayout, FIGURE_HALF, FIGURE_PX, snapPx, type AussieLayout, type Insets, type Point, type Rect } from './layout';
 import { Marks } from './marks';
 import { Director } from './moment';
 import { Stage } from './stage';
-import { addVenue, paintVenueSoon } from './venue';
+import { addVenue, paintVenueSoon, type Ground } from './venue';
 
 export const AUSSIE_SCENE_KEY = 'AussieLab';
 
@@ -103,7 +103,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   window: Rect = { x: 0, y: 0, w: 1, h: 1 };
   private from!: AussieSceneData;
   private director!: Director;
-  private venue: VenueLayer | null = null;
+  private venue: Ground | null = null;
   private marks!: Marks;
   private men: Footballer[] = [];
   private bodies: Body[] = [];
@@ -285,6 +285,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     this.aim(alpha, way.lean, way.at, way.shake);
     this.venue.update(s, time * TICK_MS, this.calm, r.history);
     this.marks.draw(s, this.stage, time, this.layout, this.window, this.from.covered(), r.history);
+    this.venue.uncover(this.subject());
     this.drawMen(s, jumped || !r.playing);
     this.drawBall();
     this.cost += (performance.now() - began - this.cost) * 0.05;
@@ -296,6 +297,13 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     this.window = { x: snapPx(l, w.x), y: snapPx(l, w.y), w: w.w, h: w.h };
     // The jolt is the glass's, not the camera's: nothing that is worked out from the window feels it.
     this.cameras.main.setZoom(l.zoom * (1 + lean)).setScroll(snapPx(l, this.window.x + shake.x / l.artPx), snapPx(l, this.window.y + shake.y / l.artPx));
+  }
+
+  /** Who has it in the picture, or the ball on its own. */
+  private subject(): { x: number; ground: number; up: number; half: number } {
+    const { ball, bodies } = this.stage;
+    const by = ball.by < 0 ? null : bodies.find((b) => b.id === ball.by);
+    return by ? { x: by.x, ground: by.ground, up: by.up, half: FIGURE_HALF } : { x: ball.x, ground: ball.ground, up: ball.height, half: BALL_CELL * FOOTBALLER_SCALE * 0.5 };
   }
 
   private drawMen(s: AussieSnapshot, all: boolean): void {

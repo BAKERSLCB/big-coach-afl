@@ -45,7 +45,7 @@ export function boardState(s: AussieSnapshot, past: readonly AussieEvent[]): Boa
     if (age < HEARS) score[e.side][plate] = Math.max(0, score[e.side][plate] - 1);
     else off = { side: e.side, plate };
   }
-  const strip = s.finished || s.phase === 'over' ? 'FULL TIME' : s.clock ? `Q${s.clock.quarter}  ${clock(s.clock.left)}` : s.passage ? `PASSAGE ${s.passage.n} OF ${s.passage.of}` : 'HOME OF THE HOT PIE';
+  const strip = s.finished || s.phase === 'over' ? 'FULL TIME' : s.clock ? `${s.clock.quarters > 1 ? `Q${s.clock.quarter}  ` : 'TO GO  '}${clock(s.clock.left)}` : s.passage ? `PASSAGE ${s.passage.n} OF ${s.passage.of}` : 'HOME OF THE HOT PIE';
   return { score, off, strip };
 }
 export const boardKey = (b: BoardState): string => `${b.score.home.goals}.${b.score.home.behinds}-${b.score.away.goals}.${b.score.away.behinds}-${b.off?.side ?? ''}${b.off?.plate ?? ''}-${b.strip}`;

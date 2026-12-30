@@ -15,7 +15,7 @@ import type { Kit, TeamSheet } from '../sheets';
 import { goingTo, type AussieEvent, type AussieSnapshot } from '../snapshot';
 import { DEPTH, type Puff, type StageApi } from './contracts';
 import { chipUnit, edgeChip, paintChip, turnOf } from './edge';
-import { snapPx, type AussieLayout, type Point, type Rect } from './layout';
+import { GOAL_POST_H, snapPx, type AussieLayout, type Point, type Rect } from './layout';
 import { dirOnScreen, PX_X, toField, toWorld } from './project';
 
 const FINE = 2;
@@ -35,8 +35,10 @@ export const MARK = {
   shotFrom: 0.66,
   /** A man this near the drop is under it, metres. */
   there: 2.6,
+  /** Off the ground by this much, world px, a man has not landed. */
+  aloft: 3,
   /** How high a set shot is drawn passing between the posts, and how many dots it takes to get there. */
-  goalUp: 52, arcDots: 17,
+  goalUp: GOAL_POST_H * 0.44, arcDots: 17,
   /** How long what comes up off the grass takes to settle. */
   dust: 0.62, turf: 0.7, thump: 0.3,
 } as const;
@@ -179,7 +181,7 @@ function head(turn: number, colour: number, o: { at: number; long: number; half:
 /** A line one texel wide round whatever is painted. */
 function rim(b: PixelBuffer, colour: number, alpha = 1): void {
   const on: number[] = [];
-  const full = (x: number, y: number): boolean => b.get(x, y).alpha > 0;
+  const full = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < b.w && y < b.h && b.data[(y * b.w + x) * 4 + 3]! > 0;
   for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (!full(x, y) && (full(x - 1, y) || full(x + 1, y) || full(x, y - 1) || full(x, y + 1))) on.push(x, y);
   for (let i = 0; i < on.length; i += 2) b.set(on[i]!, on[i + 1]!, colour, alpha);
 }
@@ -287,7 +289,7 @@ export class Marks {
   draw(s: AussieSnapshot, stage: StageApi, time: number, l: AussieLayout, window: Rect, covered: number, history: readonly AussieEvent[]): void {
     this.l = l;
     this.used = 0;
-    const live = s.phase === 'play' || s.phase === 'bounce' || s.phase === 'ball-up' || s.phase === 'throw-in' || s.phase === 'kick-in';
+    const live = s.phase === 'play' || s.phase === 'bounce' || s.phase === 'ball-up' || s.phase === 'throw-in' || s.phase === 'kick-in' || s.phase === 'free';
     const target = live ? meantFor(s) : null;
     if (live) {
       this.holder(s, stage, time, history);
@@ -312,7 +314,9 @@ export class Marks {
     const b = s.ball;
     if (b.kind === 'held') {
       const at = stage.bodies[b.by]!;
-      const { side } = s.men[b.by]!;
+      const { side, act } = s.men[b.by]!;
+      // Up on somebody's back, the grass under him is under the other man, who has not got it. It is marked when he is down.
+      if (act?.kind === 'grab' && at.up > MARK.aloft) return;
       // It closes on him as he gets it.
       let i = history.length - 1;
       while (i >= 0 && !GOT.has(history[i]!.kind)) i--;
@@ -320,7 +324,7 @@ export class Marks {
       if (age < 0.22 && !this.calm) this.put(`ring${ringWidth(76 - 40 * smooth(age / 0.22))}`, at.x, at.ground, DEPTH.ring - 1, 0.9);
       this.put(`${side}-man`, at.x, at.ground, DEPTH.ring);
       this.put(`${side}-way${s.attack[side]}`, at.x, at.ground, DEPTH.ring);
-    } else if (b.kind === 'loose' || b.what === 'spill') {
+    } else if (stage.ball.visible && (b.kind === 'loose' || b.what === 'spill')) {
       const breath = this.calm ? 0.5 : 0.5 + 0.5 * Math.sin((time * TICK_S * 2 * Math.PI) / MARK.pulse);
       this.put(`ring${ringWidth(27 + 9 * breath)}`, stage.ball.x, stage.ball.ground, DEPTH.ring, 0.95);
     }

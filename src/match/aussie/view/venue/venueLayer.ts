@@ -4,21 +4,21 @@
 // match's clock and the snapshot, so a pause holds it all still and a seek finds it as it was.
 import Phaser from 'phaser';
 import { drawGlow } from '../../../../art/match/atmosphere';
-import { buildCrowdAtlas, CAST, crowdFrameName, crowdPose, crowdShirts, fanSpot, flagFrameName, flagSpot, flipForSeat, memberForSeat, poseLift, POSE_FRAME, shirtForSeat, shirtSide, type CrowdMood } from '../../../../art/match/crowd';
+import { CAST, crowdFrameName, crowdPose, fanSpot, flagFrameName, flagSpot, flipForSeat, memberForSeat, poseLift, POSE_FRAME, shirtForSeat, shirtSide, type CrowdMood } from '../../../../art/match/crowd';
 import { FAN_PX } from '../../../../art/match/fans';
-import { kitFromColors } from '../../../../art/match/kit';
 import { PixelBuffer, toTexture } from '../../../../art/pixel';
 import { fineBlitter } from '../../../../scenes/fineBlitter';
 import type { AussieEvent } from '../../snapshot';
-import { DEPTH, type ClubPaint, type PaintedVenue, type VenueLayer, type VenueOptions } from '../contracts';
+import { DEPTH, type PaintedVenue, type VenueLayer, type VenueOptions } from '../contracts';
 import { castAt, type Turn } from './cast';
-import { crowdMood, MEMORY } from './crowd';
+import { crowdAtlas, crowdMood, MEMORY } from './crowd';
 import { GRADES, lightAt, tintBuffer } from './light';
-import { lampAt, TOWERS } from './plan';
+import { lampAt, POSTS, TOWERS } from './plan';
 import { cast, CELL } from './people';
-import type { Piece } from './posts';
+import { solid, type Piece, type Subject } from './posts';
 import { boardKey, boardState, drawFace, FACE, faceAt } from './scoreboard';
 import { seats, type Seat } from './seats';
+import { birds, birdSheet, CLOUD_ALPHA, clouds, drawCloud, under } from './sky';
 import { flakeAtlas, flakes, MOST, type Flake } from './weather';
 
 /** Real milliseconds to a beat of the crowd. */
@@ -26,8 +26,13 @@ const BEAT = 130;
 interface Frame { name: string; x: number; y: number; w: number; h: number }
 interface Fan { seat: Seat; member: number; side: 'home' | 'away' | null; bob: Phaser.GameObjects.Bob; y: number; frame: number; flag: Phaser.GameObjects.Bob | null; flagY: number }
 
+/** The ground, and what the scene tells it besides the match. */
+export interface Ground extends VenueLayer {
+  /** Who is being watched, as drawn this frame: a post he is behind goes thin while he is. */
+  uncover(at: Subject): void;
+}
+
 let serial = 0;
-const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
 /** Who is in a seat: his own number says, unless he is on the bench with his top on. */
 export function memberOf(s: Seat): { member: number; side: 'home' | 'away' | null } {
@@ -36,7 +41,7 @@ export function memberOf(s: Seat): { member: number; side: 'home' | 'away' | nul
   return { member: wear[Math.floor(s.r * wear.length)]!, side: shirtSide(s.shirt) };
 }
 
-export function addVenue(scene: Phaser.Scene, o: VenueOptions & { painted: PaintedVenue }): VenueLayer {
+export function addVenue(scene: Phaser.Scene, o: VenueOptions & { painted: PaintedVenue }): Ground {
   const id = ++serial;
   const keys: string[] = [];
   const objects: Phaser.GameObjects.GameObject[] = [];
@@ -58,10 +63,13 @@ export function addVenue(scene: Phaser.Scene, o: VenueOptions & { painted: Paint
   for (const c of o.painted.back) image(c.x, c.y, texture(c.name, c.buf), DEPTH.ground);
   for (const c of o.painted.front) image(c.x, c.y, texture(c.name, c.buf), DEPTH.front);
   const shared = new Map<PixelBuffer, string>();
+  const sticks: Phaser.GameObjects.Image[] = [];
   for (const c of o.painted.standing as readonly Piece[]) {
     let key = shared.get(c.buf);
     if (!key) shared.set(c.buf, (key = texture(c.name, c.buf)));
-    image(c.x, c.y, key, c.depth).setScale(1 / (c.fine ?? 1));
+    const g = image(c.x, c.y, key, c.depth).setScale(1 / (c.fine ?? 1));
+    // They come first, in the order they were planted (postPieces).
+    if (sticks.length < POSTS.length) sticks.push(g);
   }
 
   // ── The lamps ──
@@ -74,13 +82,10 @@ export function addVenue(scene: Phaser.Scene, o: VenueOptions & { painted: Paint
   });
 
   // ── The crowd: one atlas a side, one batch of quads each ──
-  const kit = (c: ClubPaint, who: string) => kitFromColors([hex(c.main), hex(c.trim)], who);
-  const shirts = crowdShirts(kit(o.home, 'home'), kit(o.away, 'away'));
   const fans: Fan[] = [];
   const all = seats(o.home, o.away).sort((a, b) => a.y - b.y || a.x - b.x);
   for (const view of ['front', 'back'] as const) {
-    const atlas = buildCrowdAtlas(shirts, view);
-    lit(atlas.buf, 50, view === 'front' ? -4 : 80);
+    const atlas = crowdAtlas(o, view);
     const blit = own(fineBlitter(scene, texture(`crowd-${view}`, atlas.buf, atlas.frames), FAN_PX).setDepth(view === 'front' ? DEPTH.crowdBack : DEPTH.crowdFront));
     for (const seat of all) {
       if (seat.view !== view) continue;
@@ -127,6 +132,11 @@ export function addVenue(scene: Phaser.Scene, o: VenueOptions & { painted: Paint
   const air = wet ? own(scene.add.blitter(0, 0, texture('sky', sky.buf, sky.frames)).setDepth(DEPTH.weather)) : null;
   const drops = air ? Array.from({ length: MOST }, () => { const b = air.create(0, 0, 'splash'); b.setVisible(false); return b; }) : [];
   const inAir: Flake[] = [];
+  const shade = clouds(o.weather, 0, true).length ? texture('cloud', drawCloud()) : '';
+  const shades = clouds(o.weather, 0, true).map(() => own(scene.add.image(0, 0, shade).setDepth(DEPTH.marks - 1).setAlpha(CLOUD_ALPHA)));
+  const flock = birdSheet();
+  const birdKey = texture('birds', flock.buf, flock.frames);
+  const mob: { bird: Phaser.GameObjects.Image; under: Phaser.GameObjects.Image }[] = [];
 
   // ── Each frame ──
   let kept: AussieEvent[] = [];
@@ -196,7 +206,26 @@ export function addVenue(scene: Phaser.Scene, o: VenueOptions & { painted: Paint
           d.setAlpha(f.alpha);
         });
       }
+      const sky = clouds(o.weather, time, calm);
+      shades.forEach((g, i) => g.setPosition(Math.round(sky[i]!.x), Math.round(sky[i]!.y)).setFlipX(sky[i]!.flip));
+      const up = birds(o.weather, time, calm);
+      for (let i = 0; i < Math.max(up.length, mob.length); i++) {
+        const b = up[i];
+        const g = (mob[i] ??= {
+          bird: own(scene.add.image(0, 0, birdKey, 'bird1').setScale(0.5).setDepth(DEPTH.weather - 1)),
+          under: own(scene.add.image(0, 0, birdKey, 'under1').setScale(0.5).setDepth(DEPTH.shadow - 1).setAlpha(0.32)),
+        });
+        g.bird.setVisible(!!b);
+        g.under.setVisible(!!b);
+        if (!b) continue;
+        g.bird.setPosition(b.x, b.ground - b.up).setFrame(`bird${b.wing}`).setFlipX(b.flip);
+        const u = under(b);
+        g.under.setPosition(u.x, u.y).setFrame(`under${b.wing}`).setFlipX(b.flip);
+      }
       if (!calm) glows.forEach((g, i) => g.setAlpha(shine(Math.sin(time / 900 + i * 2))));
+    },
+    uncover(at) {
+      sticks.forEach((g, i) => g.setAlpha(solid(POSTS[i]!, at)));
     },
     destroy() {
       for (const g of objects) g.destroy();
