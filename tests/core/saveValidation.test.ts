@@ -4,8 +4,7 @@ import { createNewGame, getState, SAVE_GAME, SAVE_VERSION, type GameState } from
 import { GRID_H, GRID_W } from '../../src/config';
 import { isCardWeek, isPlayer, isPlayerStats, isPlacedFacility, REPAIR_NOTICE, validateInput } from '../../src/core/saveValidation';
 import { __setStorage, __unlockSaves, exportRecoverySaves, getSlotSummaries, importSave, installImportedSave, loadSlot, migrateState, setActiveSlot, writeSlot } from '../../src/core/save';
-import { initLeague } from '../../src/systems/fixtures';
-import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
+import { savedCareer } from '../helpers/savedCareer';
 import { resolveLineup } from '../../src/systems/lineup';
 import { preparePack, selectPack } from '../../src/content';
 import { setCareerNamespace, type StorageLike } from '../../src/core/storage/local';
@@ -41,11 +40,11 @@ describe('focused boundary validators', () => {
   it.each([
     { id: '' }, { name: 4 }, { age: NaN }, { age: 20.5 }, { position: 'quarterback' }, { morale: 101 }, { injuryRisk: Infinity }, { injuredWeeks: -1 }, { suspendedWeeks: '0' }, { wage: -1 }, { contractWeeks: null }, { junior: 1 }, { departed: 'no' }, { joinedSeason: 0 }, { career: {} }, { seasonStats: { games: 0, tries: 0, tackles: 0, lineBreaks: 0, season: Infinity } }, { traits: [{ id: 'unknown', level: 1 }] }, { traits: [{ id: 'finisher', level: 4 }] }, { traits: [{ id: 'finisher', level: 1 }, { id: 'finisher', level: 2 }] },
   ])('refuses malformed player field %j in every roster', patch => {
-    const s = fresh(); initLeague(s);
-    for (const roster of [getState().squad, getState().freeAgents, getState().league.clubs.find(c => c.squad)!.squad!]) {
+    const s = savedCareer('au-active');
+    for (const roster of [s.squad, s.freeAgents, s.league.clubs.find(c => c.squad)!.squad!]) {
       const before = roster[0]!;
       roster[0] = { ...before, ...patch } as typeof before;
-      expect(migrateState(getState())).toMatchObject({ ok: false, outcome: 'unrecoverable' });
+      expect(migrateState(s)).toMatchObject({ ok: false, outcome: 'unrecoverable' });
       roster[0] = before;
     }
   });
@@ -134,8 +133,7 @@ describe('preservation gates', () => {
     const raw = damaged(); bytes.set(slotKey(1), raw);
     const result = loadSlot(); expect(result).toMatchObject({ status: 'ok', outcome: 'repaired' });
     expect(exportRecoverySaves(1)).toContain(raw); expect(bytes.get(slotKey(1))).toBe(raw);
-    // A round-based career is Classic, so the player's slot list shows the slot empty (#819).
-    expect(getSlotSummaries()[0]).toEqual({ slot: 1, status: 'empty' });
+    expect(getSlotSummaries()[0]).toMatchObject({ slot: 1, status: 'ok', clubName: 'Boundary', message: REPAIR_NOTICE });
     if (result.status === 'ok') expect(result.repairs[0]?.notification).toBe(REPAIR_NOTICE);
     if (result.status === 'ok') expect(writeSlot(1, result.state, raw)).toBe(true);
     expect(JSON.parse(bytes.get(slotKey(1))!).lineup.captain).toBe(null);
@@ -150,12 +148,12 @@ describe('preservation gates', () => {
     expect(installImportedSave(incoming, 2).ok).toBe(false);
     expect(bytes.get(slotKey(1))).toBe(incoming); expect(bytes.get(slotKey(2))).toBe(destination); expect(bytes.get(liveMatchKey(2))).toBe('live');
   });
-  it('refuses a repaired Classic import before writing anything (#819)', () => {
+  it('keeps the incoming file and the save it replaces when a repaired import lands', () => {
     const incoming = damaged(); const destination = JSON.stringify(fresh()); bytes.set(slotKey(1), destination);
     expect(importSave(incoming)).toMatchObject({ ok: true, outcome: 'repaired' });
-    expect(installImportedSave(incoming, 1)).toEqual({ ok: false, message: CLASSIC_RETIRED_TEXT });
-    expect(exportRecoverySaves(1)).toEqual([]);
-    expect(bytes.get(slotKey(1))).toBe(destination);
+    expect(installImportedSave(incoming, 1)).toMatchObject({ ok: true, outcome: 'repaired' });
+    expect(exportRecoverySaves(1)).toEqual(expect.arrayContaining([incoming, destination]));
+    expect(JSON.parse(bytes.get(slotKey(1))!).lineup.captain).toBe(null);
   });
   it('invalid imports leave the existing destination and live match byte-for-byte intact', () => {
     const destination = JSON.stringify(fresh()); bytes.set(slotKey(1), destination); bytes.set(liveMatchKey(1), 'live');
@@ -235,9 +233,8 @@ it('does not install a repaired import when retaining its occupied destination f
     if (key === recoveryKey(1) && (JSON.parse(value) as string[]).includes(destination)) throw new Error('destination backup failed');
     set(key, value);
   };
-  // A round-based career is Classic: refused on import before anything is written (#819).
-  expect(installImportedSave(incoming, 1)).toEqual({ ok: false, message: CLASSIC_RETIRED_TEXT });
-  expect(exportRecoverySaves(1)).toEqual([]);
+  expect(installImportedSave(incoming, 1)).toEqual({ ok: false, message: 'Could not preserve originals. Import was not installed.' });
+  expect(exportRecoverySaves(1)).toEqual([incoming]);
   expect(bytes.get(slotKey(1))).toBe(destination); expect(bytes.get(liveMatchKey(1))).toBe('existing live');
 });
 
@@ -328,7 +325,6 @@ describe('card week (#846)', () => {
 
   it('rejects a card week on a career that is not a League career', async () => {
     const s = await league();
-    const classic = { ...fresh(), cardWeek: s.cardWeek };
-    expect(validateInput(classic as never)).toBe('Invalid save data: card week.');
+    expect(validateInput({ ...fresh(), cardWeek: s.cardWeek } as never)).toBe('Invalid save data: card week.');
   });
 });

@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../src/core/events';
 import {
-  __flushSaveMeta, __setStorage, __unlockSaves, exportOriginalSave, exportSave, getSlotSummaries, importIntoSlotForPlayer, importSave,
+  __flushSaveMeta, __setStorage, __unlockSaves, exportOriginalSave, exportSave, getSlotSummaries, importIntoSlot, importSave,
   installImportedSave, isOtherGameSave, loadCareer, loadSlot, migrateState, MIGRATIONS, OTHER_GAME_TEXT, save, setActiveSlot, writeSlot,
 } from '../../src/core/save';
 import { SAVE_GAME, SAVE_VERSION, type GameState } from '../../src/core/state';
@@ -70,7 +70,7 @@ describe('a career from another Big Coach game', () => {
     const before = new Map(storage.map);
     const notes: string[] = [];
     bus.on('ui:notify', n => { notes.push(n.text); });
-    expect(await importIntoSlotForPlayer(leagueGameSave(career), 1)).toBeNull();
+    expect(importIntoSlot(leagueGameSave(career), 1)).toBeNull();
     expect(notes).toEqual([OTHER_GAME_TEXT]);
     expect(storage.map).toEqual(before);
   });

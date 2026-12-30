@@ -7,17 +7,9 @@ import { stubLocalStorage } from '../commercial/memStorage';
 import { StubNode, stubDocument } from './stubDom';
 import { TITLE_CSS, loadingTip, showLeagueLoading, showTitleFlow, type TitleChoice } from '../../src/ui/title';
 import { GROUND_MAX, NAME_MAX } from '../../src/data/names';
-import { listRetiredClassicSaves, loadCareer, SAVE_KEY, slotKey, writeSlot } from '../../src/core/save';
+import { loadCareer, SAVE_KEY, slotKey, writeSlot } from '../../src/core/save';
 import { createNewGame, type GameState } from '../../src/core/state';
-import { initLeague } from '../../src/systems/fixtures';
-
-function classicCareer(name: string, seed: number): GameState {
-  const state = createNewGame(name, seed);
-  state.league = initLeague(state);
-  return state;
-}
 import { bus } from '../../src/core/events';
-import { CLASSIC_RETIRED_TEXT } from '../../src/core/classicSave';
 import { leagueSlotState } from '../helpers/leagueSlot';
 import * as board from '../../src/systems/board';
 import { __setLabs, setExperiment } from '../../src/labs/flags';
@@ -411,35 +403,6 @@ describe('League setup destination', () => {
     expect(localStorage.getItem(slotKey(1))).toBeNull();
   });
 
-  it('shows a Classic save as an empty slot, says so once, deletes nothing, and a League career replaces it', async () => {
-    writeSlot(1, classicCareer('Classic Club', 54));
-    const classic = localStorage.getItem(slotKey(1))!;
-    const league = await leagueSlotState('League Club');
-    writeSlot(2, league);
-    const kept = localStorage.getItem(slotKey(2));
-    const said: string[] = [];
-    bus.on('ui:notify', (e) => { said.push(e.text); });
-    const root = new StubNode('div');
-    const choice = showTitleFlow(root as unknown as HTMLElement);
-    expect(said).toEqual([CLASSIC_RETIRED_TEXT]);
-    expect(localStorage.getItem(slotKey(1))).toBe(classic);
-    expect(localStorage.getItem(slotKey(2))).toBe(kept);
-    expect(root.querySelector('[data-nrl-continue-1]')).toBeNull();
-    expect(root.querySelector('[data-nrl-slot-1]')!.getAttribute('data-empty')).toBe('');
-    expect(root.querySelector('[data-nrl-continue-2]')).not.toBeNull();
-    const again = new StubNode('div');
-    void showTitleFlow(again as unknown as HTMLElement);
-    expect(said).toEqual([CLASSIC_RETIRED_TEXT]);
-    // New club on the Classic slot: no Start over prompt, as for an empty slot, and the
-    // League career is written over exactly those Classic bytes.
-    root.querySelector('[data-nrl-new-1]')!.click();
-    await vi.dynamicImportSettled();
-    root.querySelector('[data-nrl-start]')!.click();
-    expect(root.querySelector('[data-nrl-start-confirm]')).toBeNull();
-    expect(await choice).toMatchObject({ mode: 'new', careerMode: 'league', destination: { slot: 1, expectedOriginal: classic } });
-    expect(localStorage.getItem(slotKey(1))).toBe(classic);
-  });
-
   it('returns failed starts to the slot list even if all slots remain empty', () => {
     const root = new StubNode('div');
     const said: { text: string; kind: string }[] = [];
@@ -481,7 +444,6 @@ describe('single new club form', () => {
     expect(gold.getAttribute('aria-label')).toBe('Secondary Gold, too close to your main colour');
     expect(root.querySelector('[data-nrl-secondary="#1a1a2e"]')!.getAttribute('aria-label')).toBe('Secondary Navy-black');
   });
-
 });
 
 describe('the save slots (SuperCOOKED 11)', () => {
@@ -656,60 +618,6 @@ describe('Settings on the title', () => {
     expect(root.querySelector('[data-nrl-settings]')).toBe(settings);
     await Promise.resolve();
     expect(finished).not.toHaveBeenCalled();
-  });
-
-  it.each(['Cancel', 'Close'])('keeps a retired save after %s while its deletion waits for a lock', async action => {
-    writeSlot(1, classicCareer('Classic Club', 54));
-    const host = getRoot();
-    const root = host as unknown as StubNode;
-    void showTitleFlow(host);
-    root.querySelector('[data-nrl-settings]')!.click();
-    await vi.dynamicImportSettled();
-    const row = root.querySelector('.nrl-retired-save')!;
-    const click = (label: string) => row.all().find(node => node.tagName === 'BUTTON' && node.textContent === label)!.click();
-    let grant!: () => void;
-    let released!: Promise<unknown>;
-    vi.stubGlobal('navigator', { locks: {
-      request: (_key: string, _opts: LockOptions, callback: (lock: object) => unknown) => {
-        released = new Promise(resolve => { grant = () => resolve(callback({})); });
-        return released;
-      },
-    } });
-    click('Delete');
-    click('Delete permanently');
-    if (action === 'Cancel') click('Cancel');
-    else closeModal();
-    grant();
-    await released;
-    expect(listRetiredClassicSaves().map(save => save.clubName)).toEqual(['Classic Club']);
-    expect(localStorage.getItem(slotKey(1))).toBeTruthy();
-  });
-
-  it('exports the exact retired save from Settings after a League career takes its slot', async () => {
-    writeSlot(1, classicCareer('Classic Club', 54));
-    const classic = localStorage.getItem(slotKey(1));
-    const host = getRoot();
-    const root = host as unknown as StubNode;
-    const choice = showTitleFlow(host);
-    root.querySelector('[data-nrl-new-1]')!.click();
-    await vi.dynamicImportSettled();
-    root.querySelector('[data-nrl-start]')!.click();
-    const start = await choice;
-    if (start.mode !== 'new') throw new Error('No new career selected');
-    expect((await startLeagueCareer({ clubName: 'League Club', seed: 54 }, start.destination)).ok).toBe(true);
-    void showTitleFlow(host);
-    root.querySelector('[data-nrl-settings]')!.click();
-    await vi.dynamicImportSettled();
-    const row = root.querySelector('.nrl-retired-save')!;
-    expect(row.textContent).toContain('Classic Club');
-    const createUrl = vi.spyOn(URL, 'createObjectURL');
-    try {
-      row.all().find((node) => node.tagName === 'BUTTON' && node.textContent === 'Export')!.click();
-      const [blob] = createUrl.mock.calls[0]!;
-      expect(await (blob as Blob).text()).toBe(classic);
-    } finally {
-      createUrl.mockRestore();
-    }
   });
 
   it('uses the legacy preset and shortcut only through Developer settings, keeping the club form', async () => {

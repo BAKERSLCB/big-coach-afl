@@ -15,7 +15,7 @@ import { IndividualChallengeScene, bindIndividualChallengeGame } from './scenes/
 import { bus, type Events } from './core/events';
 import { getState, loadState, setState, stateInstallation, type GameState } from './core/state';
 import {
-  captureSlot, classicSlots, enableAutosave, firstRunSlotSummaries, getActiveSlot, hasSave, loadCareer, save, setActiveSlot, slotHasLeagueData, writeSlot,
+  captureSlot, enableAutosave, getActiveSlot, getSlotSummaries, hasSave, loadCareer, save, setActiveSlot, writeSlot,
 } from './core/save';
 import { openRogueliteOpening } from './ui/screens/rogueliteOpening';
 import { showLeagueLoading, showPlaytestRetry, showTitleFlow, type TitleChoice } from './ui/title';
@@ -40,7 +40,7 @@ import { activeScreen, button, closeModal, closeScreen, dialogOpen } from './ui/
 import { showAssignmentRecovery } from './ui/assignmentRecovery';
 import { initToasts } from './ui/toasts';
 import { noticeSettled } from './systems/noticeSubjects';
-import { getCurrentFixture, initLeague } from './systems/fixtures';
+import { getCurrentFixture } from './systems/fixtures';
 import { registerGameSystems } from './systems/registerGameSystems';
 import { playersWithSpendablePoints } from './systems/training';
 import { playerMatchPending } from './systems/matchday';
@@ -222,8 +222,7 @@ async function boot(): Promise<void> {
   syncDevMarker();
   // #362: the careers already here before the first commercial run keep the full game.
   // A playtest career's slots are not those careers, so it records nothing.
-  // A Classic career reads as an empty slot (#819), but the first-run record keeps what main records.
-  if (commercialEnabled() && !playtest) recordFirstRun(firstRunSlotSummaries());
+  if (commercialEnabled() && !playtest) recordFirstRun(getSlotSummaries());
   if (playtest) {
     setActiveSlot(1);
     if (slotWriterLocksSupported()) {
@@ -234,9 +233,8 @@ async function boot(): Promise<void> {
         return;
       }
     }
-    // Its save gone (site data cleared), or only a Classic career there (#819, which reads
-    // as empty and is overwritten by the new League career): build a League career.
-    if (!hasSave(1) || (classicSlots().includes(1) && !slotHasLeagueData(1))) playtest.fresh = true;
+    // Its save gone (site data cleared): build a League career.
+    if (!hasSave(1)) playtest.fresh = true;
   }
   // The private sound check and launch buttons need the same context. By
   // the time the career and Phaser are ready, the trusted tap has ended.
@@ -344,7 +342,6 @@ async function boot(): Promise<void> {
     choice = await showTitleFlow(uiRoot, failure);
   }
   loading.grounds();
-  if (getState().league.clubs.length === 0) initLeague(getState(), choice.colors);
   if (playtest?.fresh) {
     // The preset through the game's own routes; a reload from here resumes it, not a new one.
     const problems = shortRun ? [] : applyPlaytestPreset();

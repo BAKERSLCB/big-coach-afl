@@ -7,7 +7,7 @@ import { activePack, preparePack, selectPack } from '../content';
 import { withSlotWriter } from '../core/storage/writerSession';
 import { PROLOGUE_KEY } from '../core/storageKeys';
 import { reserveClub, type Prologue } from '../prologue/session';
-import { captureSlot, CLASSIC_ARCHIVE_UNCONFIRMED, getActiveSlot, getSlotSummaries, prepareClassicReplacement, writeSlot } from '../core/save';
+import { captureSlot, getActiveSlot, getSlotSummaries, writeSlot } from '../core/save';
 import { buildNewGameState, getState, loadState, newCardWeek, stateInstallation, type GameState, type NewGameOptions } from '../core/state';
 import { academyClubUnlocked, openingLibrary } from '../core/rogueliteProfile';
 import { drawRogueliteOpening, startCardWeek } from './cardWeek';
@@ -192,10 +192,6 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
   const { raw, result } = captureSlot(slot);
   if (result.status !== 'empty' && result.status !== 'ok') return {ok: false, message: result.message};
   if (raw !== expectedOriginal || !ownsDestination()) return changed;
-  const pendingArchive = prepareClassicReplacement(slot, expectedOriginal, ownsDestination);
-  const archive = pendingArchive ? await pendingArchive : undefined;
-  if (archive === null) return { ok: false, message: CLASSIC_ARCHIVE_UNCONFIRMED };
-  if (!ownsDestination()) return changed;
   const install = () => {
     if (!ownsDestination()) return changed;
     if (options.prologue) {
@@ -203,7 +199,7 @@ export async function startLeagueCareer(options: LeagueCareerOptions,
       if (!receipt.ok) return receipt;
       state.prologue = receipt.story;
     }
-    if (!writeSlot(slot, state, expectedOriginal, !!options.roguelite || !!options.prologue, archive)) {
+    if (!writeSlot(slot, state, expectedOriginal, !!options.roguelite || !!options.prologue)) {
       return {ok: false as const, message: 'The new League career could not be saved. Check your storage and try again.'};
     }
     commitUndo();

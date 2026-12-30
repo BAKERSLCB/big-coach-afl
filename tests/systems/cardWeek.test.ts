@@ -18,8 +18,7 @@ import { registerEconomySystem, registerFinanceSystem } from '../../src/systems/
 import { registerTrainingSystem } from '../../src/systems/training';
 import { registerMoraleSystem } from '../../src/systems/morale';
 import { bus } from '../../src/core/events';
-import { __setStorage, __unlockSaves, classicSlots, firstRunSlotSummaries, loadCareer, migrateState, saveIfChanged, setActiveSlot, slotHasLeagueData } from '../../src/core/save';
-import { isClassicSave } from '../../src/core/classicSave';
+import { __setStorage, __unlockSaves, getSlotSummaries, loadCareer, migrateState, saveIfChanged, setActiveSlot } from '../../src/core/save';
 import { isCardWeek } from '../../src/core/saveValidation';
 import { careerActionClock } from '../../src/core/season';
 import { setCareerNamespace } from '../../src/core/storage/local';
@@ -175,8 +174,8 @@ describe('a new card-week career', () => {
     expect(cardOfferView(loaded.state)).toEqual(cardOfferView(s));
   });
 
-  it('is only a League career option: a Classic career never has one', () => {
-    const s = createNewGame('Classic FC', 5, { cardWeek: true });
+  it('is only a League career option: a bare new game never has one', () => {
+    const s = createNewGame('Bare FC', 5, { cardWeek: true });
     expect(s.cardWeek).toBeUndefined();
   });
 });
@@ -1227,23 +1226,19 @@ describe('a League week with the card week on', () => {
   }, 60000);
 });
 
-describe('a card-week career after Classic was retired (#819)', () => {
-  it('is a League career: never Classic, saved, continued and listed', async () => {
+describe('a card-week career in its slot', () => {
+  it('is saved, continued and listed', async () => {
     const s = await career(11);
     expect(s.cardWeek).toBeDefined();
-    expect(isClassicSave(s)).toBe(false);
-    expect(isClassicSave(JSON.stringify(s))).toBe(false);
     const bytes = new Map<string, string>();
     const storage = { getItem: (k: string) => bytes.get(k) ?? null, setItem: (k: string, v: string) => { bytes.set(k, v); }, removeItem: (k: string) => { bytes.delete(k); } };
     vi.stubGlobal('localStorage', storage); __setStorage(storage); __unlockSaves(); setActiveSlot(1);
     loadState(s);
     expect(saveIfChanged(getState())).toBe(true);
-    expect(slotHasLeagueData(1)).toBe(true);
-    expect(classicSlots()).toEqual([]);
     const loaded = loadCareer(1);
     expect(loaded.status).toBe('ok');
     if (loaded.status === 'ok') expect(loaded.state.cardWeek).toEqual(s.cardWeek);
-    expect(firstRunSlotSummaries().find((x) => x.slot === 1)?.status).not.toBe('empty');
+    expect(getSlotSummaries()[0]).toMatchObject({ slot: 1, status: 'ok' });
   });
 });
 

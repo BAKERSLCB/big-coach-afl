@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEV_PROLOGUE_MODE_KEY, FINALS_PREFIX, FINALS_RUN_KEY, PROLOGUE_KEY } from '../../src/core/storageKeys';
 import {
   LAST_SEEN_VERSION_KEY, LABS_KEY, DEV_SETTINGS_UNLOCK_KEY, ACADEMY_CLUB_KEY, ACADEMY_PIN_KEY, ROGUELITE_CARD_PREFIX, DEV_TEST_BACKUP_KEY, DEV_TEST_DISPLACED_KEY, DEV_TEST_PREFIX, CORRUPT_SAVE_KEY, DEVICE_ID_KEY, IOS_INSTALL_HINT_KEY, LEGACY_SAVE_KEY, LIVE_MATCH_PREFIX,
-  coachMilestonesKey, liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, retiredNoticeKey, retiredSaveKey, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
+  coachMilestonesKey, liveMatchKey, recoveryKey, RECRUIT_VIEW_KEY, SQUAD_VIEW_KEY, SAVE_META_PREFIX, SAVE_SLOT_PREFIX, saveMetaKey, slotKey,
   IOS_LOOKUP_KEY, UPDATE_DISMISSED_KEY, SOUND_PREFS_KEY, BATTERY_SAVER_KEY, BIFF_GUIDE_KEY, MATCH_INTRO_KEY, MATCH_OPENER_KEY, SHARE_STATS_KEY,
 } from '../../src/core/storageKeys';
 import { CORRUPT_KEY, SAVE_KEY, slotKey as saveSlotKey } from '../../src/core/save';
@@ -34,8 +34,6 @@ describe('frozen storage keys (#360)', () => {
     expect(LEGACY_SAVE_KEY).toBe('aussie-sim-save-v1');
     expect(CORRUPT_SAVE_KEY).toBe('aussie-sim-save-corrupt');
     expect([1, 2, 3].map(recoveryKey)).toEqual(['aussie-sim-save-recovery-1', 'aussie-sim-save-recovery-2', 'aussie-sim-save-recovery-3']);
-    expect(retiredSaveKey(1)).toBe('aussie-sim-save-retired-1');
-    expect(retiredNoticeKey(1)).toBe('aussie-sim-save-retired-notice-1');
     expect(SAVE_META_PREFIX).toBe('aussie-sim-save-meta-');
     expect([1, 2, 3].map(saveMetaKey)).toEqual(['aussie-sim-save-meta-1', 'aussie-sim-save-meta-2', 'aussie-sim-save-meta-3']);
     expect(coachMilestonesKey(2)).toBe('aussie-sim-coach-milestones-2');

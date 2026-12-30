@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __setStorage, deleteSlotForPlayer, importSave, inspectSlots, retireClassicSaves, SLOT_COUNT, writeSlot } from '../../src/core/save';
-import { initLeague } from '../../src/systems/fixtures';
-import { createNewGame, SAVE_VERSION } from '../../src/core/state';
+import { __setStorage, deleteSlotForPlayer, importSave, inspectSlots, SLOT_COUNT, writeSlot } from '../../src/core/save';
+import { SAVE_VERSION } from '../../src/core/state';
 import { LEGACY_SAVE_KEY, liveMatchKey, slotKey, saveMetaKey } from '../../src/core/storageKeys';
 import { LocalSaveStore, type StorageLike } from '../../src/core/storage/local';
 import { metaFor } from '../../src/core/storage/meta';
@@ -86,22 +85,9 @@ describe('title slot inspection (#1248)', () => {
     expect(after.summaries[1]?.status).toBe('corrupt');
   });
 
-  it.each([false, true])('bounds full-save parsing across retirement and a whole paint (matching meta: %s)', matchingMeta => {
-    seedThree(matchingMeta);
-    // 58d53aca took 27 parses without stored metadata, 24 with it. Retirement
-    // needs a separate look for Classic saves before drawing each slot.
-    const reads = countPayloadParses(() => {
-      retireClassicSaves();
-      expect(inspectSlots().summaries).toHaveLength(SLOT_COUNT);
-    });
-    expect(reads).toBeLessThanOrEqual(2 * SLOT_COUNT);
-  });
-
-  it.each(['legacy', 'metadata', 'match'] as const)('rejects a changed %s behind a Classic card during inspection', field => {
+  it.each(['legacy', 'metadata', 'match'] as const)('rejects a changed %s behind an occupied card during inspection', field => {
     seedThree(false);
-    const classic = createNewGame('Classic Club', 54);
-    classic.league = initLeague(classic);
-    storage.map.set(slotKey(1), JSON.stringify(classic));
+    storage.map.set(slotKey(1), payloads[1]!);
     storage.map.set(LEGACY_SAVE_KEY, payloads[0]!);
     storage.map.set(liveMatchKey(1), 'previous checkpoint');
     storage.map.set(saveMetaKey(1), 'previous metadata');
@@ -113,7 +99,7 @@ describe('title slot inspection (#1248)', () => {
       return get(k);
     };
     const view = inspectSlots();
-    expect(view.summaries[0]).toMatchObject({ classic: true });
+    expect(view.summaries[0]).toMatchObject({ status: 'ok' });
     expect(() => deleteSlotForPlayer(1, view.deleteTargets.get(1) ?? null)).toThrow(/changed/);
     expect(storage.map.get(key)).toBe(newer);
     expect(storage.map.has(slotKey(1))).toBe(true);

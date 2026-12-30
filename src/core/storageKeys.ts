@@ -109,17 +109,5 @@ export function recoveryKey(slot: number): string {
   return `aussie-sim-save-recovery-${slot}`;
 }
 
-/** Retired Classic saves and their title notice, outside the playable slot. */
-export const RETIRED_SAVE_PREFIX = 'aussie-sim-save-retired-';
-export const RETIRED_NOTICE_PREFIX = 'aussie-sim-save-retired-notice-';
-
-export function retiredSaveKey(slot: number): string {
-  return `${RETIRED_SAVE_PREFIX}${slot}`;
-}
-
-export function retiredNoticeKey(slot: number): string {
-  return `${RETIRED_NOTICE_PREFIX}${slot}`;
-}
-
 /** Latest release seen on this device, shared across careers. */
 export const LAST_SEEN_VERSION_KEY = 'aussie-sim.lastSeenVersion';

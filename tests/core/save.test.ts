@@ -7,15 +7,9 @@ import {
 } from '../../src/core/save';
 import { showTitleFlow, type TitleChoice } from '../../src/ui/title';
 import { createNewGame, getState, SAVE_GAME, SAVE_VERSION, type GameState } from '../../src/core/state';
-import { initLeague } from '../../src/systems/fixtures';
 import { installLocks } from '../helpers/writerLocks';
 import { acquireSlotWriterSession } from '../../src/core/storage/writerSession';
 
-function classicCareer(name: string, seed: number): GameState {
-  const state = createNewGame(name, seed);
-  state.league = initLeague(state);
-  return state;
-}
 import { bus } from '../../src/core/events';
 import { DEFAULT_PLAYER_COLORS, isValidColorPair } from '../../src/config';
 import { leagueSlotState } from '../helpers/leagueSlot';
@@ -367,17 +361,6 @@ describe('showTitleFlow', () => {
     cont!.click();
     expect(await p).toEqual({ mode: 'continue' });
     expect(root.children.length).toBe(0);
-  });
-
-  it('ignores a Classic save that needs a lineup repair: no Continue, and its bytes stay', () => {
-    const s = classicCareer('Missing selection', 525);
-    delete (s.lineup as unknown as Record<string, unknown>).captain;
-    const original = JSON.stringify(s, null, 2);
-    storage.map.set(slotKey(1), original);
-    const root = makeStubEl('div');
-    void showTitleFlow(root as unknown as HTMLElement);
-    expect(root.querySelector('[data-nrl-continue-1]')).toBeNull();
-    expect(storage.map.get(slotKey(1))).toBe(original);
   });
 
   it('with a save: New game opens the setup step, and Start asks before replacing the season (#350 T2)', async () => {

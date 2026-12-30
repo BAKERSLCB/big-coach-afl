@@ -11,10 +11,9 @@
 // attribute.
 
 import { initReleaseNotes } from './whatsNew';
-import { CLASSIC_RETIRED_TEXT, isClassicSave } from '../core/classicSave';
 import {
-  captureDeleteSlotTarget, capturePlayerSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, inspectSlots,
-  importRefusalText, installImportedSaveForPlayer, isOtherGameSave, OTHER_GAME_TEXT, pickSaveFile, retireClassicSaves, retireClassicSavesForPlayer, setActiveSlot, type DeleteSlotTarget, type SlotInspection, type SlotSummary,
+  captureDeleteSlotTarget, captureSlot, deleteSlotForPlayer, downloadOriginalSave, exportRecoverySaves, getSlotSummaries, inspectSlots,
+  importRefusalText, installImportedSave, isOtherGameSave, OTHER_GAME_TEXT, pickSaveFile, setActiveSlot, type DeleteSlotTarget, type SlotInspection, type SlotSummary,
 } from '../core/save';
 import { cleanName, GROUND_MAX, NAME_MAX } from '../data/names';
 import type { LeagueCareerDestination } from '../systems/leagueCareerSetup';
@@ -544,11 +543,11 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
     build.setAttribute('data-nrl-build', '');
     overlay.appendChild(build);
 
-    const settingsButton = (onRemove?: () => void, onArchiveDelete?: () => void): HTMLButtonElement => {
+    const settingsButton = (onRemove?: () => void): HTMLButtonElement => {
       const settings = mkButton('Settings', 'data-nrl-settings', 'nrl-title-btn-small');
       settings.addEventListener('click', () => {
         void import('../fx/audio').then((m) => {
-          if (settings.isConnected) m.openTitleSettings(onRemove, onArchiveDelete);
+          if (settings.isConnected) m.openTitleSettings(onRemove);
         });
       });
       return settings;
@@ -607,16 +606,14 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
     // Title operations borrow a slot briefly. Never act on an old screen after
     // a lock grant, file picker or native confirmation. Preserve synchronous
     // deletion on browsers without Web Locks.
-    const withTitleSlot = <T>(slot: number, run: (owns: () => boolean) => T | Promise<T>,
+    const withTitleSlot = <T>(slot: number, run: (owns: () => boolean) => T,
       done: (value: T) => void, failure: string): void => {
       const generation = slotScreenGeneration;
       const current = () => !settled && generation === slotScreenGeneration;
       const failed = () => { if (current()) showSlots(failure); };
       if (!slotWriterLocksSupported()) {
         try {
-          const value = run(current);
-          if (value instanceof Promise) void value.then(v => { if (current()) done(v); }, failed);
-          else done(value);
+          done(run(current));
         } catch { failed(); }
         return;
       }
@@ -653,7 +650,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       card.setAttribute(`data-nrl-slot-${s.slot}`, '');
       if (s.status === 'empty') card.setAttribute('data-empty', '');
       // The save written last carries the screen's one orange (#613) and says so.
-      const last = isPrimary && s.status === 'ok' && !s.classic;
+      const last = isPrimary && s.status === 'ok';
       if (last) card.setAttribute('data-last', '');
       const slotLabel = [`Slot ${s.slot}`, last && 'Last played', s.roguelite && 'Roguelite'].filter(Boolean).join(' · ');
       card.appendChild(mk('div', 'nrl-title-slotno', slotLabel));
@@ -668,9 +665,8 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       if (s.status === 'ok') card.appendChild(mk('div', 'nrl-title-when', `Season ${s.season} · Week ${s.week}${s.ladder ? ` · ${ordinal(s.ladder)}` : ''}${s.careerScore === undefined ? '' : ` · Score ${s.careerScore.toLocaleString('en-AU')}`}`));
       if (s.message) card.appendChild(mk('div', 'nrl-title-warn', s.message));
 
-      // The card's one button: Continue on a season, New club where there is none to continue
-      // (a retired Classic career sharing its slot with League data is never continued, #819).
-      if (s.status === 'ok' && !s.classic) {
+      // The card's one button: Continue on a season, New club where there is none to continue.
+      if (s.status === 'ok') {
         const retry = s.pack === 'uk' && typeof error === 'object' && error.retrySlot === s.slot ? error : undefined;
         const label = retry ? 'Reload to retry' : isPrimary ? 'Continue ▸' : 'Continue';
         const cont = mkButton(label, `data-nrl-continue-${s.slot}`, lead);
@@ -678,7 +674,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
           if (renderedGeneration !== slotScreenGeneration) return;
           // Another tab may have replaced this career since the retry card was painted.
           if (retry) {
-            const { result } = capturePlayerSlot(s.slot);
+            const { result } = captureSlot(s.slot);
             if (result.status === 'ok' && result.state.pack === 'uk') {
               reloadApp(); // A fresh page can retry a failed module import.
               return;
@@ -713,7 +709,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         }
         if (originals.length) what.push('export');
       } catch { /* unreadable storage is already described on the card */ }
-      if (s.status === 'ok' && !s.classic) {
+      if (s.status === 'ok') {
         const newBtn = mkButton('New club', `data-nrl-new-${s.slot}`, 'nrl-title-btn-small');
         newBtn.addEventListener('click', newClub);
         menu.appendChild(newBtn);
@@ -767,7 +763,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
     // nothing to continue, New club on the first empty slot.
     const primarySlot = ({ summaries, listings: meta }: SlotInspection): number | undefined => {
       const when = (slot: number): number => meta.find((m) => m.slot === slot)?.meta?.updatedAt ?? 0;
-      const saved = summaries.filter((s) => s.status === 'ok' && !s.classic);
+      const saved = summaries.filter((s) => s.status === 'ok');
       if (saved.length) return saved.reduce((a, b) => (when(b.slot) > when(a.slot) ? b : a)).slot;
       return summaries.find((s) => s.status === 'empty')?.slot;
     };
@@ -826,27 +822,26 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
         const generation = slotScreenGeneration;
         void pickSaveFile().then((text) => {
           if (text === null || generation !== slotScreenGeneration) return;
-          if (isClassicSave(text)) return showSlots(CLASSIC_RETIRED_TEXT);
           // Said before anyone deletes a club to make room for it.
           if (isOtherGameSave(text)) return showSlots(OTHER_GAME_TEXT);
           const free = getSlotSummaries().find((x) => x.status === 'empty');
           if (!free) return showSlots('All slots are full — delete one before importing.');
-          const done = (res: Awaited<ReturnType<typeof installImportedSaveForPlayer>>) => {
+          const done = (res: ReturnType<typeof installImportedSave>) => {
             if (!res.ok) return showSlots(res.message ? importRefusalText(res.message) : 'Import failed: could not write to storage.');
             showSlots(res.repairs.length ? res.repairs[0]!.notification : undefined, 'info');
           };
           // A different tab may fill the last empty slot while the lock is pending.
           const target = captureDeleteSlotTarget(free.slot);
           withTitleSlot(free.slot, owns => {
-            if (!target?.current() || capturePlayerSlot(free.slot).result.status !== 'empty') {
+            if (!target?.current() || captureSlot(free.slot).result.status !== 'empty') {
               return { ok: false as const, message: 'This slot changed. Review the save and try again.' };
             }
-            return installImportedSaveForPlayer(text, free.slot, owns);
+            return installImportedSave(text, free.slot, owns);
           }, done, 'Import failed: could not write to storage.');
         });
       });
       foot.appendChild(importBtn);
-      foot.appendChild(settingsButton(undefined, () => showSlots()));
+      foot.appendChild(settingsButton());
       // #364: the full game and "Already bought? Log in", with the commercial flag on only.
       if (commercialEnabled()) {
         // An unowned Local club already has its licence. Replaying cannot earn another.
@@ -1272,7 +1267,7 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       const start = mkButton(run ? 'See my grounds ▸' : 'Start career ▸', 'data-nrl-start', 'nrl-title-btn-go');
       start.addEventListener('click', () => {
         if (!currentSetup() || !namesOk()) return;
-        const {raw, result} = capturePlayerSlot(s.slot);
+        const {raw, result} = captureSlot(s.slot);
         if (result.status !== 'ok' && result.status !== 'empty') return showSlots(result.message);
         const destination: LeagueCareerDestination = {slot: s.slot, expectedOriginal: raw};
         const occupant: SlotSummary = result.status === 'empty' ? {slot: s.slot, status:'empty'} : {
@@ -1297,26 +1292,20 @@ export function showTitleFlow(root: HTMLElement, error?: string | { retrySlot: n
       refreshOptions();
     };
 
-    // Keep the Classic career before presenting its slot as available for a new club.
-    const renderTitle = (retired: boolean): void => {
-      const inspection = inspectTitle();
-      const { summaries } = inspection;
-      if (error) showSlots(typeof error === 'string' ? error : undefined, 'danger', inspection);
-      else if (retired) showSlots(CLASSIC_RETIRED_TEXT, 'info', inspection);
-      else if (commercialEnabled() && typeof location !== 'undefined' && location.hash === '#replay-prologue') {
-        history.replaceState(null, '', location.pathname + location.search);
-        showPrologue(summaries);
-      }
-      // Back from the finals club at full time: straight to how it ended (#1321).
-      else if (commercialEnabled() && finalsJustEnded()) showPrologue(summaries);
-      else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
-      else showSlots(undefined, 'danger', inspection);
-    };
     if (commercialEnabled()) unsubscribe = getEntitlementService().onChange(() => {
       if (!settled && !needsDemo() && main.classList.contains('gf-entry')) showSlots();
     });
-    if (slotWriterLocksSupported()) void retireClassicSavesForPlayer(currentCareerMode).then(renderTitle, () => renderTitle(false));
-    else renderTitle(retireClassicSaves());
+    const inspection = inspectTitle();
+    const { summaries } = inspection;
+    if (error) showSlots(typeof error === 'string' ? error : undefined, 'danger', inspection);
+    else if (commercialEnabled() && typeof location !== 'undefined' && location.hash === '#replay-prologue') {
+      history.replaceState(null, '', location.pathname + location.search);
+      showPrologue(summaries);
+    }
+    // Back from the finals club at full time: straight to how it ended (#1321).
+    else if (commercialEnabled() && finalsJustEnded()) showPrologue(summaries);
+    else if (summaries.every(x => x.status === 'empty')) prepareSetup(summaries[0]!, summaries);
+    else showSlots(undefined, 'danger', inspection);
 
     root.appendChild(overlay);
   });

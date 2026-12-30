@@ -82,7 +82,7 @@ export async function checkWriterBoundaries(page, report) {
         },
       });
       if (operation === 'delete') {
-        await writer.deleteSlotForPlayer(slot);
+        writer.deleteSlotForPlayer(slot);
       } else if (window.commit('next') !== (operation === 'save')) {
         throw Error('Unexpected verified import result');
       }
