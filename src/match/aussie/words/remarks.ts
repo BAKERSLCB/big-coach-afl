@@ -183,6 +183,7 @@ export function whyRemarks(e: AussieEvent, s: Scene): Remark[] {
     if (e.man !== null && shot) add(wide >= CALLER.wide ? 'miss:wide' : metres >= CALLER.long ? 'miss:long' : shot.how !== 'set' ? 'miss:play' : metres <= EXPERT.easy && wide <= EXPERT.straight ? 'miss:easy' : 'miss', 5, fill);
   }
   if (e.full) add('full', 5);
+  if (e.kind === 'foul') add(e.foul === 'holding' ? 'foul:holding' : 'foul', 5, { ...sideFill(s, e.side), ...menFill(teams, e.man, e.other) });
   if (book.spell.turnovers >= EXPERT.scrap) add('scrap', 5);
   return out;
 }

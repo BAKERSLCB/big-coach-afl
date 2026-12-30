@@ -159,9 +159,9 @@ export class Commentary {
       const news = [swapNews(e, scene), callNews(e, scene)].find((x) => x && this.fresh(x, e.tick));
       if (news) this.remark(news, e.tick, { after: CALLS.aside, keep: 2, weight: 2 });
     }
-    // One of them has the line as he goes back, not both.
+    // One of them has the line as he goes back, not both. It is hers if there has just been a swap.
     if (e.kind === 'set-shot') {
-      const waits = this.waiting.some((w) => w.who === 'colour' && w.tick === e.tick);
+      const waits = this.waiting.some((w) => w.who === 'colour' && (w.tick === e.tick || w.keys[0]!.startsWith('swap:')));
       const view = waits ? null : shotView(e, scene);
       if (waits || (view!.worth && this.roll(e.tick, 'shot') < CALLS.shots && this.fresh(view!, e.tick))) {
         this.waiting = this.waiting.filter((w) => !w.keys.some((k) => k.startsWith('set:')));
@@ -170,7 +170,8 @@ export class Commentary {
     }
     if (e.kind === 'swap') {
       const view = swapView(scene);
-      if (view) this.remark(view, e.tick, { after: 3, keep: 3, weight: 2 });
+      // Long enough to get in after a free that is a set shot: a swap goes in at those too.
+      if (view) this.remark(view, e.tick, { after: 3, keep: 6, weight: 2 });
     }
     if (e.kind === 'call') {
       const view = callView(e, scene);

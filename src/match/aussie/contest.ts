@@ -11,7 +11,7 @@ import { AUSSIE } from './knobs';
 import { otherSide, type Side } from './ground';
 import { act, anyWay, between, launch, roam, roll, say, spill, type Flight } from './ball';
 import { manAt } from './board';
-import { ruckOf } from './restarts';
+import { award, ruckOf } from './restarts';
 import { take } from './carry';
 import { bigTarget, extraBack, goingLong } from './calls';
 import { draw, looseChances, markTable, ruckWins } from './contests';
@@ -71,6 +71,7 @@ export function settleKick(st: AussieState, f: Flight): void {
     ...(called ? { tell: AUSSIE.call.tell } : {}),
   }), st.rng);
   const all = [...attackers, ...defenders];
+  if (result === 'free') return infringed(st, base, all, a, d, lead);
   const won = result === 'attacker' ? a : result === 'defender' ? d : null;
   const lost = won === a ? d : a;
   const grab = !!won && far && run(won) === 1 && ahead(won) < ahead(lost) - 0.3;
@@ -85,6 +86,17 @@ export function settleKick(st: AussieState, f: Flight): void {
     if (grab) act(st, lost, 'ridden', lands, { with: won.id });
   } else if (result === 'spoil') act(st, d, 'spoil', lands, { with: a.id });
   else act(st, a, 'drop', lands, { with: d.id });
+}
+
+/** A free in the pack (§5.2): the man in front is pushed in the back or held, or the one behind is held by the one in front. The whistle goes as it lands. `lead`: metres `a` is in front of `d`. */
+function infringed(st: AussieState, base: Pick<Contest, 'kind' | 'at' | 'lands' | 'tapTo'>, all: readonly Man[], a: Man, d: Man, lead: number): void {
+  const [front, back] = lead < -0.3 ? [d, a] : [a, d];
+  const inFront = roll(st, AUSSIE.mark.freeFront);
+  const [his, off] = inFront ? [front, back] : [back, front];
+  st.contest = { ...base, men: all.map((x) => x.id), contested: true, grab: false, outcome: 'foul', foul: inFront && roll(st, AUSSIE.mark.freeBack) ? 'back' : 'arms', winner: his.id, loser: off.id };
+  for (const x of all) act(st, x, 'fly', base.lands, { with: x === a ? d.id : a.id });
+  // His hands get to it, and that is all they do.
+  act(st, his, 'drop', base.lands, { with: off.id });
 }
 
 /** The ball comes down to `z` metres instead of to hands held up for it, from where it is now and without a jump. */
@@ -134,6 +146,7 @@ export function landKick(st: AussieState, f: Flight): void {
     return roam(st, at, { x: at.x + way.x * by, y: at.y + way.y * by }, 0.6, 1.4, 0);
   }
   for (const id of c.men) if (id !== c.winner || c.outcome === 'spoil') st.men[id]!.stunned = st.tick + ticks(id === c.loser && c.grab ? 0.8 : 0.45);
+  if (c.outcome === 'foul') return award(st, c.foul!, winner!.side, at, loser, winner!);
   if (c.outcome === 'spoil') {
     say(st, 'spoil', winner, at, { other: c.loser });
     const w = anyWay(st);

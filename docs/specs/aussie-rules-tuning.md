@@ -6,7 +6,7 @@ Percentages are written as whole numbers, distances are metres and times are sec
 
 **From** says where a value was decided: a section of the
 [match design](aussie-rules-live-match.md), the [whole-game plan](../plans/aussie-rules-whole-game.md),
-`A1` for a starting value set while building that slice, or `look` for one set or moved when the shape, the pack
+`A1` for a starting value set while building that slice, `A2` and `A3` for one set or moved in that slice, or `look` for one set or moved when the shape, the pack
 and the restarts were tuned by eye and by reading ([Decided while building](aussie-rules-live-match.md#decided-while-building)).
 All of them are to be revisited in A2 and A8.
 
@@ -34,7 +34,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `match.lastGoal` | 2.6 | Seconds held on a goal kicked after a siren, before the break or the end | look |
 | `match.pullUp` | 2.4 | A break: seconds the siren is left to be a siren. Then the coach's card comes up, and the men start for the other end | A2 |
 | `match.change` | 17 | … and seconds in all until they are set at the other end. **Start** goes straight to the end of it | A2 |
-| `passage.deadPause` | 1.8 | Seconds held on a behind, a ball out or time | look |
+| `passage.deadPause` | 1.3 | Seconds held on a behind, a ball out or time. Was 1.8 | A3 |
 | `passage.goalPause` | 3.8 | … after a goal, while they get round him and start back | look |
 | `passage.party` | 3.4 | Seconds his mates stay round him before they head back | look |
 | `passage.mob` | 4 | Men who get round the scorer | look |
@@ -68,14 +68,16 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `handball.guarded` | 78 | % beyond that | §5.1 |
 | `handball.freeTo` | 6 | Metres | §5.1 |
 | `handball.most` | 12 | Longest handball, metres | §5.1 |
-| `handball.pressure` | 15 | Points off under pressure | §5.1 |
+| `handball.pressure` | 11 | Points off under pressure. Was 15, which is the spec's | A3 |
 | `handball.perHandling` | 0.4 | Points a point of Handling from 60 | §5.1 |
 | `handball.speed` | 13 | Metres a second | A1 |
 | `mark.attacker` | 26 | Share marked by the attacker. The spec says 30 | look |
 | `mark.defender` | 13 | Share marked by the defender. The spec says 20 | look |
 | `mark.spoil` | 45 | Share spoiled. The spec says 34, which left more marks held in a pack than spoiled | look |
 | `mark.drop` | 9 | Share dropped | §5.2 |
-| `mark.free` | 0 | Share that is a free kick. **0 until A3**; the spec's 7 is spread over the rest | §5.2 |
+| `mark.free` | 7 | Share that is a free kick, to either of them | §5.2 |
+| `mark.freeFront` | 70 | Whose it is, %: the man in front's. The rest are the man behind's, and are always for his arms | A3 |
+| `mark.freeBack` | 60 | Of the ones to the man in front, % that are a push in the back. The rest are his arms | A3 |
 | `mark.reach` | 2.2 | Metres from the drop a man can contest it | A1 |
 | `mark.stretch` | 1.6 | Metres short of a dropping kick a man can still get a hand to it when nobody is under it | look |
 | `mark.halfVolley` | 60 | % he takes it on the half volley then. The rest he fumbles | look |
@@ -89,7 +91,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `mark.extraAttacker` | 6 | Points on for each extra attacker | §5.2 |
 | `mark.spoilLeast` | 2.5 | Shortest a spoil travels, metres | A1 |
 | `mark.spoilMost` | 6 | Furthest | A1 |
-| `mark.setBack` | 1.7 | Seconds a man takes after a mark | look |
+| `mark.setBack` | 1.4 | Seconds a man takes after a mark. Was 1.7 | A3 |
 | `mark.playOn` | 1.2 | Seconds when he plays on at once | look |
 | `mark.playOnClear` | 5 | Metres clear he needs to do that | look |
 | `mark.stand` | 5 | Metres from the kicker the man on the mark stands it, at this ground's scale | A1.5 |
@@ -106,25 +108,30 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `loose.extraAttacker` | 5 | Points for each teammate also there | A1 |
 | `loose.rollMost` | 5 | Furthest a loose ball rolls, metres | A1 |
 | `loose.prop` | 1.7 | Times harder a man stops and turns for a loose ball when he is about to run past it | look |
-| `tackle.away` | 40 | Share handballed away in time | §5.4 |
-| `tackle.spill` | 22 | Share spilled. Holding the ball arrives with A3 | §5.4 |
-| `tackle.miss` | 12 | % of tackles the man with the ball breaks | §5.4 |
+| `tackle.away` | 40 | Share handballed away in time. The five shares are of their own total | §5.4 |
+| `tackle.spill` | 22 | Share spilled | §5.4 |
+| `tackle.holding` | 14 | Share that is holding the ball: a free to the tackler. With no prior opportunity all of it goes to the ball-up | §5.4 |
+| `tackle.ballUp` | 12 | Share locked up under them, and thrown up | §5.4 |
+| `tackle.miss` | 12 | Share the man with the ball breaks. The tackler gets nothing and is on the grass | §5.4 |
 | `tackle.reach` | 1.3 | Metres to lay a tackle | look |
 | `tackle.notice` | 0.2 | Seconds from going for him to having hold of him, so the arms go out first | look |
 | `tackle.lunge` | 0.9 | Seconds a tackler who got nothing is out of it | look |
-| `tackle.perPoint` | 0.5 | Points a point of Ground ball over Pressure | A1 |
-| `tackle.most` | 15 | Most that can move | A1 |
+| `tackle.perPoint` | 0.3 | Points on `away` for a point of Ground ball over Pressure. Was 0.5 | A3 |
+| `tackle.most` | 10 | Most that can move. Was 15 | A3 |
 | `tackle.stun` | 0.7 | Seconds both are out of it | A1 |
 | `tackle.prior` | 0.3 | Seconds with the ball before he can be tackled | look |
-| `tackle.safe` | 0.3 | Seconds more for a man who won it on the ground in traffic, so he is seen with it | look |
+| `tackle.safe` | 0.4 | Seconds more for a man who won it on the ground in traffic, so he is seen with it. Was 0.3 | A3 |
+| `tackle.clear` | 0.2 | Prior opportunity: seconds with it, once he can be tackled, that count as a clear chance to be rid of it. A tackle he breaks counts as one too | A3 |
+| `tackle.runDown` | 20 | Points on holding the ball for a man who ran and is caught from behind. Only after prior opportunity | §5.4 |
+| `tackle.ranFrom` | 5 | Metres he has to have carried it for that | A3 |
+| `tackle.behind` | 0.3 | How square behind him the tackler has to be, 0 abreast to 1 dead behind | A3 |
+| `tackle.high` | 1.5 | % of tackles that are over the shoulder: a free to the man with the ball | A3 |
+| `tackle.back` | 3 | … and % of the ones from behind that are a push in the back | A3 |
 | `tackle.holdLeast` | 0.5 | Least seconds he is held before the ball comes out | A1.5 |
 | `tackle.holdMost` | 0.9 | Most | A1.5 |
 | `tackle.drag` | 1.4 | Metres a second he drags the tackler meanwhile | A1.5 |
 | `tackle.down` | 1.1 | Seconds a man taken to ground is out of it | A1.5 |
-| `tackle.trap` | 10 | Not got away, % that is locked up under them: a ball-up | A2 |
-| `tackle.trapEach` | 12 | … and more for each other man right there on top of it | A2 |
-| `tackle.trapNear` | 3 | … within this many metres | A2 |
-| `tackle.trapHold` | 1.2 | Seconds he is held before the umpire has seen enough. Longer than any other tackle, so it is seen that it is not coming out | A2 |
+| `tackle.trapHold` | 1.2 | Seconds he is held, locked up or holding the ball, before the umpire has seen enough. Longer than any other tackle, so it is seen that it is not coming out | A2 |
 | `ruck.perPoint` | 0.5 | Points a point of Ruck edge | §5.5 |
 | `ruck.most` | 25 | Most Ruck can move | §5.5 |
 | `ruck.toHand` | 60 | % of won taps that reach a midfielder | §5.5 |
@@ -133,12 +140,12 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `ruck.late` | 1.8 | Metres from the drop beyond which a ruck does not get a hand to it when the other one is there | look |
 | `shot.close` | 92 | % goal, set shot in front, inside `closeTo`. The spec says 88 | look |
 | `shot.near` | 87 | … inside `nearTo`. The spec says 70 | look |
-| `shot.far` | 73 | … inside `farTo`. The spec says 50 | look |
-| `shot.beyond` | 42 | … beyond the arc. The spec says 28 | look |
+| `shot.far` | 77 | … inside `farTo`. The spec says 50. Was 73 | A3 |
+| `shot.beyond` | 47 | … beyond the arc. The spec says 28. Was 42 | A3 |
 | `shot.closeTo` | 12 | Metres | §5.6 |
 | `shot.nearTo` | 20 | Metres | §5.6 |
 | `shot.farTo` | 31 | Metres | §5.6 |
-| `shot.most` | 38 | Longest shot anyone takes, metres | A1 |
+| `shot.most` | 40 | Longest shot anyone takes, metres. Was 38 | A3 |
 | `shot.angle` | 24 | Points off at the tightest angle. The spec says 30 | look |
 | `shot.onRun` | 7 | Points off on the run. The spec says 12 | look |
 | `shot.snap` | 14 | Points off for a snap under pressure. The spec says 20 | look |
@@ -156,19 +163,23 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `shot.eager` | 1 | Points a shot is worth on top of its chance, against giving it to somebody else | look |
 | `choose.think` | 1.2 | Seconds before a man in space decides | look |
 | `choose.rushed` | 0.7 | … with someone on him | look |
+| `choose.rushedBy` | 0.1 | … and up to this much sooner or later, a dice roll. Without it one tick of `tackle.safe` was worth ten tackles a match | A3 |
 | `choose.again` | 0.5 | … after he has run on | look |
 | `choose.carryMost` | 18 | Most metres carried | §5.1 |
 | `choose.bounceEvery` | 9 | Metres between running bounces | §5.1 |
+| `choose.bounceBy` | 10 | Metres by which he has to have bounced it. Further without one is a free to the nearest opponent | §5.1 |
+| `choose.forgets` | 10 | % of the times he has to bounce it that he does not, in space | A3 |
+| `choose.hugs` | 50 | … and with a man on him | A3 |
 | `choose.pressureAt` | 3 | Metres to the nearest opponent that count as pressure | A1 |
 | `choose.worthBack` | 0.4 | Points having the ball is worth on your own goal line | A1 |
-| `choose.worthFront` | 5.4 | … on theirs. Was 4.4 | A2 |
-| `choose.turnover` | 0.65 | How much of the other side's gain counts against a risky ball. Was 0.8 | A2 |
+| `choose.worthFront` | 6 | … on theirs. Was 5.4 | A3 |
+| `choose.turnover` | 0.55 | How much of the other side's gain counts against a risky ball. Was 0.65 | A3 |
 | `choose.free` | 0.8 | Points for finding a man in space | A1 |
 | `choose.noise` | 0.7 | Spread of a decision, points. Higher is less predictable | A1 |
 | `choose.kickLeast` | 10.5 | Shortest kick, metres. Under `kick.markFrom` it cannot be a mark | look |
 | `choose.pack` | 1.6 | Points off a kick to a covered man outside the 50 | look |
 | `choose.back` | 0.8 | Points off a kick that goes backward, and twice that near his own goal | look |
-| `choose.homeHand` | 1.5 | Points off a handball with nobody on him … | look |
+| `choose.homeHand` | 0.8 | Points off a handball with nobody on him, down from 1.5 … | A3 |
 | `choose.home` | 30 | … this near his own goals, metres | look |
 | `choose.giveBack` | 4 | Seconds after a kick lands before it can go back to the man who kicked it | look |
 | `choose.chain` | 2 | Handballs in a row that get nowhere before he would sooner do something else | look |
@@ -180,10 +191,10 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `choose.bootWide` | 0.75 | … and either side of the line | look |
 | `choose.line` | 28 | Long down the line when nobody is on: metres | look |
 | `choose.lineIn` | 9 | … how far in from the boundary it is aimed, metres | look |
-| `choose.lineWorth` | 0.6 | … and the points it is worth to him | look |
+| `choose.lineWorth` | 0.55 | … and the points it is worth to him. Was 0.6 | A3 |
 | `choose.target` | 0.08 | Points a kick into the 50 gains for each point of Aerial a key forward has over his man. **What sends the ball to a tall you swing forward** | A1 |
-| `choose.handball` | 0.6 | Points a handball gives up against a kick. Was 0.85 | A2 |
-| `choose.handballRushed` | 0.45 | … with a man on him. Was 0.6 | A2 |
+| `choose.handball` | 0.45 | Points a handball gives up against a kick. Was 0.6 | A3 |
+| `choose.handballRushed` | 0.3 | … with a man on him. Was 0.45 | A3 |
 | `shape.follow` | 0.48 | How far the whole side slides up and down with the ball, 0 to 1 | look |
 | `shape.across` | 0.22 | … and across | A1 |
 | `shape.deepest` | 9 | Nearest to either goal line anybody holds a spot, metres | look |
@@ -243,12 +254,18 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `throwIn.ruckFrom` | 26 | Metres the ruck will come for it. Further off, the nearest tall goes up | look |
 | `throwIn.clear` | 9 | Metres the men not in it keep off | look |
 | `ballUp.inFrom` | 5 | Locked up nearer the line than this it is thrown up this far in, metres | A2 |
+| `ballUp.pause` | 1 | Seconds from the whistle to the umpire having it back. It was `passage.deadPause` | A3 |
 | `ballUp.up` | 1.3 | Seconds in the air | A2 |
 | `ballUp.peak` | 4.6 | Height, metres | A2 |
-| `ballUp.least` | 1.6 | Least seconds before it goes up | A2 |
+| `ballUp.least` | 1.2 | Least seconds before it goes up. Was 1.6 | A3 |
 | `ballUp.most` | 4 | Most, waiting for the rucks. `passage.ruckWait` more for one who is still coming | A2 |
-| `freeKick.inFrom` | 1.5 | Out on the full: metres in from the line it is taken | look |
+| `freeKick.inFrom` | 1.5 | Any free kick: metres in from the line it is taken, at the nearest | look |
 | `freeKick.pause` | 1.3 | Seconds between the whistle and the ball coming back to him | look |
+| `rush.within` | 8 | O5. Metres from his own goal line, between the posts, that a man can put it over himself | O5 |
+| `rush.worth` | 0.4 | … points that is worth to him with a man on him, against anything else he could do | A3 |
+| `rush.nervous` | 6 | With nobody inside `choose.pressureAt` it is a free. Metres to the nearest man that rattle him all the same … | A3 |
+| `rush.panic` | 10 | … and % of the time he does it then | A3 |
+| `rush.from` | 5 | … and metres out in front that free is taken | A3 |
 | `kickIn.kick` | 15 | Shortest kick worth having from the goal square, metres | look |
 | `kickIn.out` | 3.5 | Metres in front of his goal line he kicks from | look |
 | `kickIn.least` | 0.6 | Least seconds before the ball is tossed to him | look |
@@ -291,13 +308,13 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `suits.marks` | 1 | … and marks he has taken inside the 50 in the last `suits.since` seconds | §7 |
 | `suits.since` | 90 | Seconds back that counts | §7 |
 | `suits.run` | 2 | … or goals in a row they have kicked | §7 |
-| `entry.alone` | 21 | **What the buttons quote** (`entryMarks`; the sim never reads these). Of the kicks into the 50 meant for a tall, % he marks on his own … | count |
+| `entry.alone` | 19 | **What the buttons quote** (`entryMarks`; the sim never reads these). Of the kicks into the 50 meant for a tall, % he marks on his own … | count |
 | `entry.missed` | 45 | … and % that are never a contest. The rest go by the marking table | count |
-| `entry.longAlone` | 27 | The first of those with Go long on | count |
+| `entry.longAlone` | 24 | The first of those with Go long on | count |
 | `entry.longMissed` | 58 | The second | count |
-| `entry.wallAlone` | 6 | The first with Extra back on | count |
+| `entry.wallAlone` | 8 | The first with Extra back on | count |
 | `entry.wallMissed` | 35 | The second | count |
-| `entry.there` | 60 | % of them the extra man is in the pack for | count |
+| `entry.there` | 57 | % of them the extra man is in the pack for | count |
 
 ## Readings, 31 December 2026
 

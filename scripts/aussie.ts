@@ -53,6 +53,7 @@ console.log(`         ${each(t.goals)} goals, ${each(t.behinds)} behinds, ${each
 console.log(`Points a match ${f(t.points.home / t.runs, 1)} to ${f(t.points.away / t.runs, 1)}; home win share ${f((100 * t.wins.home) / t.runs, 1)}%`);
 const share = (n: number, of: number): string => f((100 * n) / Math.max(1, of), 1);
 console.log(`Against §9: scoring shots a side ${f((t.goals + t.behinds) / t.runs / 2, 1)}, goals ${share(t.goals, t.goals + t.behinds)}% of them, points a side ${f((t.points.home + t.points.away) / t.runs / 2, 1)}, shots from a turnover ${share(t.turnovers, t.shots)}%, free kicks ${each(t.frees)}`);
+console.log(`         frees ${Object.entries(t.fouls).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${each(n)}`).join(', ')}; ${each(t.freesTo.home)} to ${each(t.freesTo.away)}, ${each(t.freeShots)} of them a set shot; ${each(t.rushed)} behinds rushed on purpose`);
 console.log(`         draws ${share(t.draws, t.runs)}%, under two goals in it ${share(t.close, t.runs)}%, ball-ups ${each(t.ballUps)}; points by quarter ${t.quarters.map((q) => f(q / t.runs, 1)).join(' / ')}`);
 
 const l = looks(home, away, seeds.slice(0, 40));

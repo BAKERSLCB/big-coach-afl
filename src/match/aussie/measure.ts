@@ -11,7 +11,7 @@ import { AUSSIE } from './knobs';
 import { AussieSim } from './sim';
 import type { SwapInput } from './inputs';
 import type { TeamSheet } from './sheets';
-import { points, type AussieEvent, type CallKind } from './snapshot';
+import { points, type AussieEvent, type CallKind, type Foul } from './snapshot';
 
 export interface Tally {
   runs: number; passages: number; seconds: number;
@@ -31,11 +31,17 @@ export interface Tally {
   /** Matches nobody won, and ones that finished with less than two goals in it, a draw being one. */
   draws: number;
   close: number;
-  /** Every shot, and how many came from a ball won off the other side in play and not from a bounce, a throw-in or a kick-in. */
+  /** Every shot, and how many came from a ball won off the other side in play, or by a free for holding it, and not from a bounce, a throw-in or a kick-in. */
   shots: number;
   turnovers: number;
-  /** Free kicks: only out on the full pays one until A3. */
+  /** Free kicks, whose they were and what for. */
   frees: number;
+  freesTo: Record<Side, number>;
+  fouls: Partial<Record<Foul, number>>;
+  /** Behinds a man put through his own goals to be rid of it. */
+  rushed: number;
+  /** Set shots that came from a free. */
+  freeShots: number;
   /** Points in each quarter, both sides. */
   quarters: number[];
 }
@@ -43,11 +49,13 @@ const pair = (): Record<Side, number> => ({ home: 0, away: 0 });
 export const emptyTally = (): Tally => ({
   runs: 0, passages: 0, seconds: 0, goals: 0, behinds: 0, outs: 0, full: 0, dry: [], kicks: 0, handballs: 0, switches: 0,
   marks: 0, contested: 0, grabs: 0, intercepts: 0, spoils: 0, tackles: 0, rebounds: 0,
-  points: pair(), entries: pair(), forwardMarks: pair(), deepTargets: pair(), deepMarks: pair(), wins: pair(), ballUps: 0, draws: 0, close: 0, shots: 0, turnovers: 0, frees: 0, quarters: [],
+  points: pair(), entries: pair(), forwardMarks: pair(), deepTargets: pair(), deepMarks: pair(), wins: pair(), ballUps: 0, draws: 0, close: 0, shots: 0, turnovers: 0, frees: 0, freesTo: pair(), fouls: {}, rushed: 0, freeShots: 0, quarters: [],
 });
 
 /** The ball is nobody's again. */
-const STOPS: ReadonlySet<string> = new Set(['passage', 'throw-in', 'ball-up', 'kick-in', 'free', 'goal', 'behind', 'out', 'quarter-end']);
+const STOPS: ReadonlySet<string> = new Set(['passage', 'throw-in', 'ball-up', 'kick-in', 'free', 'foul', 'goal', 'behind', 'out', 'quarter-end']);
+/** A free against the man with the ball: his side had it, and has lost it. */
+const TOOK_IT: ReadonlySet<Foul> = new Set<Foul>(['holding', 'bounce', 'rushed']);
 /** Whoever does one of these has it. */
 const HAS_IT: ReadonlySet<string> = new Set(['mark', 'gather', 'kick', 'handball', 'shot', 'run-bounce']);
 
@@ -78,8 +86,12 @@ export function measure(home: TeamSheet, away: TeamSheet, seeds: readonly number
     const goals = [0, ...events.filter((e) => e.kind === 'goal').map((e) => e.tick), sim.tick];
     t.dry.push(Math.max(...goals.slice(1).map((at, i) => at - goals[i]!)) * TICK_S);
     sim.state.byQuarter.forEach((q, i) => (t.quarters[i] = (t.quarters[i] ?? 0) + points(q.home) + points(q.away)));
-    for (const e of events) {
-      if (STOPS.has(e.kind) || e.trapped) {
+    for (const [i, e] of events.entries()) {
+      if (e.kind === 'foul' && TOOK_IT.has(e.foul!) && e.side !== having) {
+        // The whistle took it off them, and the free that follows is the same ball.
+        won = true;
+        having = e.side;
+      } else if ((STOPS.has(e.kind) && !(e.kind === 'free' && TOOK_IT.has(e.foul!))) || e.trapped) {
         having = null;
         won = false;
       } else if (e.side && HAS_IT.has(e.kind) && e.side !== having) {
@@ -87,7 +99,13 @@ export function measure(home: TeamSheet, away: TeamSheet, seeds: readonly number
         having = e.side;
       }
       if (e.kind === 'ball-up') t.ballUps++;
-      if (e.kind === 'free') t.frees++;
+      if (e.kind === 'free') {
+        t.frees++;
+        t.freesTo[e.side!]++;
+        t.fouls[e.foul!] = (t.fouls[e.foul!] ?? 0) + 1;
+      }
+      if (e.kind === 'set-shot' && events[i - 1]?.kind === 'free') t.freeShots++;
+      if (e.rushed) t.rushed++;
       if (e.kind === 'shot') {
         t.shots++;
         if (won) t.turnovers++;

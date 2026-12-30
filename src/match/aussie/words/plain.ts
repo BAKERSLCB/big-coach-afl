@@ -2,6 +2,7 @@
 // checking the sim against what they are told. No jokes and no picking and choosing; every event gets a
 // line and the same event always gets the same one.
 import { breakName, quarterName } from '../clock';
+import { FOUL_NAME } from '../fouls';
 import { saidMetres } from '../ground';
 import { AUSSIE } from '../knobs';
 import { SPOTS } from '../sheets';
@@ -30,12 +31,12 @@ export function plainLine(e: AussieEvent, teams: Teams): string {
     case 'mark': return `${and(`${man} marks${other && e.contested ? ` over ${other}` : ''}`, e.grab && 'a big grab', e.contested && !e.grab && 'contested', e.intercept && 'an intercept', e.led && 'on the lead')}.`;
     case 'spoil': return `${man} spoils${other ? ` ${other}` : ''}.`;
     case 'drop': return e.late ? `${man} only just gets a hand to it.` : `${man} drops the mark${other ? `, with ${other} on him` : ''}.`;
-    case 'tackle': return `${man} tackles ${other ?? 'his man'}${e.away ? ', who gets a handball off' : e.trapped ? ', and the ball is locked up' : ', and the ball spills'}.`;
+    case 'tackle': return `${man} tackles ${other ?? 'his man'}${e.away ? ', who gets a handball off' : e.trapped ? ', and the ball is locked up' : e.foul ? ', who had his chance to be rid of it' : ', and the ball spills'}.`;
     case 'rebound': return `${team} bring it out of their back half.`;
     case 'set-shot': return `${man} goes back for a set shot${metres}.`;
     case 'shot': return `${man} ${e.how === 'snap' ? 'snaps' : 'shoots'}${metres}${e.how === 'run' ? ' on the run' : ''}.`;
     case 'goal': return `Goal to ${e.man === null ? team : man}.${score}`;
-    case 'behind': return `${e.man === null ? `Rushed behind to ${team}` : `Behind to ${man}`}${e.post ? ', off the post' : ''}.${score}`;
+    case 'behind': return `${e.rushed && other ? `${other} rushes it through for a behind to ${team}` : e.man === null ? `Rushed behind to ${team}` : `Behind to ${man}`}${e.post ? ', off the post' : ''}.${score}`;
     case 'out': return e.full ? `Out on the full off ${man}.` : e.man === null ? 'Out of bounds.' : `Out of bounds, last touched by ${man}.`;
     case 'time': return `The siren goes${e.man === null ? '' : `, and ${man} still has his kick`}.`;
     case 'swap': return `${man} to ${spot(0)}, ${other ?? 'the other man'} to ${spot(1)}.`;
@@ -47,6 +48,7 @@ export function plainLine(e: AussieEvent, teams: Teams): string {
     case 'throw-in': return 'The boundary umpire throws it in.';
     case 'ball-up': return 'The umpire throws it up.';
     case 'kick-in': return `${e.man === null ? team : man} kicks in after the behind.`;
+    case 'foul': return `${FOUL_NAME[e.foul ?? 'holding']}${e.ranDown ? ', run down from behind' : ''}${other ? `, against ${other}` : ''}. Free kick to ${e.man === null ? team : man}.`;
     case 'free': return `Free kick to ${e.man === null ? team : man}${other ? ` against ${other}` : ''}.`;
   }
 }

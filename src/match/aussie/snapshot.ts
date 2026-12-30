@@ -91,13 +91,19 @@ export interface ContestView {
   /** Everybody going up for it. */
   men: number[];
   /** Settled already, for the men drawing it and nobody else. */
-  stageOnly: { outcome: 'mark' | 'gather' | 'spoil' | 'drop' | 'tap'; winner: number | null; loser: number | null; grab: boolean };
+  stageOnly: { outcome: 'mark' | 'gather' | 'spoil' | 'drop' | 'tap' | 'foul'; winner: number | null; loser: number | null; grab: boolean };
 }
 
-/** `free`: out on the full, and the other side has it on the line. `interval`: a break, until the next quarter's men are set. */
+/** `free`: a free kick, and he is getting the ball for it. `interval`: a break, until the next quarter's men are set. */
 export type PhaseKind = 'set-up' | 'bounce' | 'throw-in' | 'ball-up' | 'kick-in' | 'play' | 'dead' | 'interval' | 'over' | 'free';
-/** `held`: locked up in a tackle, and the umpire will throw it up. `time`: the siren has gone and that was the match. */
-export type DeadReason = 'goal' | 'behind' | 'out' | 'held' | 'time';
+/** `held`: locked up in a tackle, and the umpire will throw it up. `foul`: a free kick, for anything but out on the full. `time`: the siren has gone and that was the match. */
+export type DeadReason = 'goal' | 'behind' | 'out' | 'held' | 'foul' | 'time';
+/**
+ * What a free kick is for. `full`: out on the full. `holding`: holding the ball. `back`: pushed in the back, in the
+ * air or in a tackle. `arms`: held, going up for a mark. `high`: over the shoulder. `bounce`: ran too far without one.
+ * `rushed`: put it through his own goals with nobody on him.
+ */
+export type Foul = 'full' | 'holding' | 'back' | 'arms' | 'high' | 'bounce' | 'rushed';
 export interface Line { goals: number; behinds: number }
 export const points = (s: Line): number => s.goals * 6 + s.behinds;
 /** What a side had on the board at the end of each quarter, from what it kicked in each. */
@@ -131,7 +137,7 @@ export type RestartView =
   | { kind: 'throw-in'; from: Vec; at: Vec; rucks: readonly [number, number] }
   /** Thrown up at `at` between these two, where it was locked up. */
   | { kind: 'ball-up'; at: Vec; rucks: readonly [number, number] }
-  /** `by` has it at `at`: from his goal square after a behind, or on the line when it was kicked out on the full. */
+  /** `by` has it at `at`: from his goal square after a behind, or where the free kick was paid. */
   | { kind: 'kick-in' | 'free'; by: number; at: Vec };
 
 /**
@@ -141,7 +147,10 @@ export type RestartView =
  * The men go on for a few seconds after it (`dead`, for `time`) before `finished`.
  *
  * `clearance` comes with the kick, the handball or the run that first gets it clear of a bounce or a
- * throw-in, just before that event on the same tick. `free` is a man given it on the line; `other` kicked it there.
+ * throw-in, just before that event on the same tick.
+ *
+ * A free kick is two events: the whistle, and then `free`, as he gets the ball. The whistle is `out` with `full` for one
+ * out on the full and `foul` for all the rest. In both `foul` and `free` the man is whose free it is, `other` is who gave it away.
  */
 /** What the coach is asking his whole side for. One at a time, from the moment he asks (spec §7). */
 export type CallKind = 'long' | 'slow' | 'extra';
@@ -159,7 +168,7 @@ export interface CallView {
 export type EventKind =
   | 'passage' | 'bounce' | 'tap' | 'clearance' | 'gather' | 'kick' | 'handball' | 'run-bounce' | 'mark' | 'spoil' | 'drop' | 'tackle'
   | 'rebound' | 'set-shot' | 'shot' | 'goal' | 'behind' | 'out' | 'time' | 'swap' | 'end'
-  | 'quarter-start' | 'quarter-end' | 'throw-in' | 'ball-up' | 'kick-in' | 'free'
+  | 'quarter-start' | 'quarter-end' | 'throw-in' | 'ball-up' | 'kick-in' | 'free' | 'foul'
   // A call starts, and is over: `side`, `call`, `why` for the end of it, and `man` when it is about one.
   | 'call' | 'call-off';
 export interface AussieEvent {
@@ -197,6 +206,12 @@ export interface AussieEvent {
   late?: boolean;
   /** out: on the full, so it is the other side's ball. */
   full?: boolean;
+  /** foul, free: what for. tackle: `holding`, and the whistle for it comes with it on the same tick. */
+  foul?: Foul;
+  /** foul, for holding the ball: he ran with it and was caught from behind. */
+  ranDown?: boolean;
+  /** behind: `other` put it through himself, to be rid of it. */
+  rushed?: boolean;
   /** The board spot a kick was meant for. */
   toSpot?: number;
   /** The two spots of a swap. */

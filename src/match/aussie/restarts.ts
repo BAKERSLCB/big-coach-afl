@@ -1,7 +1,8 @@
 // src/match/aussie/restarts.ts — how the ball comes back (spec §4). It starts again where it went dead: a
 // throw-in over the boundary umpire's head, a ball-up where it was locked up, a kick-in from the goal square after
-// a behind, and only a goal or a new quarter sends everybody back to the middle. Kicked out on the full, it is the other side's ball on the line. From the whistle on, each man knows where he is
-// wanted and walks, jogs or runs there to suit: nobody is put anywhere.
+// a behind, a free kick where it was paid (or on the line, when it was kicked out on the full), and only a goal or a new
+// quarter sends everybody back to the middle. From the whistle on, each man knows where he is wanted and walks, jogs or
+// runs there to suit: nobody is put anywhere.
 import { TICK_S } from '../core/engine';
 import { arrive, brake } from '../core/body';
 import { dist, norm, type Vec } from '../core/vec';
@@ -12,7 +13,8 @@ import { commitSwaps, manAt } from './board';
 import { habit, homeSpot } from './shape';
 import { isTall, nearest, opponentOf, ticks } from './jobs';
 import { SPOTS } from './sheets';
-import type { AussieState, Man, Restart, ThrownUp } from './state';
+import type { DeadReason, Foul } from './snapshot';
+import type { AussieState, FreeKick, Man, Restart, ThrownUp } from './state';
 
 /** Where a man stands for a centre bounce: his spot, with the rucks and the midfield round the circle. */
 export function bounceSpot(m: Man, ends: Ends): Vec {
@@ -57,11 +59,36 @@ export function kickIn(st: AussieState, side: Side, from: Vec): Restart {
   return { kind: 'kick-in', side, by: by!.id, at, from: { ...from }, off: null };
 }
 
-/** Out on the full off `side`'s boot at `out`: the nearest of the others has it there. */
-export function freeKick(st: AussieState, side: Side, out: Vec, off: number | null): Restart {
-  const at = keepIn(out, AUSSIE.freeKick.inFrom);
-  const [by] = nearest(st.men.filter((m) => m.side === side && st.tick >= m.stunned), at);
-  return { kind: 'free', side, by: by!.id, at, from: { ...out }, off };
+/** A free to `side` where it happened, `off` having given it away. `to`: whose it is; left out, whoever is nearest. */
+export function freeKick(st: AussieState, side: Side, where: Vec, off: number | null, foul: Foul, to?: Man): FreeKick {
+  const at = keepIn(where, foul === 'rushed' ? AUSSIE.rush.from : AUSSIE.freeKick.inFrom);
+  const by = to ?? nearest(st.men.filter((m) => m.side === side && st.tick >= m.stunned), at)[0]!;
+  return { kind: 'free', side, by: by.id, at, from: { ...where }, off, foul };
+}
+
+/** Seconds, in ticks, that nothing starts again for. */
+export const pauseFor = (st: AussieState, reason: DeadReason): number =>
+  ticks(reason === 'goal' ? AUSSIE.passage.goalPause : st.restart.kind === 'free' ? AUSSIE.freeKick.pause : reason === 'held' ? AUSSIE.ballUp.pause : AUSSIE.passage.deadPause);
+
+/** The whistle. `next`: how it starts again, when that is not back in the middle. */
+export function stopPlay(st: AussieState, reason: DeadReason, next: Restart | null = null): void {
+  st.phase = { kind: 'dead', start: st.tick, reason };
+  st.carry = st.contest = st.wrap = st.lunge = st.pack = st.chain = st.tight = null;
+  st.restart = next ?? { kind: 'bounce' };
+  st.ready = st.tick + pauseFor(st, reason) + ticks(st.restart.kind === 'bounce' ? AUSSIE.passage.setUp : st.restart.kind === 'throw-in' ? AUSSIE.throwIn.least : st.restart.kind === 'ball-up' ? AUSSIE.ballUp.least : AUSSIE.kickIn.least);
+  for (const m of st.men) {
+    m.lead = null;
+    m.hold = null;
+  }
+  if (st.restart.kind === 'throw-in' || st.restart.kind === 'ball-up') st.rucks = rucksFor(st, st.restart.at);
+}
+
+/** The umpire has seen something: a free kick to `side` at `at`, against `off`. */
+export function award(st: AussieState, foul: Foul, side: Side, at: Vec, off: Man | null, to?: Man, ranDown = false): void {
+  const free = freeKick(st, side, at, off?.id ?? null, foul, to);
+  st.ball = { kind: 'loose', at: { ...at } };
+  say(st, 'foul', st.men[free.by]!, at, { other: free.off, foul, ...(ranDown ? { ranDown } : {}) });
+  stopPlay(st, 'foul', free);
 }
 
 /** The side kicking in, by board spot, from its own goal line: a small in each pocket for the short one, the tall men long and wide, and nobody asking for it in front of goal. */
@@ -151,7 +178,7 @@ export function stepThrowIn(st: AussieState, r: ThrownUp): void {
   say(st, r.kind, null, from);
 }
 
-/** One tick before a kick-in, or a free on the line: the ball comes back over the fence to him, and then it is a man with the ball (carry.ts). */
+/** One tick before a kick-in or a free: the ball comes back to him, and then it is a man with the ball (carry.ts). */
 export function stepKickIn(st: AussieState, r: Extract<Restart, { side: Side }>): void {
   if (st.ball.kind !== 'loose') return;
   const k = AUSSIE.kickIn;

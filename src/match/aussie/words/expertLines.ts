@@ -149,6 +149,22 @@ export const EXPERT_LINES: Readonly<Record<string, readonly string[]>> = {
     'That scoreboard says {score}. It should say plenty.',
     '{n} behinds. They add up to a bad mood.',
   ],
+  foul: [
+    'He knew it. He had his hands up before the whistle did.',
+    'You can hear the hill from here. They saw nothing.',
+    '{on} is asking the umpire for a second opinion.',
+    'Silly one to give away. Coaches lose hair over those.',
+    'Hands to yourself. They teach that in kindy.',
+    "I'd have paid it. I never got them, but I'd have paid it.",
+  ],
+  'foul:holding': [
+    'He had time to post it. Give the thing to somebody.',
+    'Get rid of it or get caught. There is no third option.',
+    '{on} was looking for a better idea. Never found one.',
+    '{player} earned that. Tackle, wait, thank you very much.',
+    'Best sound in footy, that. Not for {on}.',
+    'Everybody in the ground yelled ball. {on} kept it.',
+  ],
   full: [
     'On the full, so they lose the ball and the argument.',
     'He opened up like a gate and it just kept going.',
