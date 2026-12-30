@@ -79,8 +79,8 @@ describe('a set shot and a goal', () => {
       shots++;
       seen += st.men.filter((m) => {
         if (m === kicker || m.job === 'mark') return false;
-        const { on, off } = along(kicker.body.pos, goalOf(kicker.side), m.body.pos);
-        return on > 0 && on < dist(kicker.body.pos, goalOf(kicker.side)) - 1 && off < 3;
+        const { on, off } = along(kicker.body.pos, goalOf(kicker.side, st.ends), m.body.pos);
+        return on > 0 && on < dist(kicker.body.pos, goalOf(kicker.side, st.ends)) - 1 && off < 3;
       }).length;
     });
     expect(shots).toBeGreaterThan(40);

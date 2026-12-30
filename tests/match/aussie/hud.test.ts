@@ -6,7 +6,7 @@ import { clubMatch, CLUB_IDS } from '../../../src/match/aussie/lab/clubs';
 import type { CallPreview, EndPreview } from '../../../src/match/aussie/board';
 import { SPOTS } from '../../../src/match/aussie/sheets';
 import { AussieSim } from '../../../src/match/aussie/sim';
-import type { AussieEvent, AussieSnapshot } from '../../../src/match/aussie/snapshot';
+import { endsAt, type AussieEvent, type AussieSnapshot } from '../../../src/match/aussie/snapshot';
 import { bannerAt } from '../../../src/match/aussie/view/hud/banners';
 import { callButtons, priceOf } from '../../../src/match/aussie/view/hud/callButtons';
 import { askedOf, askedReceipt } from '../../../src/match/aussie/view/hud/callTally';
@@ -15,7 +15,7 @@ import { isOver } from '../../../src/match/aussie/view/hud/host';
 import { dotsAt, mapScale } from '../../../src/match/aussie/view/hud/minimap';
 import { manModel } from '../../../src/match/aussie/view/hud/manCard';
 import { popupAt, popupsIn, runsTo, tagSpot, wayToStar, wordSpot } from '../../../src/match/aussie/view/hud/popups';
-import { callReceiptAt, receiptAt } from '../../../src/match/aussie/view/hud/receipts';
+import { callReceiptAt, receiptAt, SLIP, slipAt } from '../../../src/match/aussie/view/hud/receipts';
 import { boardModel } from '../../../src/match/aussie/view/hud/scoreboard';
 import { angleWords, shotModel } from '../../../src/match/aussie/view/hud/shotCard';
 import { summaryModel } from '../../../src/match/aussie/view/hud/summary';
@@ -40,11 +40,11 @@ const last = (seed: number): AussieSnapshot => ticksOf(seed)[ticksOf(seed).lengt
 beforeAll(() => SEEDS.forEach((seed) => ticksOf(seed)), 30_000);
 
 describe('what goes up over the play', () => {
-  it('is at most twenty-five words in a match, with none for a plain mark, tackle or kick', () => {
+  it('is at most forty words in four quarters, with none for a plain mark, tackle or kick', () => {
     for (const seed of SEEDS) {
       const events = eventsTo(seed);
       const up = popupsIn(events, Infinity, teams, 'home');
-      expect(up.length, `seed ${seed}`).toBeLessThanOrEqual(25);
+      expect(up.length, `seed ${seed}`).toBeLessThanOrEqual(40);
       for (const p of up) expect(p.text).not.toMatch(/^(mark|tackle|kick|handball)/i);
       expect(up.filter((p) => p.text === 'Goal!')).toHaveLength(events.filter((e) => e.kind === 'goal').length);
     }
@@ -201,7 +201,7 @@ describe('the three calls', () => {
   });
 
   it('is not judged on a kick that had already left the boot, nor at all if it was on for under five seconds', () => {
-    const at = goalOf('home');
+    const at = goalOf('home', 1);
     const ev = (kind: AussieEvent['kind'], tick: number, more: Partial<AussieEvent> = {}): AussieEvent => ({ kind, tick, side: 'home', man: 1, other: null, at, ...more });
     const asked = (tick: number, off: number): AussieEvent[] => [ev('call', tick, { call: 'long', man: null }), ev('call-off', off, { call: 'long', why: 'dropped', man: null })];
     const log = (call: number, off: number): AussieEvent[] => [ev('kick', 100, { inside50: true }), ev('mark', 140), ev('shot', 300), ev('goal', 340), ev('kick', 700, { inside50: true }), ev('mark', 740), ev('end', 900), ...asked(call, off)].sort((a, b) => a.tick - b.tick);
@@ -384,7 +384,7 @@ describe('what a move has done', () => {
       expect(side.marks).toBe(men.reduce((n, d) => n + d.marks, 0));
       expect(side.tackles).toBe(men.reduce((n, d) => n + d.tackles, 0));
       // A man who marks it in range has marked it inside 50, whoever kicked it.
-      for (const k of ['home', 'away'] as const) expect(teamDays(eventsTo(seed))[k].marksInside).toBe(eventsTo(seed).filter((e) => e.kind === 'mark' && e.side === k && dist(e.at, goalOf(k)) <= ARC).length);
+      for (const k of ['home', 'away'] as const) expect(teamDays(eventsTo(seed))[k].marksInside).toBe(eventsTo(seed).filter((e) => e.kind === 'mark' && e.side === k && dist(e.at, goalOf(k, endsAt(e))) <= ARC).length);
     }
   });
 });
@@ -396,4 +396,14 @@ it('puts all twenty-four on the map, inside it', () => {
   for (const d of dots) expect(d.at.x >= 0 && d.at.x <= size.w && d.at.y >= 0 && d.at.y <= size.h).toBe(true);
   // Yours are drawn last, so they are never under one of theirs.
   expect(dots.slice(12).every((d) => d.side === 'home')).toBe(true);
+});
+
+describe('the slip off the bench', () => {
+  it.each([[844, 390], [844, 340], [852, 300], [667, 375], [390, 780]])('lies on none of the buttons at %ix%i', (w, h) => {
+    const l = aussieLayout({ w, h }, NO_INSETS, densityFor(3));
+    const { right, foot } = slipAt(l);
+    const r = { x: right - SLIP.w, y: foot - SLIP.h, w: SLIP.w, h: SLIP.h };
+    expect(r.x).toBeGreaterThanOrEqual(0);
+    for (const c of [l.map, l.boardButton, l.calls, l.dock]) expect(r.x < c.x + c.w && r.x + r.w > c.x && r.y < c.y + c.h && r.y + r.h > c.y).toBe(false);
+  });
 });

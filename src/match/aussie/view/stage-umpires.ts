@@ -35,8 +35,14 @@ export const UMP = {
   /** To throw it in he stands this far outside where it went, starts his swing no sooner than this many ticks after the whistle, and waits for the rucks to be going no faster than this, m/s. */
   throwOut: 1, swing: 13, settled: 1.6,
 } as const;
-/** Where he stands to bounce it: beside the spot, on the far side, so nobody's view is of his back. */
-const BESIDE: Vec = { x: CENTRE.x - 0.75, y: CENTRE.y - 1.05 };
+/** Where the one in the middle puts it up from: the centre, or wherever it was locked up. */
+export const upFrom = (s: AussieSnapshot): Vec => (s.restart?.kind === 'ball-up' ? s.restart.at : CENTRE);
+/** Where he stands to do it: beside the spot, on the far side, so nobody's view is of his back. */
+const beside = (s: AussieSnapshot): Vec => ({ x: upFrom(s).x - 0.75, y: upFrom(s).y - 1.05 });
+/** The tick it left his hands, or the turf; null when it has not gone up. */
+const wentUp = (s: AussieSnapshot): number | null => ((s.phase === 'bounce' || s.phase === 'ball-up') && s.ball.kind === 'air' && s.ball.what === 'bounce' ? s.ball.t0 : null);
+/** He is getting ready to: he has it, or he is on his way to where he will want it. */
+const readying = (s: AussieSnapshot): boolean => s.phase === 'set-up' || s.phase === 'interval' || (s.phase === 'ball-up' && wentUp(s) === null);
 
 export interface UmpTrack {
   at: Vec;
@@ -72,7 +78,7 @@ function throwFrom(s: AussieSnapshot): Vec | null {
 function keeperOf(s: AussieSnapshot): number {
   if (s.ball.kind !== 'loose') return -1;
   const from = throwFrom(s);
-  return from ? (from.y < CENTRE.y ? 1 : 2) : s.phase === 'set-up' ? 0 : -1;
+  return from ? (from.y < CENTRE.y ? 1 : 2) : s.phase === 'set-up' || s.phase === 'ball-up' ? 0 : -1;
 }
 /** Just outside that, on the way out from the middle. */
 function onTheLine(from: Vec): Vec {
@@ -81,8 +87,8 @@ function onTheLine(from: Vec): Vec {
 const endAt = (i: number, y: number): Vec => ({ x: i === 3 ? -UMP.behind : LENGTH + UMP.behind, y });
 
 export function newUmpires(s: AussieSnapshot, reads: Reads): UmpTrack[] {
-  const waiting = s.phase === 'set-up' || s.phase === 'bounce';
-  const field = waiting ? BESIDE : keepIn({ x: reads.ball.x, y: reads.ball.y + (reads.ball.y > CENTRE.y ? -UMP.off : UMP.off) }, 3);
+  const waiting = s.phase === 'set-up' || s.phase === 'bounce' || s.phase === 'ball-up';
+  const field = waiting ? beside(s) : keepIn({ x: reads.ball.x, y: reads.ball.y + (reads.ball.y > CENTRE.y ? -UMP.off : UMP.off) }, 3);
   const keeper = keeperOf(s);
   return UMPIRES.map((_, i) => ({ ...still(i === 0 ? field : i < 3 ? lineAt(i, clamp(reads.ball.x, 8, LENGTH - 8)) : endAt(i, CENTRE.y), { view: 'front', left: i % 2 === 0 }), has: i === keeper }));
 }
@@ -108,7 +114,7 @@ function listen(t: UmpTrack, i: number, s: AussieSnapshot): void {
   for (const e of s.events) {
     if (i === 0) {
       if (e.kind === 'set-shot') t.said = { what: 'mark', at: s.tick, ours: true };
-      else if (e.kind === 'mark' || e.kind === 'out' || e.kind === 'time' || e.kind === 'goal' || e.kind === 'behind') t.said = { what: 'whistle', at: s.tick, ours: true };
+      else if (e.kind === 'mark' || e.kind === 'out' || e.kind === 'time' || e.kind === 'goal' || e.kind === 'behind' || e.trapped) t.said = { what: 'whistle', at: s.tick, ours: true };
     } else if (i < 3 && e.kind === 'out') {
       if ((e.at.y < CENTRE.y) === (i === 1)) t.said = { what: e.full ? 'full' : 'out', at: s.tick, ours: true };
     } else if (i > 2 && (e.kind === 'goal' || e.kind === 'behind')) t.said = { what: e.kind, at: s.tick, ours: (e.at.x > CENTRE.x) === (i === 4) };
@@ -124,31 +130,34 @@ function steer(t: UmpTrack, to: Vec, most: number, accel: number = UMP.accel): v
 const stop = (t: UmpTrack, accel?: number): void => steer(t, t.at, UMP.field, accel);
 
 function field(t: UmpTrack, s: AussieSnapshot, reads: Reads, cut: boolean): void {
-  const since = s.tick - s.phaseAt;
-  if (s.phase === 'set-up') {
-    if (cut && dist(t.at, BESIDE) > UMP.walkIn) t.at = { x: BESIDE.x - 3, y: BESIDE.y - UMP.walkIn };
-    steer(t, BESIDE, cut ? 0 : 5);
-    const there = dist(t.at, BESIDE) < 0.35;
-    if (there && since > 12 && t.raised > s.tick && s.men.filter((m) => m.speed > 3).length <= UMP.running) t.raised = s.tick;
+  const up = wentUp(s);
+  const since = s.tick - (up ?? s.phaseAt);
+  const to = beside(s);
+  if (readying(s)) {
+    if (cut && dist(t.at, to) > UMP.walkIn) t.at = { x: to.x - 3, y: to.y - UMP.walkIn };
+    steer(t, to, cut ? 0 : 5);
+    const there = dist(t.at, to) < 0.35;
+    if (s.phase !== 'interval' && there && since > 12 && t.raised > s.tick && s.men.filter((m) => m.speed > 3).length <= UMP.running) t.raised = s.tick;
     t.at = add(t.at, scale(t.v, TICK_S));
     return keepOff(t, s, 0.8);
   }
-  if (s.phase === 'bounce') {
+  if (up !== null) {
     if (since <= 4) {
-      // Wherever he was, it is bounced from here.
-      t.at = add(t.at, clampLen(sub(BESIDE, t.at), 0.3));
+      // Wherever he was, it goes up from here.
+      t.at = add(t.at, clampLen(sub(to, t.at), 0.3));
       t.v = { x: 0, y: 0 };
       return;
     }
     t.raised = Infinity;
-    t.out ??= wayOut(t.at, s);
+    // Somewhere he can get to: near the line the way out is along it.
+    t.out ??= keepIn(wayOut(t.at, s), 2.5);
     steer(t, t.out, UMP.backing, UMP.away);
   } else {
     t.raised = Infinity;
     const talking = t.said !== null && s.tick - t.said.at < (t.said.what === 'mark' ? UMP.arm : UMP.blow);
     if (talking) stop(t);
-    else if (s.phase === 'dead') steer(t, { x: BESIDE.x, y: BESIDE.y - 2 }, 5);
-    else if (s.phase === 'play' && t.out && dist(t.at, t.out) > 1.5) steer(t, t.out, UMP.backing);
+    else if (s.phase === 'dead') steer(t, s.reason === 'held' ? to : { x: to.x, y: to.y - 2 }, 5);
+    else if (s.phase === 'play' && t.out && dist(t.at, t.out) > 1.5 && dist(t.at, reads.ball) < UMP.far) steer(t, t.out, UMP.backing);
     else if (s.phase === 'play') {
       t.out = null;
       follow(t, s, reads);
@@ -298,7 +307,7 @@ function turn(t: UmpTrack, was: UmpTrack, i: number, s: AussieSnapshot, reads: R
 }
 function gaitOf(t: UmpTrack, i: number, s: AussieSnapshot, reads: Reads): FootAnim {
   if (t.gait === 0) return 'idle';
-  if (i === 0 && t.gait < 3 && s.phase !== 'set-up' && dot(t.v, sub(reads.ball, t.at)) < 0) return 'backpedal';
+  if (i === 0 && t.gait < 3 && !readying(s) && dot(t.v, sub(reads.ball, t.at)) < 0) return 'backpedal';
   return t.gait === 3 ? 'run' : t.gait === 2 ? 'jog' : 'walk';
 }
 function looksAt(t: UmpTrack, i: number, s: AussieSnapshot, reads: Reads, anim: FootAnim): Vec {
@@ -306,8 +315,8 @@ function looksAt(t: UmpTrack, i: number, s: AussieSnapshot, reads: Reads, anim: 
   const from = throwFrom(s);
   if (i > 0 && i < 3 && ((from && dist(t.at, onTheLine(from)) < 1.2) || s.tick - t.threw < ends('throwIn'))) return sub(t.at, CENTRE);
   if (i > 2) return i === 3 ? { x: 1, y: 0.25 } : { x: -0.15, y: 1 };
-  if (i === 0 && s.phase === 'set-up' && dist(t.at, BESIDE) < 1.5) return { x: 0, y: 1 };
-  if (i === 0 && s.phase === 'bounce') return { x: 0, y: 1 };
+  if (i === 0 && readying(s) && dist(t.at, beside(s)) < 1.5) return { x: 0, y: 1 };
+  if (i === 0 && wentUp(s) !== null) return { x: 0, y: 1 };
   if (t.gait === 0 || anim === 'backpedal') return sub(reads.ball, t.at);
   return t.v;
 }
@@ -319,6 +328,12 @@ export function pickUmpire(t: UmpTrack, i: number, s: AussieSnapshot, reads: Rea
   if (i === 0 && s.phase === 'bounce') {
     const e = time - s.phaseAt;
     if (e <= ends('bounceDown') && t.gait < 2) return show('bounceDown', cued('bounceDown', e));
+  }
+  if (i === 0 && s.phase === 'ball-up') {
+    const up = wentUp(s);
+    const e = time - (up ?? Infinity);
+    if (e >= 0 && e <= ends('throwUp') && t.gait < 2) return show('throwUp', cued('throwUp', e));
+    if (up === null && (bouncing > 0 || t.raised <= time)) return show('throwUp', bouncing > 0.4 ? 2 : Math.max(0, Math.min(2, Math.floor((time - t.raised) / 2))));
   }
   if (i === 0 && s.phase === 'set-up' && t.raised <= time) return show('bounceDown', bouncing > 0.4 ? 3 : Math.min(2, Math.floor((time - t.raised) / 2)));
   if (i > 0 && i < 3) {

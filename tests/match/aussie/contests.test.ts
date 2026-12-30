@@ -87,12 +87,14 @@ describe('kicks, taps and shots', () => {
     expect(handballReaches(5, 60, false)).toBe(92);
     expect(handballReaches(9, 60, true)).toBe(63);
     expect([ruckWins(0), ruckWins(20), ruckWins(200), ruckWins(-200)]).toEqual([50, 60, 75, 25]);
-    expect([8, 15, 25, 35].map((m) => shotChance(at(m), 'home', 60, 'set'))).toEqual([92, 87, 73, 42]);
+    expect([8, 15, 25, 35].map((m) => shotChance(at(m), 'home', 60, 'set', 1))).toEqual([92, 87, 73, 42]);
   });
   it('takes off up to twenty-four for angle, seven on the run and fourteen for a snap', () => {
-    expect(shotChance(at(0, 18), 'home', 60, 'set')).toBeCloseTo(87 - 24, 9);
-    expect(shotChance(at(15), 'home', 60, 'run')).toBe(80);
-    expect(shotChance(at(15), 'home', 60, 'snap')).toBe(73);
-    expect(shotChance({ x: 15, y: 38 }, 'away', 70, 'set')).toBe(92);
+    expect(shotChance(at(0, 18), 'home', 60, 'set', 1)).toBeCloseTo(87 - 24, 9);
+    expect(shotChance(at(15), 'home', 60, 'run', 1)).toBe(80);
+    expect(shotChance(at(15), 'home', 60, 'snap', 1)).toBe(73);
+    expect(shotChance({ x: 15, y: 38 }, 'away', 70, 'set', 1)).toBe(92);
+    // The same shot after a change of ends, from the other end.
+    expect(shotChance({ x: 85, y: 38 }, 'away', 70, 'set', -1)).toBe(92);
   });
 });

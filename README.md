@@ -3,8 +3,9 @@
 A Kairosoft-style Aussie rules club management sim, forked from the Big Coach rugby league game.
 Phaser 3 + TypeScript, with every pixel of art generated in code.
 
-**Where it is up to:** slice A1, "Bounce to shot". The new match can be watched and coached in its
-lab. The club game around it is still rugby league, unchanged from the fork.
+**Where it is up to:** slice A2, "A whole game", is built: four quarters of two minutes, with a change of
+ends and a word from the coach at every break. The new match can be watched and coached in its lab, and
+waits for Leon's phone check. The club game around it is still rugby league, unchanged from the fork.
 
 - [The fork](docs/FORK.md): what is isolated, what is still to be removed, how league fixes come across
 - [Match design](docs/specs/aussie-rules-live-match.md) and [every match number](docs/specs/aussie-rules-tuning.md)

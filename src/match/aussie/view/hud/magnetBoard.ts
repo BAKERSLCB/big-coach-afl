@@ -392,7 +392,7 @@ export class MagnetBoard {
     const pending = this.host.pending();
     const names = (pair: readonly number[]): string => listed(pair.map((who) => this.teams[this.host.side].men[who]!.name));
     const other = pending && !pending.every((who) => who === a || who === b) ? pending : null;
-    const when = this.s?.tick === 0 ? 'Before the first bounce' : this.s?.phase === 'dead' ? 'Before play starts again' : 'At the next stoppage';
+    const when = this.s?.tick === 0 ? 'Before the first bounce' : this.s?.phase === 'interval' ? 'Straight away, while they have a drink' : this.s?.phase === 'dead' ? 'Before play starts again' : 'At the next stoppage';
     const foot = this.waiting
       ? [this.button('Call it off', false, () => { this.host.cancel(); this.changed(); this.pick([]); }), this.button('Leave it on', true, () => this.close())]
       : [this.button('Put them back', false, () => this.pick([])), this.button('Send it out', true, () => this.send(a, b))];

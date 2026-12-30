@@ -98,10 +98,12 @@ describe('what is heard', () => {
     }
   });
 
-  it('sounds the siren once, when the time is up: with the end of it, or before a kick somebody still has', () => {
+  it('sounds the siren to end a quarter and to start the next: once each, and before a kick somebody still has', () => {
     for (const seed of SEEDS) {
       const sirens = heard.get(seed)!.cues.filter((c) => c.name === 'siren').map((c) => c.tick);
-      expect(sirens).toEqual([eventsTo(seed).find((e) => e.kind === 'time' || e.kind === 'end')!.tick]);
+      const want = [1, 2, 3, 4].flatMap((q) => eventsTo(seed).filter((e) => e.quarter === q && (e.kind === 'quarter-start' || e.kind === 'time' || e.kind === 'quarter-end' || e.kind === 'end')).filter((e, _, all) => e.kind === 'quarter-start' || e === all.find((x) => x.kind !== 'quarter-start')).map((e) => e.tick));
+      expect(want).toHaveLength(7);
+      expect(sirens).toEqual(want);
     }
     // One that had his kick after it.
     const s = ticksOf(1)[50]!;
@@ -183,7 +185,8 @@ describe('the crowd', () => {
     const parts = { middle: [] as number[], ours: [] as number[], theirs: [] as number[] };
     for (const seed of SEEDS) ticksOf(seed).forEach((s, i) => {
       if (s.phase !== 'play' || s.ball.kind !== 'held' || s.shot) return;
-      const x = s.men[s.ball.by]!.at.x;
+      const at = s.men[s.ball.by]!.at.x;
+      const x = s.attack.home > 0 ? at : 100 - at;
       (x > 72 ? parts.ours : x < 28 ? parts.theirs : x > 40 && x < 60 ? parts.middle : []).push(total(heard.get(seed)!.crowd[i]!));
     });
     expect(mean(parts.ours)).toBeGreaterThan(mean(parts.middle) * 1.5);

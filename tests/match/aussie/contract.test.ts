@@ -55,7 +55,8 @@ describe('the picture the sim hands out', () => {
       for (let i = 1; i < all.length; i++) {
         const [a, b] = [all[i - 1]!, all[i]!];
         for (const m of b.men) most = Math.max(most, far(m.at, a.men[m.id]!.at));
-        if (b.phase === 'set-up' && a.phase !== 'set-up') continue;
+        // In an umpire's hands: back to the middle, or a few steps in from the line.
+        if ((b.phase === 'set-up' || b.phase === 'ball-up') && a.phase !== b.phase) continue;
         if (far(ballPlace(a.ball, a.tick, a.men).at, ballPlace(b.ball, b.tick, b.men).at) > 2.6) jumps++;
       }
     }

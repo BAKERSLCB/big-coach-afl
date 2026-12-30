@@ -1,6 +1,7 @@
 // src/match/aussie/words/reportFacts.ts — what the paper knows: the match added up from the log by the same
 // book the box keeps (book.ts), then the story it makes, the swing of it, who was best and what each swap
 // did at both ends. Pure facts; reportLines.ts has the words and report.ts puts the two together.
+import { breakName, quarterName } from '../clock';
 import { otherSide, type Side } from '../ground';
 import { SPOTS } from '../sheets';
 import type { AussieEvent, AussieSnapshot } from '../snapshot';
@@ -64,11 +65,11 @@ export function reportFacts(history: readonly AussieEvent[], teams: Teams, coach
   return {
     book,
     story: storyOf(book, teams, lengthOf(last)),
-    swing: swingOf(book, teams),
+    swing: swingOf(book, teams, last.clock?.quarters ?? 1),
     man: shapeOf(book, teams, best[winner][0]!),
     rival: dayFill(teams, best[otherSide(winner)][0]!, book.day(best[otherSide(winner)][0]!)),
     extras: extrasOf(history, book, teams),
-    magnets: withCalls(magnetsOf(book, teams, coach), book, teams, coach, last.tick),
+    magnets: withCalls(magnetsOf(book, teams, coach, last.clock?.quarters ?? 1), book, teams, coach, last.tick),
     best,
   };
 }
@@ -107,20 +108,28 @@ function storyOf(book: Book, teams: Teams, length: number | null): Fact<Story> {
 
 /** The minute of play something happened in, by the clock. */
 const minuteOf = ({ at }: { at: number }): number => Math.floor(at / 60) + 1;
-const whenOf = (x: Score | Swap): string => ('siren' in x && x.siren ? 'after the siren' : `in the ${nthWord(minuteOf(x))} minute`);
-/** The minutes something happened over. */
-const between = (from: number, to: number): string => (from === to ? `in the ${nthWord(from)} minute` : `between the ${nthWord(from)} and ${nthWord(to)} minutes`);
+/** When, the way people say it: by the quarter, or by the minute in a match that has only the one. */
+function whenOf(x: Score | Swap, quarters: number): string {
+  if ('siren' in x && x.siren) return quarters > 1 && x.quarter < quarters ? `after the ${breakName(x.quarter, quarters).toLowerCase()} siren` : 'after the siren';
+  if (quarters <= 1) return `in the ${nthWord(minuteOf(x))} minute`;
+  return 'onBreak' in x && x.onBreak ? `at ${breakName(x.quarter, quarters).toLowerCase()}` : `in the ${quarterName(x.quarter, quarters)} quarter`;
+}
+/** What something happened over. */
+function between(from: Score, to: Score, quarters: number): string {
+  if (quarters <= 1) return minuteOf(from) === minuteOf(to) ? `in the ${nthWord(minuteOf(from))} minute` : `between the ${nthWord(minuteOf(from))} and ${nthWord(minuteOf(to))} minutes`;
+  return from.quarter === to.quarter ? `in the ${quarterName(from.quarter, quarters)} quarter` : `between the ${quarterName(from.quarter, quarters)} quarter and the ${quarterName(to.quarter, quarters)}`;
+}
 
-function swingOf(book: Book, teams: Teams): Fact<Swing> | null {
+function swingOf(book: Book, teams: Teams, quarters: number): Fact<Swing> | null {
   const { scores, leader } = book;
-  const at = (s: Score): ReportFill => ({ when: whenOf(s), ...(s.man !== null && { player: nameOf(teams, s.man) }) });
+  const at = (s: Score): ReportFill => ({ when: whenOf(s, quarters), ...(s.man !== null && { player: nameOf(teams, s.man) }) });
   let run: Score[] = [];
   let most: Score[] = [];
   for (const s of scores) if (s.goal) {
     run = run[0]?.side === s.side ? [...run, s] : [s];
     if (run.length > most.length) most = run;
   }
-  if (most.length >= PAPER.run) return { key: 'run', fill: { team: teams[most[0]!.side].name, n: countWord(most.length), between: between(minuteOf(most[0]!), minuteOf(most[most.length - 1]!)) } };
+  if (most.length >= PAPER.run) return { key: 'run', fill: { team: teams[most[0]!.side].name, n: countWord(most.length), between: between(most[0]!, most[most.length - 1]!, quarters) } };
   const leads = scores.map(ledBy).filter((x): x is Side => x !== null);
   const changes = leads.filter((x, i) => i > 0 && x !== leads[i - 1]).length;
   if (changes >= PAPER.seesaw) return { key: 'seesaw', fill: { n: countWord(changes) } };
@@ -173,7 +182,7 @@ function extrasOf(history: readonly AussieEvent[], book: Book, teams: Teams): Fa
 /** Goals and marks: a swap is judged on those. */
 const gotOf = (t: Tally): string | null => doneWords({ ...t, spoils: 0 });
 /** What the swaps did, both ends of each: the coach's first, then the other side's. */
-function magnetsOf(book: Book, teams: Teams, coach: Side): Fact<Magnet>[] {
+function magnetsOf(book: Book, teams: Teams, coach: Side, quarters: number): Fact<Magnet>[] {
   const out: Fact<Magnet>[] = [];
   for (const side of [coach, otherSide(coach)]) {
     const made = book.swaps.filter((s) => s.side === side);
@@ -185,7 +194,7 @@ function magnetsOf(book: Book, teams: Teams, coach: Side): Fact<Magnet>[] {
     const size = (s: Swap): number => s.ends.reduce((n, m) => n + m.own.goals * 6 + m.own.marks + [...m.foes.values()].reduce((k, t) => k + t.goals * 6 + t.marks, 0), 0);
     const told = made.filter((s) => !s.home).sort((a, b) => size(b) - size(a) || b.tick - a.tick).slice(0, side === coach ? PAPER.swaps.ours : PAPER.swaps.theirs).sort((a, b) => a.tick - b.tick);
     for (const swap of told) {
-      out.push(...endsWords(swap, teams));
+      out.push(...endsWords(swap, teams, quarters));
       const next = made[made.indexOf(swap) + 1];
       if (next?.home && next.ends.every((m) => swap.ends.some((x) => x.man === m.man))) out.push({ key: 'home', fill: {} });
     }
@@ -205,9 +214,9 @@ function withCalls(magnets: Fact<Magnet>[], book: Book, teams: Teams, coach: Sid
   const alone = magnets.some((m) => m.key === 'none');
   return [...magnets.filter((m) => m.key !== 'none'), { key: alone ? 'calls:alone' : 'calls', fill: { team: teams[coach].name, calls } }];
 }
-function endsWords(swap: Swap, teams: Teams): Fact<Magnet>[] {
+function endsWords(swap: Swap, teams: Teams, quarters: number): Fact<Magnet>[] {
   const [a, b] = swap.ends;
-  const when = whenOf(swap);
+  const when = whenOf(swap, quarters);
   const out: Fact<Magnet>[] = [];
   const { up, down } = endsOf(swap);
   if (up) {

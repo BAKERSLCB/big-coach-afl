@@ -49,16 +49,16 @@ describe('where a kick is coming down', () => {
 });
 
 describe('the line of a set shot', () => {
-  it.each([['home', 78, 24], ['away', 25, 60]] as const)('runs from his boot, over the top and between the posts: %s', (side, x, y) => {
-    const arc = shotArc({ x, y }, side);
+  it.each([[1, 78, 24], [-1, 25, 60]] as const)('runs from his boot, over the top and between the posts: way %i', (way, x, y) => {
+    const arc = shotArc({ x, y }, way);
     expect(arc).toHaveLength(MARK.arcDots);
     const end = arc[arc.length - 1]!;
-    const goal = toWorld(side === 'home' ? 100 : 0, 38);
+    const goal = toWorld(way > 0 ? 100 : 0, 38);
     expect([end.x, end.ground]).toEqual([goal.x, goal.y]);
     expect(end.up).toBeCloseTo(MARK.goalUp, 6);
     expect(Math.max(...arc.map((d) => d.up))).toBeGreaterThan(MARK.goalUp + 10);
     // Drawn on from him, not all at once.
-    expect(shotArc({ x, y }, side, 0.5).length).toBe(Math.floor(MARK.arcDots / 2));
+    expect(shotArc({ x, y }, way, 0.5).length).toBe(Math.floor(MARK.arcDots / 2));
   });
 });
 

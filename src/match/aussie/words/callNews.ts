@@ -4,7 +4,7 @@
 // blame, for a ball that left the boot after it was made and for no other.
 import { ARC, upfield } from '../ground';
 import { SPOTS } from '../sheets';
-import type { AussieEvent } from '../snapshot';
+import { endsAt, type AussieEvent } from '../snapshot';
 import { metresToGoal } from './book';
 import { countWord } from './fill';
 import { menFill, sideFill, type Scene } from './moments';
@@ -39,16 +39,16 @@ export function callNews(e: AussieEvent, s: Scene): Remark | null {
     case 'long':
       // From a set shot it is the kick he marked that counts.
       if (mine && e.kind === 'goal' && tall && !(s.before.last?.how === 'set' && on.tick >= book.markBoot)) return one('paid:long-goal');
-      if (mine && e.kind === 'mark' && tall && metresToGoal(coach, e.at) <= ARC) return one('paid:long');
-      return !mine && (e.kind === 'spoil' || (e.kind === 'mark' && e.intercept)) && metresToGoal(coach, e.at) <= ARC ? one('bite:long') : null;
+      if (mine && e.kind === 'mark' && tall && metresToGoal(coach, e.at, endsAt(e)) <= ARC) return one('paid:long');
+      return !mine && (e.kind === 'spoil' || (e.kind === 'mark' && e.intercept)) && metresToGoal(coach, e.at, endsAt(e)) <= ARC ? one('bite:long') : null;
     case 'slow': {
       const kept = book.chain?.side === coach ? book.chain.ticks.filter((t) => t > on.tick).length : 0;
       if (mine && e.kind === 'mark' && kept >= CALL_NEWS.kept) return one('paid:slow', { n: countWord(kept) });
       return !mine && e.kind === 'mark' && e.intercept ? one('bite:slow') : null;
     }
     case 'extra':
-      if (mine && (e.kind === 'spoil' || (e.kind === 'mark' && e.intercept)) && upfield(coach, e.at) <= CALL_NEWS.back) return one(e.man === on.man ? 'paid:extra-him' : 'paid:extra');
+      if (mine && (e.kind === 'spoil' || (e.kind === 'mark' && e.intercept)) && upfield(coach, e.at, endsAt(e)) <= CALL_NEWS.back) return one(e.man === on.man ? 'paid:extra-him' : 'paid:extra');
       if (!mine && e.kind === 'goal') return one('bite:extra-goal');
-      return !mine && e.kind === 'mark' && e.intercept && metresToGoal(coach, e.at) <= ARC ? one('bite:extra') : null;
+      return !mine && e.kind === 'mark' && e.intercept && metresToGoal(coach, e.at, endsAt(e)) <= ARC ? one('bite:extra') : null;
   }
 }

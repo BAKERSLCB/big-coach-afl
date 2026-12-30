@@ -70,7 +70,7 @@ describe('the lab', () => {
     const at = lab.tick;
     while (!has('goal')(lab.snap)) lab.step();
     expect(lab.tick - at).toBe(50);
-    expect(lab.jump(has('quarter-end'))).toBe(false);
+    expect(lab.jump(() => false)).toBe(false);
     expect(lab.tick).toBe(at + 50);
   });
 

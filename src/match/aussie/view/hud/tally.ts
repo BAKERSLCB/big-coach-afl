@@ -4,7 +4,7 @@ import { dist } from '../../../core/vec';
 import { ARC, goalOf, type Side } from '../../ground';
 import type { SwapInput } from '../../inputs';
 import { SPOTS, startBoard, type Position } from '../../sheets';
-import { points, type AussieEvent, type Line } from '../../snapshot';
+import { endsAt, points, type AussieEvent, type Line } from '../../snapshot';
 import { cap, idOf, listed, low, nameOf, scoreText, SIDES, some, type Teams } from './host';
 
 export interface Day {
@@ -77,7 +77,7 @@ export function teamDays(events: readonly AussieEvent[]): Record<Side, TeamDay> 
     else if (e.kind === 'mark') {
       s.marks++;
       // Whoever kicked it, and from wherever: he has it, and he is in range.
-      if (dist(e.at, goalOf(e.side)) <= ARC) s.marksInside++;
+      if (dist(e.at, goalOf(e.side, endsAt(e))) <= ARC) s.marksInside++;
       if (e.contested) s.contested++;
       if (e.intercept) s.intercepts++;
     } else if (e.kind === 'shot') {

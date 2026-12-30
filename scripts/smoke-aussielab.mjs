@@ -1,5 +1,6 @@
 // Plays the Aussie rules lab in a real browser at four phone sizes and one held upright, and stops at the
-// moments that break: a goal, a set shot, a pack, a swap on the magnet board, the siren and full time. Then
+// moments that break: a goal, a set shot, a pack, a swap on the magnet board, all three breaks, a ball-up, the siren
+// and full time. Then
 // it opens the page in a shut-in frame, as a chat app does. It fails if the page complains, if there is
 // ever more or less than one ball, if the textures keep growing, if a man is drawn small, if two pieces of
 // the HUD lie on each other or if any words are cut by their box. It also watches every set shot of three
@@ -135,6 +136,17 @@ async function visit(size) {
   await moment('8-swap', { kind: 'swap' }, 0, 26);
   if (await page.evaluate(() => window.__aussielab.ctrl.pending())) bad('the swap never happened');
 
+  for (const quarter of [1, 2, 3]) await rest(quarter);
+  // One match in ten has none, and which one this is depends on when the swaps went in.
+  const thrown = await page.evaluate(() => {
+    const { ctrl } = window.__aussielab;
+    ctrl.runner.pause();
+    ctrl.seek(0);
+    return ctrl.jump((s) => s.events.some((e) => e.kind === 'ball-up'), 0);
+  });
+  if (thrown) await moment('8-ball-up', { kind: 'ball-up' }, 20, 26);
+  else console.log(`${name}: nobody was locked up in this one, so no ball-up to look at`);
+
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.waitForTimeout(300);
   await check('menu');
@@ -173,6 +185,56 @@ async function visit(size) {
     await page.waitForTimeout(150);
     await check(as);
     await keep(as);
+  }
+
+  /** A break: the match waits behind the card, a swap off the board is done there and then, and the button is the next quarter, the other way round. */
+  async function rest(quarter) {
+    const as = `8-break-${quarter}`;
+    const now = () => page.evaluate(() => {
+      const { ctrl } = window.__aussielab;
+      return { up: document.querySelector('.ah-root').dataset.up, tick: ctrl.tick, quarter: ctrl.snap.clock.quarter, way: ctrl.snap.attack.home, playing: ctrl.runner.playing };
+    });
+    const before = await page.evaluate((q) => {
+      const { ctrl } = window.__aussielab;
+      ctrl.runner.pause();
+      ctrl.seek(0);
+      const ok = ctrl.jump((s) => s.events.some((e) => e.kind === 'quarter-end' && e.quarter === q), 1);
+      const way = ctrl.snap.attack.home;
+      ctrl.play();
+      return ok && way;
+    }, quarter);
+    if (before === false) return bad(`${as}: no siren`);
+    await page.waitForFunction(() => document.querySelector('.ah-root').dataset.up === 'break', null, { timeout: 15_000 }).catch(() => bad(`${as}: no card`));
+    await page.waitForTimeout(400);
+    await check(as);
+    await keep(as);
+    const waits = await now();
+    if (waits.way !== -before) bad(`${as}: they have not changed ends`);
+    const says = await page.locator('.ah-r-way').textContent();
+    if (!says.includes(waits.way > 0 ? 'right' : 'left')) bad(`${as}: the card says "${says}"`);
+    if (await page.locator('.ah-rest').evaluate((n) => n.scrollHeight > n.clientHeight + 1)) bad(`${as}: the card has to be scrolled`);
+    await page.locator('.ah-rest').getByRole('button', { name: 'Magnet board' }).click();
+    await page.waitForTimeout(400);
+    await check(`${as}, board`);
+    await page.locator('.ah-mag').nth(quarter).click();
+    await page.locator('.ah-mag').nth(quarter + 5).click();
+    await page.waitForTimeout(400);
+    await check(`${as}, two picked`);
+    await keep(`${as}-board`);
+    await page.getByRole('button', { name: 'Send it out' }).click();
+    await page.waitForTimeout(500);
+    await check(`${as}, swapped`);
+    if (await page.evaluate(() => window.__aussielab.ctrl.pending())) bad(`${as}: the swap is still waiting`);
+    if (!(await page.locator('.ah-r-notes').isVisible())) bad(`${as}: the card does not say what was changed`);
+    const after = await now();
+    if (after.up !== 'break' || after.quarter !== quarter || after.tick > waits.tick + 2) bad(`${as}: the match did not wait`);
+    await page.getByRole('button', { name: `Start Q${quarter + 1}` }).click();
+    await page.waitForFunction((q) => window.__aussielab.ctrl.snap.clock.quarter === q, quarter + 1, { timeout: 10_000 }).catch(() => bad(`${as}: Q${quarter + 1} never started`));
+    await page.waitForTimeout(300);
+    await check(`Q${quarter + 1}`);
+    await keep(`${as}-next`);
+    const on = await now();
+    if (on.up || !on.playing || on.way !== waits.way) bad(`${as}: Q${quarter + 1} came up wrong: ${JSON.stringify(on)}`);
   }
 
   async function check(when) {
@@ -225,7 +287,8 @@ async function watchShots() {
       if (shot.leaves !== null && shot.leaves !== undefined && tick > shot.leaves) break;
       const at = scene.whereIs(shot.by);
       const since = scene.showing - shot.start;
-      if (!at || (since > 18 && since < 50)) continue;
+      // Back by 50, and the last pixel of it a tick or two after.
+      if (!at || (since > 18 && since < 52)) continue;
       const k = scene.layout.artPx;
       const him = { x0: at.x - 13 * k, x1: at.x + 13 * k, y0: at.y + 4 * k, y1: at.y + 41 * k };
       worst.looks++;
@@ -301,6 +364,9 @@ function look() {
     const words = document.createRange();
     words.selectNodeContents(n);
     const t = words.getBoundingClientRect();
+    // A line there is no height for goes over the side of its box, all of it, and nobody sees half of one.
+    const left = n.closest('.ah-s-moves')?.getBoundingClientRect();
+    if (left && t.left >= left.right - 1) continue;
     for (let p = n; p instanceof HTMLElement && t.width; p = p.parentElement) {
       const c = getComputedStyle(p);
       const b = p.getBoundingClientRect();

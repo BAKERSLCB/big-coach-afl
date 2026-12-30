@@ -8,6 +8,7 @@ import type { CoachHost, HudFrame } from '../contracts';
 import { FIGURE_PX, type AussieLayout } from '../layout';
 import { BannerStrip } from './banners';
 import { BoardButton } from './boardButton';
+import { BreakCard } from './breakCard';
 import { CallRow } from './callButtons';
 import { facesOf } from './faces';
 import { isOver, onAir } from './host';
@@ -53,6 +54,7 @@ export class Hud {
   private readonly board: MagnetBoard | null = null;
   private readonly offer: OfferStrip | null = null;
   private readonly slip: ReceiptSlip | null = null;
+  private readonly rest: BreakCard | null = null;
   private layout: AussieLayout | null = null;
   /** What is on the screen, for anything opened by a press between two frames. */
   private seen: AussieSnapshot;
@@ -82,6 +84,7 @@ export class Hud {
       this.button = new BoardButton(this.root, teams[side], () => (this.final.away ? this.final.reopen() : this.openBoard()));
       this.calls = new CallRow(this.root, host, teams);
       this.slip = new ReceiptSlip(this.root, teams, side);
+      this.rest = new BreakCard(this.root, teams, side, { board: () => this.openBoard(), start: () => host.startQuarter() });
       this.offer = new OfferStrip(this.root, host, teams, face, (head, more) => this.calls?.word(head, more));
     }
     this.score = new Scoreboard(this.root, teams, mine);
@@ -115,14 +118,18 @@ export class Hud {
     this.root.toggleAttribute('data-asking', asking);
     const over = isOver(s);
     this.root.toggleAttribute('data-over', over && this.final.away);
-    this.banner.sync(log, f.time, r.speed, asking || over || s.shot !== null || (this.calls?.telling ?? false));
-    this.slip?.sync(log, f.time, r.speed, asking || over || s.shot !== null);
+    // The siren for a break: the big word has the foot of the ground until the card comes up.
+    const resting = s.phase === 'interval' && this.rest !== null;
+    this.root.toggleAttribute('data-resting', resting);
+    this.banner.sync(log, f.time, r.speed, asking || over || resting || s.shot !== null || (this.calls?.telling ?? false));
+    this.slip?.sync(log, f.time, r.speed, asking || over || resting || s.shot !== null);
     const up = this.words.sync(log, f, r.speed, s.men);
     this.tags.sync(s, f, busy || (up !== null && up.size !== 'tag'));
     this.calls?.sync(s, f, over);
     this.button?.sync(this.host.pending(), over && this.final.away);
     this.man.sync(s, log);
     this.final.sync(s, log);
+    this.rest?.sync(s, log, this.host.calling());
     this.shown();
   }
 
@@ -147,16 +154,16 @@ export class Hud {
   private relayout(l: AussieLayout): void {
     this.layout = l;
     this.root.toggleAttribute('data-upright', l.orientation === 'portrait');
-    for (const p of [this.score, this.ticker, this.map, this.words, this.tags, this.banner, this.shot, this.button, this.calls, this.slip, this.offer, this.board, this.man, this.final]) p?.relayout(l);
+    for (const p of [this.score, this.ticker, this.map, this.words, this.tags, this.banner, this.shot, this.button, this.calls, this.slip, this.offer, this.board, this.man, this.final, this.rest]) p?.relayout(l);
   }
   /** What has the screen, for the stylesheet to clear the rest out of its way. */
   private shown(): void {
-    this.root.dataset.up = this.board?.open ? 'board' : this.final.open ? 'final' : this.man.man !== null ? 'man' : '';
+    this.root.dataset.up = this.board?.open ? 'board' : this.final.open ? 'final' : this.man.man !== null ? 'man' : this.rest?.open ? 'break' : '';
   }
 
   /** A tap on a man (his ManView id), or on nobody. `right`: he is on the right half of the screen. */
   tap(man: number | null, right: boolean): void {
-    if (this.board?.open || this.final.open) return;
+    if (this.board?.open || this.final.open || this.rest?.open) return;
     // The siren has gone: he has seen enough of them shaking hands.
     if (this.final.coming) return this.final.reopen();
     if (man === null || man === this.man.man || !this.seen.men[man]) this.man.close();
@@ -172,9 +179,9 @@ export class Hud {
   get covered(): number {
     return this.offer?.height ?? 0;
   }
-  /** The board or a card has the screen, and the match should wait for it. */
+  /** The board or a card has the screen, and the match should wait for it: at a break, until he starts the next quarter. */
   get busy(): boolean {
-    return (this.board?.open ?? false) || this.man.man !== null || this.final.open;
+    return (this.board?.open ?? false) || this.man.man !== null || this.final.open || (this.rest?.open ?? false);
   }
 
   destroy(): void {

@@ -10,6 +10,7 @@
 import { TICK_MS, TICK_S } from '../../../core/engine';
 import { el } from '../../../../ui/dom';
 import type { EndPreview, SwapPreview } from '../../board';
+import { matchLength, toGo } from '../../clock';
 import type { Side } from '../../ground';
 import { SPOTS } from '../../sheets';
 import { AUSSIE } from '../../knobs';
@@ -44,10 +45,10 @@ const LONGEST_FRAME_MS = 250;
 /** `trouble`: whoever has got hold of somebody, when the swap is about him. */
 export interface Offer { trouble: Trouble | null; swap: Bench; key: string; /** The tick it starts again, and any swap goes in. */ until: number }
 
-/** With less than this to the siren there is nothing left for a swap to do, seconds. */
+/** With less than this to the last siren there is nothing left for a swap to do, seconds. */
 const LATE_S = 25;
 /** Nothing worth asking about comes after this one, or it is somebody's ball on the line already. */
-const noTime = (s: AussieSnapshot): boolean => s.reason === 'time' || s.restart?.kind === 'free' || (s.clock !== null && s.clock.left < LATE_S);
+const noTime = (s: AussieSnapshot): boolean => s.reason === 'time' || s.restart?.kind === 'free' || (s.clock !== null && toGo(s.clock) < LATE_S);
 /** The bench has let whatever stopped it be itself for a bit. */
 export const settled = (s: AussieSnapshot, time: number): boolean => s.phase === 'dead' && time >= s.phaseAt + (s.reason === 'goal' ? AFTER_S.goal : AFTER_S.other) / TICK_S;
 type Bencher = Pick<CoachHost, 'preview' | 'board' | 'side' | 'pending' | 'teams'>;
@@ -57,14 +58,14 @@ export interface Asked { at: number; key: string }
 export function offerFor(host: Bencher, s: AussieSnapshot, events: readonly AussieEvent[], time: number, asked: readonly Asked[] = []): Offer | null {
   if (s.phase !== 'dead' || s.finished || host.pending() || noTime(s)) return null;
   const goal = s.reason === 'goal';
-  const early = s.clock !== null && s.clock.left > AUSSIE.match.length / 2;
+  const early = s.clock !== null && toGo(s.clock) > matchLength(s.clock.quarters) / 2;
   if (!settled(s, time) || asked.length >= MOST - (early ? KEPT : 0) || s.phaseAt - (asked[asked.length - 1]?.at ?? -Infinity) < APART) return null;
   const said = asked.map((a) => a.key);
   const until = s.phaseAt + Math.round((goal ? AUSSIE.passage.goalPause : AUSSIE.passage.deadPause) / TICK_S);
   const trouble = troubleAt(s, events, host.side);
   const on = trouble && benchSwap(host, s, trouble, said);
   const settle = settleSwap(host, wantOf(s, host.side), said);
-  const swap = on ?? (settle?.how === 'set' ? settle : null) ?? chaseSwap(host, s, AUSSIE.match.length, said) ?? settle;
+  const swap = on ?? (settle?.how === 'set' ? settle : null) ?? chaseSwap(host, s, said) ?? settle;
   return swap && { trouble: on && trouble, swap, key: `${s.phaseAt}`, until };
 }
 /** A man of his is being beaten and there is nobody better: what the bench says instead. Two lines, nothing to press. */

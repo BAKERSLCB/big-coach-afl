@@ -163,8 +163,8 @@
 .ah-receipt p b { font: 600 12px/1.35 var(--label); color: #6a5f45; }
 @keyframes ah-slip { from { opacity: 0; transform: translateY(16px) scale(0.92); } }
 
-/* Lining one up */
-.ah-shot { position: absolute; display: flex; align-items: stretch; gap: 8px; padding: 5px 8px 5px 5px; border-radius: 12px; background: #0b1220f0; box-shadow: 0 0 0 1px #ffffff2e, 0 5px 16px #0008; animation: ah-up 240ms var(--out); }
+/* Lining one up. It comes up in its place: its seat is clear of the man (shotSeat.ts), and the way there would not be. */
+.ah-shot { position: absolute; display: flex; align-items: stretch; gap: 8px; padding: 5px 8px 5px 5px; border-radius: 12px; background: #0b1220f0; box-shadow: 0 0 0 1px #ffffff2e, 0 5px 16px #0008; animation: ah-fade 200ms var(--out); }
 @keyframes ah-up { from { opacity: 0; transform: translateY(22px); } }
 .ah-shot .ah-chalk { flex: none; width: 58px; padding: 4px; border-radius: 8px; }
 .ah-shot .ah-chalk svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -325,7 +325,7 @@
 /* A line with no room for all of it goes into a second column, out of sight, not half off the bottom. */
 .ah-s-moves { flex: 1 1 0; min-height: 0; display: flex; flex-flow: column wrap; overflow: hidden; }
 .ah-s-moves > * { flex: none; width: 100%; }
-.ah-s-move { font: 500 13px/1.35 var(--label); letter-spacing: 0.01em; color: #b7bfcf; }
+.ah-s-move { font: 500 13px/1.3 var(--label); letter-spacing: 0.01em; color: #b7bfcf; }
 .ah-s-foot { flex: none; display: flex; gap: 7px; padding: 5px 9px 10px; }
 .ah-s-foot .ah-btn { flex: 1 1 0; padding: 4px 6px; }
 /* A shorter screen closes up; a very short one keeps the numbers and the verdict and drops the small print. */
@@ -354,6 +354,48 @@
 .ah-m-line > b { font: 600 13px/1.4 var(--label); color: #ffb27d; }
 .ah-m-line strong { color: #fff; font-weight: 600; }
 .ah-man > .ah-btn { display: block; width: calc(100% - 18px); margin: 7px 9px 11px; }
+
+/* A break: the quarters, which way next, and on with it */
+.ah-rest { position: absolute; z-index: 4; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; border-radius: 14px; background: var(--navy); border: 1px solid var(--line); box-shadow: 0 10px 30px #000b; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain; animation: ah-up 280ms var(--out); }
+.ah-rest > * { flex: none; }
+.ah-r-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 14px; padding: 9px 16px 9px; background: var(--ink); }
+.ah-r-head .ah-kicker { font-size: 17px; white-space: nowrap; }
+.ah-r-head h2 { font: 700 17px/1.2 var(--label); text-align: right; }
+.ah-r-score { padding: 8px 14px 4px; }
+.ah-q { width: 100%; border-collapse: collapse; }
+.ah-q :is(th, td) { padding: 3px 4px; text-align: center; font: 600 15px/22px var(--label); color: var(--text2); white-space: nowrap; }
+.ah-q tr:first-child th { font: 600 12px/16px var(--label); letter-spacing: 0.05em; color: #ffb27d; }
+.ah-q th[scope='row'] { width: 99%; max-width: 0; text-align: left; color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.ah-q th .ah-swatch { margin-right: 8px; vertical-align: -2px; }
+.ah-q td { min-width: 42px; }
+.ah-q td[data-now] { color: #fff; box-shadow: inset 0 -2px #ffd23d99; }
+.ah-q td[data-none] { color: #6d7890; }
+.ah-q .ah-q-line { color: #fff; border-left: 1px solid #ffffff24; }
+.ah-q .ah-q-total { font: 400 20px/22px var(--black); letter-spacing: -0.03em; color: #fff; }
+.ah-q tr + tr > * { border-top: 1px solid #ffffff14; }
+.ah-f-body .ah-q th[scope='row'] { width: auto; max-width: none; padding-left: 0; }
+.ah-f-body .ah-q :is(th, td) { padding-inline: 2px; }
+.ah-f-body .ah-q td { min-width: 30px; }
+.ah-r-way { display: flex; align-items: center; justify-content: center; gap: 11px; padding: 7px 14px; margin: 4px 14px 0; border-radius: 8px; background: #1a2440; box-shadow: inset 0 1px #ffffff14; }
+.ah-r-way b { font: 600 16px/1.25 var(--label); }
+.ah-r-way i { flex: none; width: 40px; height: 18px; color: var(--now); }
+.ah-r-way i[data-left] { transform: scaleX(-1); }
+.ah-r-way svg { display: block; width: 100%; height: 100%; }
+.ah-r-notes { padding: 7px 16px 0; text-align: center; font: 500 13px/1.35 var(--body); color: var(--text2); }
+.ah-r-foot { display: flex; gap: 9px; padding: 11px 14px 13px; }
+.ah-r-foot .ah-btn { flex: 1 1 0; min-height: 48px; font-size: 17px; }
+.ah-root:not([data-up='break']) .ah-rest { visibility: hidden; }
+
+/* A chat app's frame on its side: closed up, so there is nothing to scroll for. */
+@media (max-height: 330px) and (orientation: landscape) {
+  .ah-r-head { padding-block: 5px; }
+  .ah-r-score { padding-block: 3px 2px; }
+  .ah-q :is(th, td) { padding-block: 1px; }
+  .ah-r-way { padding-block: 4px; }
+  .ah-r-notes { padding-top: 4px; }
+  .ah-r-foot { padding-block: 7px 9px; }
+  .ah-r-foot .ah-btn { min-height: 44px; }
+}
 
 /* Full time */
 .ah-final { position: absolute; z-index: 6; max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; border-radius: 14px; background: var(--navy); border: 1px solid var(--line); box-shadow: 0 10px 30px #000b; pointer-events: auto; overflow: hidden; animation: ah-up 280ms var(--out); }
@@ -396,9 +438,10 @@
 
 /* Who has the screen */
 .ah-root[data-asking] :is(.ah-map, .ah-open, .ah-calls, .ah-price, .ah-words) { visibility: hidden; }
-.ah-root:is([data-up='board'], [data-up='final']) :is(.ah-ticker, .ah-words, .ah-tags, .ah-banner, .ah-receipt, .ah-shot, .ah-strip, .ah-map, .ah-open, .ah-calls, .ah-price, .ah-flag) { visibility: hidden; }
+.ah-root:is([data-up='board'], [data-up='final'], [data-up='break']) :is(.ah-ticker, .ah-words, .ah-tags, .ah-banner, .ah-receipt, .ah-shot, .ah-strip, .ah-map, .ah-open, .ah-calls, .ah-price, .ah-flag) { visibility: hidden; }
 .ah-root[data-up='man'] :is(.ah-ticker, .ah-price, .ah-receipt, .ah-words) { visibility: hidden; }
 .ah-root[data-over] :is(.ah-words, .ah-ticker) { visibility: hidden; }
+.ah-root[data-resting] :is(.ah-calls, .ah-price, .ah-open) { visibility: hidden; }
 
 /* The narrow one */
 @media (max-width: 800px) {
@@ -439,6 +482,10 @@
 .ah-root[data-upright] .ah-slate { width: auto; height: var(--slate); border-radius: 0 0 5px 5px; box-shadow: inset 0 0 0 1px #05070d; }
 .ah-root[data-upright] .ah-k-way i { transform: rotate(-90deg); width: 28px; }
 .ah-root[data-upright] .ah-k-way[data-flip] i { transform: rotate(90deg); }
+.ah-root[data-upright] .ah-r-head { flex-wrap: wrap; }
+.ah-root[data-upright] .ah-r-head h2 { text-align: left; }
+.ah-root[data-upright] .ah-r-score { padding-inline: 8px; }
+.ah-root[data-upright] .ah-rest .ah-q td { min-width: 30px; }
 .ah-root[data-upright] .ah-f-head { flex-wrap: wrap; }
 .ah-root[data-upright] .ah-f-title { flex-basis: 100%; }
 .ah-root[data-upright] .ah-f-head .ah-btn { flex: 1 1 auto; }

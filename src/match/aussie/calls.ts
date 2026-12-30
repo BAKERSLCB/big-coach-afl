@@ -16,7 +16,7 @@ const on = (st: AussieState, side: Side, kind: CallKind): boolean => st.calls[si
 export const goingLong = (st: AussieState, side: Side): boolean => on(st, side, 'long');
 export const slowing = (st: AussieState, side: Side): boolean => on(st, side, 'slow');
 /** Slow it down is for getting it as far as `call.until` from goal. From there they have a go. */
-export const keeping = (st: AussieState, side: Side, ball: Vec): boolean => slowing(st, side) && dist(ball, goalOf(side)) > AUSSIE.call.until;
+export const keeping = (st: AussieState, side: Side, ball: Vec): boolean => slowing(st, side) && dist(ball, goalOf(side, st.ends)) > AUSSIE.call.until;
 /** The small forward who has gone behind the ball for `side`. */
 export const extraBack = (st: AussieState, side: Side): number | null => (on(st, side, 'extra') ? st.calls[side]!.man : null);
 

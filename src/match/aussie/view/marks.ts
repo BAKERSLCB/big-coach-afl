@@ -10,7 +10,7 @@ import type Phaser from 'phaser';
 import { mix, noise2, PixelBuffer, shade, toTexture } from '../../../art/pixel';
 import { TICK_S } from '../../core/engine';
 import { dist, type Vec } from '../../core/vec';
-import { goalOf, type Side } from '../ground';
+import { CENTRE, LENGTH, type Side } from '../ground';
 import type { Kit, TeamSheet } from '../sheets';
 import { goingTo, type AussieEvent, type AussieSnapshot } from '../snapshot';
 import { DEPTH, type Puff, type StageApi } from './contracts';
@@ -68,8 +68,8 @@ export function dotted(a: Point, b: Point, time: number): { x: number; y: number
 }
 
 /** The line he means to kick: dots in the air from his boot, over the top and between the posts. `upTo`: how much of it is drawn. */
-export function shotArc(from: Vec, side: Side, upTo = 1): { x: number; ground: number; up: number }[] {
-  const goal = goalOf(side);
+export function shotArc(from: Vec, way: 1 | -1, upTo = 1): { x: number; ground: number; up: number }[] {
+  const goal = { x: way > 0 ? LENGTH : 0, y: CENTRE.y };
   const metres = dist(from, goal);
   const over = Math.min(66, 16 + metres * 1.5);
   const out = [];
@@ -376,7 +376,7 @@ export class Marks {
     const from = toField(body.x, body.ground);
     const fade = smooth(left / 0.3);
     const run = this.calm ? 0 : (time * TICK_S * 1.3) % 1;
-    shotArc(dist(from, at) < 3 ? from : at, side, smooth(since / 0.7)).forEach((d, i, all) => {
+    shotArc(dist(from, at) < 3 ? from : at, s.attack[side], smooth(since / 0.7)).forEach((d, i, all) => {
       const near = clamp01(1 - Math.abs(i / all.length - run) * 5);
       this.put('air', d.x, d.ground - d.up, d.ground, fade * (0.78 + 0.22 * near));
       if (i % 2) this.put('dot', d.x, d.ground, DEPTH.ring - 2, fade * 0.35);

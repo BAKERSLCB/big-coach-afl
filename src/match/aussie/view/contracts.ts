@@ -150,7 +150,7 @@ export interface CoachHost {
   readonly side: Side;
   readonly teams: Readonly<Record<Side, TeamSheet>>;
   inputs(): readonly SwapInput[];
-  /** Swap two places on his team sheet at the next stoppage, or say why not. */
+  /** Swap two places on his team sheet at the next stoppage, or say why not. In a break it is done there and then. */
   swap(a: number, b: number): string | null;
   cancel(): void;
   /** The swap waiting, counting one just made on a paused screen. */
@@ -163,6 +163,8 @@ export interface CoachHost {
   /** The call that is on, counting one just made on a paused screen. */
   calling(): CallKind | null;
   previewCall(kind: CallKind): CallPreview;
+  /** The break is over: on to the bounce that starts the next quarter, with the match going. */
+  startQuarter(): void;
 }
 /** A line from the box. `weight`: 0 filler to 4 stop everything. `who`: the caller, or the expert beside him. */
 export interface Called { tick: number; text: string; weight: 0 | 1 | 2 | 3 | 4; who: 'call' | 'colour' }

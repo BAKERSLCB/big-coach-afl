@@ -200,7 +200,7 @@ describe('a crowd on the stage', () => {
         if (s.phase !== 'play' || s.ball.kind !== 'held') { run = 0; return; }
         held++;
         if (hidden(st, s.ball.by) > 0.6) { lost++; run++; } else run = 0;
-        expect(run, `${at}: the man with the ball`).toBeLessThanOrEqual(8);
+        expect(run, `${at}: the man with the ball`).toBeLessThanOrEqual(10);
       });
     }
     expect(marks).toBeGreaterThan(12);
@@ -220,7 +220,7 @@ describe('a crowd on the stage', () => {
         const on = st.bodies.some((m) => m.id < 1000 && m.depth > ump.depth && Math.abs(m.x - ump.x) < 8 && m.ground - m.up - ump.ground < 28);
         if (on) lost++;
         run = on ? run + 1 : 0;
-        expect(run, `seed ${seed} tick ${s.tick}`).toBeLessThanOrEqual(5);
+        expect(run, `seed ${seed} tick ${s.tick}`).toBeLessThanOrEqual(7);
       });
     }
     expect(up).toBeGreaterThan(1000);

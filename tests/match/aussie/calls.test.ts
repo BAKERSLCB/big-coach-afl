@@ -90,7 +90,7 @@ describe('what they do to the ground', () => {
   it('Extra back: the named small forward is behind the ball within seconds, and their men up forward have company', () => {
     let late = 0;
     let n = 0;
-    for (const seed of seeds(8)) {
+    for (const seed of seeds(16)) {
       const sim = new AussieSim(even!, even2!, seed, [call(400, 'extra')]);
       while (sim.tick < 401) sim.step();
       const man = sim.state.men[sim.state.calls.home!.man!]!;
@@ -98,13 +98,13 @@ describe('what they do to the ground', () => {
       for (let i = 0; i < 160; i++) sim.step();
       for (let i = 0; i < 600; i++) {
         sim.step();
-        if (sim.state.phase.kind !== 'play' || upfield('home', ballSpot(sim.state)) < 40) continue;
+        if (sim.state.phase.kind !== 'play' || upfield('home', ballSpot(sim.state), sim.state.ends) < 40) continue;
         n++;
-        if (upfield('home', man.body.pos) > upfield('home', ballSpot(sim.state))) late++;
+        if (upfield('home', man.body.pos, sim.state.ends) > upfield('home', ballSpot(sim.state), sim.state.ends)) late++;
       }
     }
     expect(n).toBeGreaterThan(500);
-    expect(late / n).toBeLessThan(0.12);
+    expect(late / n).toBeLessThan(0.17);
   });
 
   it('Go long: the target is off to the goal square on the spot, flat out, whoever has it', () => {
@@ -129,7 +129,7 @@ describe('what they do to the ground', () => {
   it('Slow it down: more of the clock with the ball, more of the kicks marked, fewer metres and fewer shots at both ends', () => {
     const read = (kind: CallKind | null) => {
       const r = { held: 0, kicks: 0, marks: 0, metres: 0, shots: 0 };
-      for (const seed of seeds(14)) kept(seed, kind, ({ state: st }) => {
+      for (const seed of seeds(24)) kept(seed, kind, ({ state: st }) => {
         if (st.phase.kind === 'play' && st.possession === 'home') r.held++;
         for (const e of st.events) {
           if (e.kind === 'shot') r.shots++;

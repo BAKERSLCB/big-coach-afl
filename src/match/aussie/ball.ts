@@ -23,7 +23,7 @@ export function anyWay(st: AussieState): Vec {
 export const between = (st: AussieState, least: number, most: number): number => least + (most - least) * st.rng.next();
 
 export function say(st: AussieState, kind: EventKind, man: Man | null, at: Vec, more: Partial<AussieEvent> = {}): void {
-  st.events.push({ kind, tick: st.tick, side: man?.side ?? null, man: man?.id ?? null, other: null, at: { ...at }, ...more });
+  st.events.push({ kind, tick: st.tick, side: man?.side ?? null, man: man?.id ?? null, other: null, at: { ...at }, quarter: st.quarter, ...more });
 }
 
 /** Ticks a man is still in it after the moment itself, when nobody says. */

@@ -5,7 +5,7 @@
 import { TICK_S } from '../../../core/engine';
 import { dist } from '../../../core/vec';
 import { ARC, goalOf, otherSide, type Side } from '../../ground';
-import type { AussieEvent, CallKind, EventKind, Line } from '../../snapshot';
+import { endsAt, type AussieEvent, type CallKind, type EventKind, type Line } from '../../snapshot';
 import { listed, low, nameOf, scoreText, some, type Teams } from './host';
 import { dayOf, type Receipt } from './tally';
 
@@ -31,7 +31,7 @@ const LANDS = 200;
 export function doneAt(a: Asked, events: readonly AussieEvent[]): number | null {
   if (a.to === null) return null;
   if (a.why !== 'done') return a.to;
-  const over = events.find((e) => e.tick > a.to! && (e.kind === 'goal' || e.kind === 'behind' || e.kind === 'out' || e.kind === 'passage' || (e.side !== a.side && (e.kind === 'mark' || e.kind === 'gather'))));
+  const over = events.find((e) => e.tick > a.to! && (e.kind === 'goal' || e.kind === 'behind' || e.kind === 'out' || e.kind === 'passage' || e.kind === 'quarter-end' || (e.side !== a.side && (e.kind === 'mark' || e.kind === 'gather'))));
   return Math.min(over?.tick ?? Infinity, a.to + LANDS);
 }
 
@@ -63,13 +63,13 @@ export function askedReceipt(asked: Asked | readonly Asked[], events: readonly A
   const of = (side: Side, is: (e: AussieEvent) => boolean): number => all.filter((e) => e.side === side && is(e)).length;
   const line = (side: Side): Line => ({ goals: of(side, (e) => e.kind === 'goal'), behinds: of(side, (e) => e.kind === 'behind') });
   const [us, foe] = [line(a.side), line(them)];
-  const cut = of(them, (e) => (e.kind === 'spoil' || (e.kind === 'mark' && !!e.intercept)) && dist(e.at, goalOf(a.side)) <= ARC);
+  const cut = of(them, (e) => (e.kind === 'spoil' || (e.kind === 'mark' && !!e.intercept)) && dist(e.at, goalOf(a.side, endsAt(e))) <= ARC);
   const touches = (side: Side): number => of(side, (e) => e.kind === 'kick' || e.kind === 'handball' || e.kind === 'shot');
   const kicked = (who: string, l: Line): string => (l.goals + l.behinds ? `${who} kicked ${scoreText(l)}` : `${who} did not score`);
   const title = `${CALL_NAMES[a.kind]}${made.length > 1 ? `, ${times(made.length)}` : ''}`;
   switch (a.kind) {
     case 'long': {
-      const marks = of(a.side, (e) => e.kind === 'mark' && dist(e.at, goalOf(a.side)) <= ARC);
+      const marks = of(a.side, (e) => e.kind === 'mark' && dist(e.at, goalOf(a.side, endsAt(e))) <= ARC);
       const kicks = of(a.side, (e) => e.kind === 'kick' && !!e.inside50);
       const got = [low(some(marks, 'mark')), ...(us.goals ? [low(some(us.goals, 'goal'))] : us.behinds ? [low(some(us.behinds, 'behind'))] : [])].join(', ');
       return { title, yours: kicks || marks || us.goals + us.behinds ? `${some(kicks, 'inside 50')}: ${got}` : 'Never got it in there', theirs: `${cut ? `They cut it off ${times(cut)}` : 'Nothing cut off'}. ${kicked('They', foe)}` };

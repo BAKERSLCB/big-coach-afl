@@ -6,10 +6,11 @@ import { markTable, normal, ruckWins } from './contests';
 import { TICK_S } from '../core/engine';
 import { dist } from '../core/vec';
 import { ARC, goalOf, otherSide, type Side } from './ground';
+import { toGo } from './clock';
 import { AUSSIE } from './knobs';
 import { ON_GROUND, POSITION_NAME, SPOTS, fitAt, ratingsAt, type Footballer, type TeamSheet } from './sheets';
 import { swapProblem, type SwapInput } from './inputs';
-import { points, type AussieEvent, type AussieSnapshot, type CallKind } from './snapshot';
+import { endsAt, points, type AussieEvent, type AussieSnapshot, type CallKind } from './snapshot';
 import type { AussieState } from './state';
 
 export const manAt = (st: Pick<AussieState, 'men'>, side: Side, spot: number) => st.men.find((m) => m.side === side && m.spot === spot)!;
@@ -31,7 +32,7 @@ export function commitSwaps(st: AussieState): void {
     // Extra back is a job for whoever is on that magnet.
     const c = st.calls[side];
     if (c && (c.man === a.id || c.man === b.id)) c.man = c.man === a.id ? b.id : a.id;
-    st.events.push({ kind: 'swap', tick: st.tick, side, man: a.id, other: b.id, at: { ...a.body.pos }, spots: [a.spot, b.spot] });
+    st.events.push({ kind: 'swap', tick: st.tick, side, man: a.id, other: b.id, at: { ...a.body.pos }, quarter: st.quarter, spots: [a.spot, b.spot] });
   }
 }
 
@@ -130,7 +131,7 @@ export interface CallPreview {
   suits: boolean;
   why: CallWhy | null;
 }
-/** What `callSuits` goes by. Seconds to the siren; Aerial our best tall and theirs have over the men on them; marks theirs has taken lately; and goals in a row against us. */
+/** What `callSuits` goes by. Seconds to the last siren; Aerial our best tall and theirs have over the men on them; marks theirs has taken lately; and goals in a row against us. */
 export interface CallMoment { lead: number; left: number; ours: number; theirs: number; marks: number; run: number }
 /** Where each call pays (tuning reference, "The three calls"), and nowhere that it does not. */
 export function callSuits(kind: CallKind, m: CallMoment): CallWhy | null {
@@ -149,7 +150,7 @@ function lately(events: readonly AussieEvent[], side: Side, man: number, tick: n
   let marks = 0;
   for (const e of events) {
     if (e.kind === 'goal') run = e.side === side ? 0 : run + 1;
-    if (e.kind === 'mark' && e.man === man && tick - e.tick <= AUSSIE.suits.since / TICK_S && dist(e.at, goalOf(otherSide(side))) <= ARC) marks++;
+    if (e.kind === 'mark' && e.man === man && tick - e.tick <= AUSSIE.suits.since / TICK_S && dist(e.at, goalOf(otherSide(side), endsAt(e))) <= ARC) marks++;
   }
   return { run, marks };
 }
@@ -166,7 +167,7 @@ export function previewCall(kind: CallKind, side: Side, teams: Readonly<Record<S
   const ours = best(us, spots, them, theirs);
   const danger = best(them, theirs, us, spots);
   const pest = s.men.find((m) => m.side === rival && m.spot === danger.spot)!.id;
-  const why = callSuits(kind, { lead: points(s.score[side]) - points(s.score[rival]), left: s.clock?.left ?? Infinity, ours: ours.edge, theirs: danger.edge, ...lately(events, side, pest, s.tick) });
+  const why = callSuits(kind, { lead: points(s.score[side]) - points(s.score[rival]), left: s.clock ? toGo(s.clock) : Infinity, ours: ours.edge, theirs: danger.edge, ...lately(events, side, pest, s.tick) });
   const suits = why !== null;
   if (kind === 'slow') return { kind, man: null, end: null, suits, why };
   const end = (t: TeamSheet, b: readonly number[], o: TeamSheet, on: readonly number[], { spot, edge }: { spot: number; edge: number }): EndPreview =>

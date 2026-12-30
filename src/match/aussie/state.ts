@@ -5,7 +5,7 @@ import type { Rng } from '../../utils/rng';
 import type { Body } from '../core/body';
 import type { Vec } from '../core/vec';
 import type { ShotKind } from './contests';
-import type { Side } from './ground';
+import type { Ends, Side } from './ground';
 import type { Ratings, TeamSheet } from './sheets';
 import type { Act, AussieEvent, CallView, DeadReason, FlightKind, Line } from './snapshot';
 
@@ -53,20 +53,29 @@ export type Job = 'ball' | 'lead' | 'outlet' | 'wide' | 'hold' | 'guard' | 'pres
 export type Phase =
   | { kind: 'reset'; start: number }
   | { kind: 'bounce'; start: number }
-  | { kind: 'throw-in'; start: number }
+  | { kind: 'throw-in' | 'ball-up'; start: number }
   | { kind: 'kick-in' | 'free'; start: number }
   | { kind: 'play'; start: number }
-  | { kind: 'dead'; start: number; reason: DeadReason };
+  | { kind: 'dead'; start: number; reason: DeadReason }
+  /** Quarter time, half time, three-quarter time: they change ends. */
+  | { kind: 'interval'; start: number };
 
 /**
  * How the ball comes back once it is dead. `throw-in`: over the umpire's head from `from` to the rucks at
- * `at`, `way` being straight in from the line. `kick-in`: by `by`, from `at` in his own goal square; and
+ * `at`, `way` being straight in from the line. `ball-up`: thrown up between them where it was locked up, `way`
+ * being toward the middle of the ground. `kick-in`: by `by`, from `at` in his own goal square; and
  * `free`, the same from the line, when it was kicked out on the full.
  */
 export type Restart =
   | { kind: 'bounce' }
-  | { kind: 'throw-in'; from: Vec; at: Vec; way: Vec }
-  | { kind: 'kick-in' | 'free'; side: Side; by: number; from: Vec; at: Vec; /** Who kicked it out. */ off: number | null };
+  | ThrownUp
+  | GivenTo<'kick-in'>
+  | GivenTo<'free'>;
+
+/** Between the two rucks, wherever it is; or to one man. */
+interface Between<K> { kind: K; from: Vec; at: Vec; way: Vec }
+export type ThrownUp = Between<'throw-in'> | Between<'ball-up'>;
+interface GivenTo<K> { kind: K; side: Side; by: number; from: Vec; at: Vec; /** Who kicked it out. */ off: number | null }
 
 /** Who has what to do with a ball in the air, named as it is kicked: no more than three go up and two wait at their feet. */
 export interface Pack { t0: number; up: number[]; crumbs: { man: number; front: boolean }[] }
@@ -119,7 +128,7 @@ export interface Contest {
 /** He is going for him, and gets there at `hit`. `from`: when he started. */
 export interface Lunge { carrier: number; tackler: number; from: number; hit: number }
 /** Two men in a tackle: how it ends was settled when he got hold of him, and shows at `until`. */
-export interface Wrap { carrier: number; tackler: number; until: number; to: number | null }
+export interface Wrap { carrier: number; tackler: number; until: number; to: number | null; /** It is locked up under them and is not coming out: the umpire will want it back. */ trapped: boolean }
 
 export interface AussieState {
   tick: number;
@@ -153,11 +162,16 @@ export interface AussieState {
   reboundFor: Side | null;
   score: Record<Side, Line>;
   passage: number;
+  /** Which quarter it is, and which way the home side is kicking. Through a break it is still the quarter just gone, and they are already going the other way. */
+  quarter: number;
+  ends: Ends;
+  /** What was kicked in each quarter so far. */
+  byQuarter: Record<Side, Line>[];
   /** Ticks to the siren, whether the clock is going, and whether the siren has. */
   left: number;
   running: boolean;
   siren: boolean;
-  /** The tick it was all over, for the few seconds before they go in. */
+  /** The tick the match was all over, for the few seconds before they go in. */
   overAt: number | null;
   pending: Record<Side, readonly [number, number] | null>;
   /** What each coach is asking for (calls.ts). */
