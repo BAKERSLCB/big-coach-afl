@@ -1,0 +1,1 @@
+import{I as r,E as p}from"./rng-B-aWcXD0.js";import{bo as t,a4 as m}from"./match-CHQ7C_NO.js";import"./goals-C3veYkcF.js";self.onmessage=e=>{const s=e.data;if(!Array.isArray(s)&&(s==null?void 0:s.kind)==="replay"){const a=r(o=>new t(s.home,s.away,o,s.opts),s.seed,s.from,s.to,p);self.postMessage({kind:"replay",snaps:a});return}self.postMessage(s.map(a=>m(a.home,a.away,a.opts)))};
