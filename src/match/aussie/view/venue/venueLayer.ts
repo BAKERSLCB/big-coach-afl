@@ -13,6 +13,7 @@ import { DEPTH, type PaintedVenue, type VenueLayer, type VenueOptions } from '..
 import { castAt, type Turn } from './cast';
 import { crowdAtlas, crowdMood, MEMORY } from './crowd';
 import { GRADES, lightAt, tintBuffer } from './light';
+import { OVER_DEPTH, painted } from './paintVenue';
 import { lampAt, POSTS, TOWERS } from './plan';
 import { cast, CELL } from './people';
 import { solid, type Piece, type Subject } from './posts';
@@ -23,6 +24,8 @@ import { flakeAtlas, flakes, MOST, type Flake } from './weather';
 
 /** Real milliseconds to a beat of the crowd. */
 const BEAT = 130;
+/** Air round the window in which a piece of the ground is still drawn, world px. */
+const EDGE = 16;
 interface Frame { name: string; x: number; y: number; w: number; h: number }
 interface Fan { seat: Seat; member: number; side: 'home' | 'away' | null; bob: Phaser.GameObjects.Bob; y: number; frame: number; flag: Phaser.GameObjects.Bob | null; flagY: number }
 
@@ -33,6 +36,15 @@ export interface Ground extends VenueLayer {
 }
 
 let serial = 0;
+/** The way of laying one picture over another that asks nothing about what is under it, made once for each renderer. */
+const laid = new WeakMap<object, number>();
+function asItIs(renderer: Phaser.Scene['renderer']): number {
+  const { gl } = renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+  if (!gl) return Phaser.BlendModes.NORMAL;
+  let mode = laid.get(renderer);
+  if (mode === undefined) laid.set(renderer, (mode = (renderer as Phaser.Renderer.WebGL.WebGLRenderer).addBlendMode([gl.ONE, gl.ZERO], gl.FUNC_ADD)));
+  return mode;
+}
 
 /** Who is in a seat: his own number says, unless he is on the bench with his top on. */
 export function memberOf(s: Seat): { member: number; side: 'home' | 'away' | null } {
@@ -60,14 +72,26 @@ export function addVenue(scene: Phaser.Scene, o: VenueOptions & { painted: Paint
   const image = (x: number, y: number, key: string, depth: number): Phaser.GameObjects.Image => own(scene.add.image(x, y, key).setOrigin(0, 0).setDepth(depth));
 
   // ── What was painted ──
-  for (const c of o.painted.back) image(c.x, c.y, texture(c.name, c.buf), DEPTH.ground);
-  for (const c of o.painted.front) image(c.x, c.y, texture(c.name, c.buf), DEPTH.front);
+  /** What never moves, and the box it is in: drawn only while the window is on it. */
+  const still: { g: Phaser.GameObjects.Image; x0: number; y0: number; x1: number; y1: number }[] = [];
+  const stands = (g: Phaser.GameObjects.Image, w: number, h: number): void => { still.push({ g, x0: g.x, y0: g.y, x1: g.x + w, y1: g.y + h }); };
+  const pieces = (c: { name: string; x: number; y: number; buf: PixelBuffer }, depth: number): void => {
+    const parts = painted(c.buf);
+    const key = texture(c.name, c.buf, parts.map((p, i) => ({ name: `part${i}`, ...p })));
+    parts.forEach((p, i) => stands(image(c.x + p.x, c.y + p.y, key, depth).setFrame(`part${i}`), p.w, p.h));
+  };
+  // The grass has no holes in it and nothing under it, so it is laid down as it is and never mixed with what was there: a whole screen less to work out.
+  const flat = asItIs(scene.renderer);
+  for (const c of o.painted.back) stands(image(c.x, c.y, texture(c.name, c.buf), DEPTH.ground).setBlendMode(flat), c.buf.w, c.buf.h);
+  for (const c of o.painted.front) pieces(c, DEPTH.front);
   const shared = new Map<PixelBuffer, string>();
   const sticks: Phaser.GameObjects.Image[] = [];
   for (const c of o.painted.standing as readonly Piece[]) {
+    if (c.depth === OVER_DEPTH) { pieces(c, c.depth); continue; }
     let key = shared.get(c.buf);
     if (!key) shared.set(c.buf, (key = texture(c.name, c.buf)));
     const g = image(c.x, c.y, key, c.depth).setScale(1 / (c.fine ?? 1));
+    stands(g, c.buf.w / (c.fine ?? 1), c.buf.h / (c.fine ?? 1));
     // They come first, in the order they were planted (postPieces).
     if (sticks.length < POSTS.length) sticks.push(g);
   }
@@ -191,11 +215,13 @@ export function addVenue(scene: Phaser.Scene, o: VenueOptions & { painted: Paint
         if (t) a.setFrame(t.name).setPosition(t.x, t.y).setFlipX(t.flip).setDepth(t.depth);
       }
 
+      // Where the camera is now: its worldView is only brought up to date when it draws, a frame late after a cut.
+      const cam = scene.cameras.main;
+      const [w, h] = [cam.width / cam.zoom, cam.height / cam.zoom];
+      const [x, y] = [cam.scrollX + cam.width * cam.originX - w * cam.originX, cam.scrollY + cam.height * cam.originY - h * cam.originY];
+      for (const p of still) p.g.setVisible(p.x1 > x - EDGE && p.x0 < x + w + EDGE && p.y1 > y - EDGE && p.y0 < y + h + EDGE);
       if (air) {
-        // Where the camera is now: its worldView is only brought up to date when it draws, a frame late after a cut.
-        const cam = scene.cameras.main;
-        const [w, h] = [cam.width / cam.zoom, cam.height / cam.zoom];
-        const n = flakes(o.weather, time, { x: cam.scrollX + (cam.width - w) / 2, y: cam.scrollY + (cam.height - h) / 2, w, h }, calm, inAir);
+        const n = flakes(o.weather, time, { x, y, w, h }, calm, inAir);
         drops.forEach((d, i) => {
           const f = i < n ? inAir[i]! : null;
           d.setVisible(!!f);

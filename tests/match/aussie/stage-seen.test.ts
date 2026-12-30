@@ -50,6 +50,28 @@ function covered(st: Stage, b: StageBall): number {
   return dots.filter((d) => d.under).length / dots.length;
 }
 
+/** The share of a man's own paint that is under men drawn in front of him, looked at every third texel each way. */
+function hidden(st: Stage, i: number): number {
+  const him = st.bodies[i]!;
+  const near = st.bodies.flatMap((m, k) => (m.depth > him.depth && Math.abs(m.x - him.x) < 45 && Math.abs(m.ground - him.ground) < 70 ? [k] : []));
+  if (!near.length) return 0;
+  const dots: { x: number; y: number; under: boolean }[] = [];
+  store.read(cast[i]!, him.picture, page);
+  const own = words(page);
+  for (let y = 0; y < FRAME_H; y += 3) for (let x = 0; x < FRAME_W; x += 3) if (own[y * FRAME_W + x]) dots.push({ x, y, under: false });
+  for (const k of near) {
+    const m = st.bodies[k]!;
+    const [dx, dy] = [Math.round((him.x - m.x) * 2), Math.round((him.ground - him.up - m.ground + m.up) * 2)];
+    store.read(cast[k]!, m.picture, page);
+    const px = words(page);
+    for (const d of dots) {
+      const [u, v] = [d.x + dx, d.y + dy];
+      if (u >= 0 && v >= 0 && u < FRAME_W && v < FRAME_H && px[v * FRAME_W + u]) d.under = true;
+    }
+  }
+  return dots.filter((d) => d.under).length / dots.length;
+}
+
 describe('a crowd on the stage', () => {
   it('never swallows the ball: tapped, flying or loose, it or the line round it is there to be seen', () => {
     for (const seed of SEEDS) {
@@ -156,5 +178,52 @@ describe('a crowd on the stage', () => {
       });
     }
     expect(seen).toBeGreaterThan(2);
+  });
+
+  // Two halves, so neither keeps the others waiting.
+  for (const seeds of [[395, 45, 1, 7], [12, 3, 21, 77]]) it(`shows the man who has it: seeds ${seeds.join(', ')}`, () => {
+    let held = 0;
+    let lost = 0;
+    let marks = 0;
+    for (const seed of seeds) {
+      let run = 0;
+      let taken: { id: number; tick: number; run: number }[] = [];
+      watch(seed, (st, s) => {
+        const at = `seed ${seed} tick ${s.tick}`;
+        // He went up in a crowd and came down with it: for the next two seconds nobody stands in front of him for long.
+        for (const e of s.events) if (e.kind === 'mark' && e.contested && e.man !== null) { taken.push({ id: e.man, tick: e.tick, run: 0 }); marks++; }
+        taken = taken.filter((m) => s.tick - m.tick < 36);
+        for (const m of taken) {
+          m.run = hidden(st, m.id) > 0.5 ? m.run + 1 : 0;
+          expect(m.run, `${at}: the mark at ${m.tick}`).toBeLessThanOrEqual(6);
+        }
+        if (s.phase !== 'play' || s.ball.kind !== 'held') { run = 0; return; }
+        held++;
+        if (hidden(st, s.ball.by) > 0.6) { lost++; run++; } else run = 0;
+        expect(run, `${at}: the man with the ball`).toBeLessThanOrEqual(8);
+      });
+    }
+    expect(marks).toBeGreaterThan(12);
+    expect(lost / held).toBeLessThan(0.02);
+  });
+
+  it('nobody stands on the goal umpire while a shot is on its way to him', () => {
+    let up = 0;
+    let lost = 0;
+    for (const seed of [...SEEDS, 1, 7]) {
+      let run = 0;
+      watch(seed, (st, s) => {
+        const b = s.ball;
+        if (b.kind !== 'air' || b.what !== 'shot' || s.phase !== 'play') { run = 0; return; }
+        const ump = st.bodies.filter((m) => m.id >= 1000 && UMPIRES[m.id - 1000]!.kind === 'goal').sort((p, q) => Math.abs(p.x - st.ball.x) - Math.abs(q.x - st.ball.x))[0]!;
+        up++;
+        const on = st.bodies.some((m) => m.id < 1000 && m.depth > ump.depth && Math.abs(m.x - ump.x) < 8 && m.ground - m.up - ump.ground < 28);
+        if (on) lost++;
+        run = on ? run + 1 : 0;
+        expect(run, `seed ${seed} tick ${s.tick}`).toBeLessThanOrEqual(5);
+      });
+    }
+    expect(up).toBeGreaterThan(1000);
+    expect(lost / up).toBeLessThan(0.01);
   });
 });

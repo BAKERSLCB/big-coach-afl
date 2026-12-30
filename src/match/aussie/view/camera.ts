@@ -19,12 +19,12 @@ import { columnAt } from './venue/plan';
 
 /** World px, seconds and metres. */
 export const CAM = {
-  /** Air round whatever is framed; the least the ball is let near an edge, and that with a kick to fit in. */
-  pad: 16, ball: 24, ballUp: 7,
+  /** Air round whatever is framed; the least the ball is let near an edge, and that with a kick to fit in, or a shot being lined up. */
+  pad: 16, ball: 24, ballUp: 7, ballShot: 18,
   /** Lining one up it is allowed less air, and less of a post, if that gets him and the goals in together. */
   padShot: [7, 30],
-  /** How hard the spring pulls, per second: walking back, at the bounce, with a carrier, on a loose ball, a handball, winding up and a kick, lining one up, over to the goals and after it. */
-  reset: 3.2, bounce: 5, carry: 5, loose: 5.4, handball: 4.8, windUp: 7, kick: 12, setShot: 6, look: 8.5, dead: 4.6,
+  /** How hard the spring pulls, per second: walking back, at the bounce, with a carrier, on a loose ball, a handball, winding up and a kick, lining one up and running in, over to the goals, back to him, and after it. */
+  reset: 3.2, bounce: 5, carry: 5, loose: 5.4, handball: 4.8, windUp: 7, kick: 12, setShot: 6, runUp: 10, look: 8.5, back: 14, dead: 4.6,
   /** The fastest it goes, CSS px a second: with play, and to get to a drop; and the most that may change in a tick. Only the ball leaving the picture breaks either. */
   most: 560, mostKick: 1200, push: 130, pushKick: 300,
   /** How much of the room left over it uses to stay where it is rather than put everything in the middle, 0 to 1; and with a kick coming down. */
@@ -41,6 +41,10 @@ export const CAM = {
   short: 160, shortFew: 6,
   /** How much of a big post says goals: enough to see it is one, world px; and the air under its foot at the end the board's button is on. */
   stump: STUMP, underFoot: 34,
+  /** How far ahead of a man running in to kick a goal it aims, seconds: about what the spring lags. */
+  lead: 0.2,
+  /** And this much air over his head whatever else is wanted, world px. */
+  overHead: 3,
   /** Room over the drop for a man off the ground with his arms up. */
   leap: 74,
   /** Where a kick comes down is brought in from the edge as it comes: from and by this much of the way, to this much of the picture from the side. */
@@ -61,14 +65,20 @@ export const CAM = {
   fence: [1.15, 0.8],
   /** How fast it makes way for the cards, CSS px a tick. */
   foot: 14,
-  /** Air between the ball or the drop and a corner it is kept out from under: the most it asks for, and what it settles for. */
-  corner: [12, 8, 2],
+  /** Air between the ball or the drop and a corner it is kept out from under: the most it asks for, and what it settles for; and lining one up he may brush one with an elbow if that shows the goals. */
+  corner: [12, 8, 2], brush: -3,
   /** Getting out of the way, a man round the ball, or a big post it is near, left out of it is as bad as this much further to go, world px. */
   leaveOut: 70, round: 150,
   /** And with a man lining one up and the goals in one picture, any of it. */
   leaveShot: 400,
   /** And going anywhere else for it while he does, this much of the way there on top. */
   leaveIt: 2,
+  /** Once he is running in it only goes up or down with him: sideways is this much worse again. */
+  sideways: 12,
+  /** All of the big posts he is kicking at out of the picture is as bad as this much further to go. */
+  leavePosts: 1500,
+  /** And each px less air than it would like. */
+  leaveAir: 6,
 } as const;
 /** Half the drop's ring, world px. */
 const DROP = { x: 24, y: 13 } as const;
@@ -157,6 +167,8 @@ export const lookingAtGoals = (s: AussieSnapshot): boolean => {
   const age = s.shot ? s.tick - s.shot.start : -1;
   return age >= LOOK.from && age < LOOK.from + LOOK.for;
 };
+/** The look is over, and he and the goals are all there is to see until it leaves his boot. */
+const aiming = (s: AussieSnapshot): boolean => !!s.shot && s.ball.kind === 'held' && s.tick - s.shot.start >= LOOK.from + LOOK.for;
 /** The look is over, and it is on its way back to him. */
 const comingBack = (s: AussieSnapshot): boolean => !!s.shot && s.tick - s.shot.start >= LOOK.from + LOOK.for && s.tick - s.shot.start < LOOK.from + LOOK.for + LOOK.back;
 /** He has a big one in his hands, and is still coming down with it. */
@@ -308,7 +320,7 @@ export class Camera implements CameraApi {
   target(s: AussieSnapshot, ball: Readonly<Spot>, cover = this.cover, from: Point | null = null): Point {
     const o = this.open(cover);
     const both = this.together(s, cover);
-    const pad = both || lookingAtGoals(s) ? CAM.padShot[0] : CAM.pad;
+    const pad = both || aiming(s) || lookingAtGoals(s) ? CAM.padShot[0] : CAM.pad;
     const f = new Frame(o.w - 2 * pad, o.h - 2 * pad);
     compose(f, s, ball, both, this.star(s));
     // The middle of what can be seen stays well inside the boundary: a frame full of car park is a frame of nobody.
@@ -372,11 +384,22 @@ export class Camera implements CameraApi {
     const held = s.ball.kind === 'held';
     // Whoever has it, from his boots up; a ball on its own as it is.
     things.push(held ? { x: ball.x - FIGURE_HALF, y: ball.ground - FIGURE_PX, w: 2 * FIGURE_HALF, h: FIGURE_PX + 3 } : { x: ball.x - 7, y: ball.ground - ball.height - 7, w: 14, h: 14 });
+    // All of his way in to his mark; and what of it has to be in the picture. Running in that goes by where he is about to be, or the picture is always a step behind him.
+    let him = things[0]!;
+    const running = !!mark && s.men[s.shot!.by]!.act?.kind === 'set-run';
     if (mark) {
-      const him = things[0]!;
-      const x = Math.min(him.x, mark.x - FIGURE_HALF);
-      const y = Math.min(him.y, mark.y - FIGURE_PX);
-      things[0] = { x, y, w: Math.max(him.x + him.w, mark.x + FIGURE_HALF) - x, h: Math.max(him.y + him.h, mark.y + 3) - y };
+      const toMark = (r: Rect): Rect => {
+        const x = Math.min(r.x, mark.x - FIGURE_HALF);
+        const y = Math.min(r.y, mark.y - FIGURE_PX);
+        return { x, y, w: Math.max(r.x + r.w, mark.x + FIGURE_HALF) - x, h: Math.max(r.y + r.h, mark.y + 3) - y };
+      };
+      const run = s.men[s.shot!.by]!;
+      const step = running ? toWorld(run.heading.x * run.speed * CAM.lead, run.heading.y * run.speed * CAM.lead) : { x: 0, y: 0 };
+      things[0] = toMark(him);
+      // Never his head, though.
+      const top = things[0].y - CAM.overHead;
+      him = toMark({ ...him, x: him.x + step.x, y: him.y + step.y });
+      him = { ...him, y: top, h: him.y + him.h - top };
     }
     if (drop) {
       const d = toWorld(drop.x, drop.y);
@@ -402,34 +425,41 @@ export class Camera implements CameraApi {
     const o = this.open(cover);
     const men = s.men.map((m) => toWorld(m.at.x, m.at.y)).filter((m) => Math.hypot(m.x - ball.x, (m.y - ball.ground) * 2) < CAM.round).map((m) => ({ x: m.x, y: m.y - FIGURE_PX / 2 }));
     const at = toField(ball.x, ball.ground);
+    // How much of the big posts is out of the picture, over the top or below the foot of it: what he is aiming at is worth going some way for.
+    const tops = mark && aiming(s) ? feet(s.attack[s.men[s.shot!.by]!.side], HALF_GOAL) : [];
+    const cut = (y: number): number => tops.reduce((n, t) => n + Math.min(1, (Math.max(0, y + o.dy - o.h / 2 - t.y + GOAL_POST_H) + Math.max(0, t.y - y - o.dy - o.h / 2)) / GOAL_POST_H) / tops.length, 0);
     if (both) men.push(...feet(s.attack[s.men[s.shot!.by]!.side], HALF_GOAL));
     else if (!drop && Math.min(at.x, LENGTH - at.x) < CAM.goalsBy) men.push(...feet(at.x > CENTRE.x ? 1 : -1, HALF_GOAL));
     // With room to spare if that can be had, since the picture is always a little behind.
-    for (const air of CAM.corner) {
-      if (!under(p.x, p.y, air)) return p;
+    let best: Point | null = null;
+    let least = Infinity;
+    for (const air of mark ? [...CAM.corner, CAM.brush] : CAM.corner) {
+      if (!best && !under(p.x, p.y, air) && cut(p.y) < 0.05) return p;
       const xs = [p.x];
       const ys = [p.y];
       for (const t of spare ? [...things, spare] : things) for (const b of boxes) {
         xs.push(t.x - b.x - b.w - air, t.x + t.w - b.x + air);
         ys.push(t.y - b.y - b.h - air, t.y + t.h - b.y + air);
       }
-      let best: Point | null = null;
-      let least = Infinity;
+      // As far up as he can spare it, or down.
+      if (tops.length) ys.push(him.y + him.h - o.dy - o.h / 2, him.y - o.dy + o.h / 2);
       for (const x of xs) for (const y of ys) {
         // Two places as good as each other, and it stays with the one it is at: he is not to be lost on his way in.
-        let off = Math.hypot(x - p.x, y - p.y) + (from ? CAM.leaveIt * Math.hypot(x - from.x, y - from.y) : 0);
+        let off = Math.hypot(x - p.x, y - p.y) + (from ? CAM.leaveIt * Math.hypot(x - from.x, y - from.y) + (running ? CAM.sideways * Math.abs(x - from.x) : 0) : 0) + (mark ? CAM.leaveAir * (CAM.corner[0] - air) : 0);
+        if (off < least) off += CAM.leavePosts * cut(y);
         if (off < least) off += (both ? CAM.leaveShot : CAM.leaveOut) * men.filter((m) => Math.abs(m.x - x - o.dx) > o.w / 2 || Math.abs(m.y - y - o.dy) > o.h / 2).length;
         if (off >= least || under(x, y, air)) continue;
-        // And his mark is in it, or it will have to move again before he gets there.
-        if (mark && (Math.abs(mark.x - x - o.dx) > o.w / 2 - FIGURE_HALF || mark.y - y - o.dy > o.h / 2 || y + o.dy - mark.y > o.h / 2 - FIGURE_PX)) continue;
+        // And he and his mark are in it, or it will have to move again before he gets there.
+        if (mark && (him.x < x + o.dx - o.w / 2 || him.x + him.w > x + o.dx + o.w / 2 || him.y < y + o.dy - o.h / 2 || him.y + him.h > y + o.dy + o.h / 2)) continue;
         const q = this.keep({ x, y }, ball, cover, CAM.ballUp);
         if (Math.abs(q.x - x) > 0.5 || Math.abs(q.y - y) > 0.5 || (drop && this.misses(q, drop, cover) > most)) continue;
         least = off;
         best = q;
       }
-      if (best) return best;
+      // Lining one up, a tighter place where the goals can be seen may be worth more than a roomy one.
+      if (best && !mark) return best;
     }
-    return null;
+    return best;
   }
   /** How far out of the picture a drop would be, world px. */
   private misses(p: Point, at: Vec, cover: number): number {
@@ -439,8 +469,8 @@ export class Camera implements CameraApi {
   }
 }
 
-/** How near an edge the ball is let: with a kick to fit in, nearer. */
-const roomFor = (s: AussieSnapshot): number => (isKick(s) ? CAM.ballUp : CAM.ball);
+/** How near an edge the ball is let: with a kick to fit in, nearer, and at his belt while he lines one up, down to his boots. */
+const roomFor = (s: AussieSnapshot): number => (isKick(s) ? CAM.ballUp : aiming(s) ? CAM.ballShot : CAM.ball);
 /** Whoever has it is about to kick it, and has shaped to. */
 const windingUp = (s: AussieSnapshot): boolean => {
   if (s.ball.kind !== 'held') return false;
@@ -457,7 +487,7 @@ function paceOf(s: AussieSnapshot): Pace {
   if (s.phase === 'set-up' || s.phase === 'interval') return quick(CAM.reset);
   if (s.phase === 'dead' || s.phase === 'over') return quick(CAM.dead);
   // Over to the goals briskly, or the look is over before all four posts are in, and back to him the same.
-  if (s.shot) return lookingAtGoals(s) || comingBack(s) ? quick(CAM.look) : at(CAM.setShot);
+  if (s.shot) return lookingAtGoals(s) ? quick(CAM.look) : comingBack(s) ? quick(CAM.back) : at(s.men[s.shot.by]!.act?.kind === 'set-run' ? CAM.runUp : CAM.setShot);
   const b = s.ball;
   if (b.kind === 'air') return isKick(s) ? quick(CAM.kick) : at(b.what === 'handball' ? CAM.handball : b.what === 'bounce' ? CAM.bounce : CAM.loose);
   return windingUp(s) ? quick(CAM.windUp) : at(b.kind === 'held' ? CAM.carry : CAM.loose);

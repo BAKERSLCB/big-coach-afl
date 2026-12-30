@@ -226,6 +226,50 @@ describe('a set shot, with the card up', { timeout: 15000 }, () => {
   });
 });
 
+describe('the goals he is kicking at', { timeout: 30000 }, () => {
+  const MATCHES = [395, 45, 1, 7];
+  const FOUR: readonly (readonly [off: number, up: number])[] = [[HALF_GOAL, GOAL_POST_H], [-HALF_GOAL, GOAL_POST_H], [HALF_MOUTH, BEHIND_POST_H], [-HALF_MOUTH, BEHIND_POST_H]];
+  /** The share of a post, grass to top, that `is` true of. */
+  const along = (l: AussieLayout, w: Rect, way: 1 | -1, [off, up]: readonly [number, number], is: (p: Pick<Rect, 'x' | 'y'>) => boolean): number => {
+    const at = toWorld(way > 0 ? LENGTH : 0, CENTRE.y + off);
+    let n = 0;
+    for (let i = 0; i < 24; i++) if (is(onPage(l, w, at.x, at.y - (up * (i + 0.5)) / 24))) n++;
+    return n / 24;
+  };
+  /** What `of` says of each tick of each shot with the card up, shot by shot. */
+  const eachShot = (l: AussieLayout, of: (w: Rect, way: 1 | -1, card: Rect) => number): number[][] => {
+    const out: number[][] = [];
+    for (const seed of MATCHES) {
+      let start = -1;
+      watch(l, seed, (s, w) => {
+        const card = shotCardAt(l, s);
+        if (!s.shot || !card) return;
+        if (s.shot.start !== start) { start = s.shot.start; out.push([]); }
+        out[out.length - 1]!.push(of(w, s.attack[s.men[s.shot.by]!.side], card));
+      });
+    }
+    return out;
+  };
+
+  it('puts the card on none of the four posts, wherever another corner will do', () => {
+    const worst = HELD.flatMap((l) => eachShot(l, (w, way, card) => Math.max(...FOUR.map((post) => along(l, w, way, post, (p) => insideRect(card, p))))).map((ticks) => Math.max(...ticks)));
+    expect(worst.length).toBeGreaterThan(120);
+    // It was about one in thirteen before the point posts counted; what is left has a man or a button in every other corner.
+    expect(worst.filter((v) => v > 0.25).length / worst.length).toBeLessThan(0.03);
+  });
+
+  it('has half of the big posts or more in with him as he kicks, more often than not', () => {
+    // A phone on its side shows 229 world px and a big post is 118 of them, so from 30 m out at the far end they cannot both be whole.
+    const l = SCREENS[1]!.l;
+    const last = eachShot(l, (w, way, card) => {
+      const open = (p: Pick<Rect, 'x' | 'y'>): boolean => insideRect(l.clear, p) && ![...corners(l), card].some((r) => insideRect(r, p));
+      return (along(l, w, way, FOUR[0]!, open) + along(l, w, way, FOUR[1]!, open)) / 2;
+    }).map((ticks) => ticks[ticks.length - 1]!);
+    expect(last.length).toBeGreaterThan(12);
+    expect(last.filter((v) => v >= 0.5).length / last.length).toBeGreaterThan(0.6);
+  });
+});
+
 describe('the camera between ticks', { timeout: 15000 }, () => {
   const { l } = SCREENS[3]!;
   it('keeps the ball in the picture however far it leans, and never swings', () => {

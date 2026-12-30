@@ -75,6 +75,35 @@ function* chunks(prefix: string, cv: VenueCanvas, into: (c: Chunk) => void): Gen
   }
 }
 
+/** A layer with holes in it is drawn as strips this deep, and only where there is paint: clear pixels cost a phone as much as any others. */
+const STRIP = 32;
+/** The parts of a picture with anything in them: each strip of it cut to the squares that have paint, and strips that are the same width put together. */
+export function painted(buf: PixelBuffer): Rect[] {
+  const px = new Uint32Array(buf.data.buffer, buf.data.byteOffset, buf.w * buf.h);
+  const out: Rect[] = [];
+  let open: typeof out = [];
+  for (let y = 0; y < buf.h; y += STRIP) {
+    const h = Math.min(STRIP, buf.h - y);
+    const row: typeof out = [];
+    for (let x = 0; x < buf.w; x += STRIP) {
+      const w = Math.min(STRIP, buf.w - x);
+      let any = false;
+      for (let v = y; v < y + h && !any; v++) for (let u = x; u < x + w; u++) if (px[v * buf.w + u]) { any = true; break; }
+      if (!any) continue;
+      const last = row[row.length - 1];
+      if (last && last.x + last.w === x) last.w += w;
+      else row.push({ x, y, w, h });
+    }
+    open = row.map((r) => {
+      const over = open.find((o) => o.x === r.x && o.w === r.w);
+      if (!over) { out.push(r); return r; }
+      over.h += r.h;
+      return over;
+    });
+  }
+  return out;
+}
+
 /** The jobs, in order. Every `yield` is a place to stop for breath; it says nothing. */
 export function* venueJobs(o: VenueOptions): Generator<void, PaintedVenue> {
   const { home, away, weather } = o;

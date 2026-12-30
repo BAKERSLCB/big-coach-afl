@@ -1,9 +1,9 @@
 // src/match/aussie/view/shotSeat.ts — where the set shot card goes, for the card and for the camera, which
 // have to agree: in one of the four corners, whichever is furthest from the line between the man and the
 // goals. It waits until the picture has been to look at the goals and is on its way back to him. Pure.
-import { CENTRE, HALF_GOAL, LENGTH } from '../ground';
+import { CENTRE, HALF_MOUTH, LENGTH } from '../ground';
 import type { AussieSnapshot } from '../snapshot';
-import { FIGURE_HALF, FIGURE_PX, type AussieLayout, type Point, type Rect } from './layout';
+import { FIGURE_HALF, FIGURE_PX, GROUND, type AussieLayout, type Point, type Rect } from './layout';
 import { toWorld } from './project';
 
 /** Set shot, ticks: he has marked it, then the goals are shown, and it is this long coming back to him. */
@@ -46,16 +46,21 @@ export function shotCardAt(l: AussieLayout, s: AussieSnapshot, soon = false): Re
   const way = s.attack[s.men[shot.by]!.side] > 0 ? LENGTH : 0;
   const m = toWorld(shot.mark.x, shot.mark.y);
   const him: Rect = { x: m.x - FIGURE_HALF, y: m.y - FIGURE_PX, w: 2 * FIGURE_HALF, h: FIGURE_PX + 5 };
-  const [p, q] = [toWorld(way, CENTRE.y + HALF_GOAL), toWorld(way, CENTRE.y - HALF_GOAL)];
+  const [p, q] = [toWorld(way, CENTRE.y + HALF_MOUTH), toWorld(way, CENTRE.y - HALF_MOUTH)];
   const goals: Rect = { x: p.x, y: q.y - STUMP, w: q.x - p.x, h: p.y - q.y + STUMP };
-  // The picture has the two of them either side of its middle, or as near as they will go to its edges.
+  // The picture has him in the middle, or as near it as it can and still have the goals in: so it is on their side that a card is most in the way.
   const k = l.artPx;
   const place = (a: keyof Point, size: 'w' | 'h'): [number, number] => {
-    const from = Math.min(him[a], goals[a]);
+    // Never past the edge of what is painted, which near the end of the ground has the last word.
+    const spare = Math.max(0, (GROUND[size] - l.view[size]) / 2);
+    const middle = GROUND[a] + GROUND[size] / 2;
+    const start = (v: number): number => Math.max(middle - spare, Math.min(middle + spare, v)) - l.view[size] / 2;
     const room = l.clear[size] / k - 2 * AIR;
-    const spare = (l.clear[size] / k - (Math.max(him[a] + him[size], goals[a] + goals[size]) - from)) / 2;
-    const at = (r: Rect): number => l.clear[a] + k * Math.max(AIR, Math.min(AIR + room - r[size], r[a] - from + spare));
-    return [at(him), at(goals)];
+    const off = goals[a] - him[a];
+    const within = (v: number, w: number): number => Math.max(0, Math.min(room - w, v));
+    const at = within(within((room - him[size]) / 2 + off, goals[size]) - off, him[size]);
+    const edge = start(him[a] - at - AIR - (l.clear[a] - l.field[a]) / k + l.view[size] / 2);
+    return [him, goals].map((r) => l.field[a] + k * (r[a] - edge)) as [number, number];
   };
   const [x, y] = [place('x', 'w'), place('y', 'h')];
   const on = [him, goals].map((r, i): Rect => ({ x: x[i]!, y: y[i]!, w: r.w * k, h: r.h * k }));

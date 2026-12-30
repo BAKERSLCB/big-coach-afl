@@ -6,8 +6,10 @@
 // centimetres a frame, and he drifts back after.
 import { TICK_S } from '../../core/engine';
 import { add, clampLen, dist, len, norm, scale, sub, type Vec } from '../../core/vec';
+import { LENGTH } from '../ground';
 import type { Act, AussieSnapshot, ManView } from '../snapshot';
-import { ruckWay } from './anim-track';
+import { ruckWay, TAKES } from './anim-track';
+import { UMPIRES } from './contracts';
 import { hash, jostling, turned } from './look';
 import { toField, toWorld } from './project';
 import type { State } from './stage-state';
@@ -30,6 +32,12 @@ const RING: readonly (readonly (readonly [x: number, down: number])[])[] = [
 ];
 /** The men who were beaten keep this far to one side of the man who kicked it, world px, those further off a little further; how quickly they get there, metres a tick; and everybody is reckoned to be where he will have run to in `ahead` seconds. */
 const CLEAR = { px: 46, spread: 0.35, most: 0.11, ahead: 0.8 } as const;
+/** The man with the ball is to be seen: anybody else in front of him, by no more than `deep`, stands this far to one side of him, world px; how far off he is minded, metres; how long before the ball gets to him they start, ticks; how far ahead they look, seconds; and how quickly they move over, metres a tick. */
+const SEEN = { px: 14, deep: 24, near: 4, soon: 9, ahead: 0.4, most: 0.16 } as const;
+/** A man hanging off his back is at least this far across the screen from him, and no more than this nearer to us, world px. */
+const TOWED = { px: 10, front: 2 } as const;
+/** Ticks after the ball is taken that the man underneath starts to come out from in front, before the big one lands. */
+const OUT_FROM = 2;
 /** Ticks after they go down that the man on top is off the ball, and how far, world px. */
 const ROLL = { from: 3, to: 13, px: 12, up: 6 } as const;
 
@@ -49,13 +57,14 @@ export function place(st: State, was: State): void {
   packs(st, was, wants);
   parties(st, was, wants);
   beaten(st, was, wants);
+  const seen = watched(st, was);
   for (const m of snap.men) {
     const t = st.men[m.id]!;
     const old = was.men[m.id]!;
     const ran = sub(m.at, was.snap.men[m.id]!.at);
     const most = FASTEST * TICK_S * ticks;
     const from = len(ran) > most ? add(old.nudge, scale(ran, most / len(ran) - 1)) : old.nudge;
-    const w = wants.get(m.id) ?? contact(st, was, m);
+    const w = wants.get(m.id) ?? contact(st, was, m) ?? (seen && m.id !== seen.id ? aside(was, m, seen) : null);
     let to: Vec = w ? sub(w.at, m.at) : { x: 0, y: 0 };
     // Lying down he stays where he fell.
     if (!w && t.fall && tick >= t.fall.hit && tick < t.fall.up) to = from;
@@ -84,7 +93,11 @@ function contact(st: State, was: State, m: ManView): Want | null {
       const side = norm(sub(m.at, o.at));
       const back = norm({ x: side.x * (1 - age) - o.heading.x * age, y: side.y * (1 - age) - o.heading.y * age });
       const swing = tick > act.hit ? SWING * Math.sin((tick - act.hit) * 0.55) * Math.min(1, (tick - act.hit) / 4) : 0;
-      return { at: add(seen(o), scale(turned(back, swing), APART.tackle)), most: SLIDE.in };
+      const off = scale(turned(back, swing), APART.tackle);
+      const p = toWorld(off.x, off.y);
+      // Never square between us and the man with the ball: round to the side of him he is seen on.
+      if (p.y > -TOWED.front && Math.abs(p.x) < TOWED.px) return { at: over(seen(o), acrossFrom(was, m, { id: o.id, was: was.men[o.id]!.at }) * TOWED.px, Math.min(p.y, TOWED.front)), most: SLIDE.in };
+      return { at: add(seen(o), off), most: SLIDE.in };
     }
     if (o.act.kind === 'held') {
       // It is away: he is left hanging on the side it did not go.
@@ -105,6 +118,44 @@ function contact(st: State, was: State, m: ManView): Want | null {
     return { at: add(m.at, hit), most: SLIDE.in };
   }
   return null;
+}
+/** Who everybody is looking at: the man with the ball, or about to have it. */
+function carrier(s: AussieSnapshot): ManView | null {
+  if (s.phase !== 'play') return null;
+  if (s.ball.kind === 'held') return s.men[s.ball.by]!;
+  // Until it lands a contest is anybody's, and nobody makes room for the one who is going to win it.
+  return s.contest ? null : (s.men.find((m) => m.act !== null && TAKES.has(m.act.kind) && m.act.hit >= s.tick && m.act.hit - s.tick < SEEN.soon) ?? null);
+}
+/** Somebody nobody is to stand in front of: where he is drawn, where he was a tick ago, and how fast he is going, metres. */
+interface Seen { id: number; at: Vec; was: Vec; v: Vec }
+/** The man with the ball; and with a shot on its way, the goal umpire at that end, who has to be seen to signal it. */
+function watched(st: State, was: State): Seen | null {
+  const { snap } = st;
+  const b = snap.ball;
+  if (snap.phase === 'play' && b.kind === 'air' && b.what === 'shot') {
+    const i = UMPIRES.findIndex((u, n) => u.kind === 'goal' && Math.abs(was.umps[n]!.at.x - b.to.x) < LENGTH / 2);
+    const u = was.umps[i]!;
+    return { id: UMPIRES[i]!.id, at: u.at, was: u.at, v: u.v };
+  }
+  const m = carrier(snap);
+  return m && { id: m.id, at: add(m.at, was.men[m.id]!.nudge), was: was.men[m.id]!.at, v: scale(m.heading, m.speed) };
+}
+/** Which side of `o` he was seen on, -1 or 1. */
+function acrossFrom(was: State, m: ManView, o: { id: number; was: Vec }): number {
+  const a = was.men[m.id]!.at;
+  const dx = toWorld(a.x - o.was.x, a.y - o.was.y).x;
+  return Math.abs(dx) > 0.5 ? Math.sign(dx) : hash(m.id, o.id) % 2 ? 1 : -1;
+}
+/** Standing or running in front of him, he moves over. */
+function aside(was: State, m: ManView, o: Seen): Want | null {
+  if (dist(m.at, o.at) > SEEN.near) return null;
+  const p = toWorld(m.at.x - o.at.x, m.at.y - o.at.y);
+  // The side he is on; close to the middle, the one he is on his way to if he is going past; and if he is not, the one he is seen on.
+  const v = sub(scale(m.heading, m.speed), o.v);
+  const soon = p.x + toWorld(v.x, v.y).x * SEEN.ahead;
+  const side = Math.abs(p.x) > SEEN.px / 2 ? Math.sign(p.x) : Math.abs(soon) > SEEN.px / 2 ? Math.sign(soon) : acrossFrom(was, m, o);
+  if (p.y < -1 || p.y > SEEN.deep || p.x * side >= SEEN.px) return null;
+  return { at: over(m.at, side * SEEN.px - p.x, 0), most: SEEN.most };
 }
 /** How far round he is thrown one way and the other, radians. */
 const SWING = 0.6;
@@ -147,6 +198,12 @@ function packs(st: State, was: State, wants: Map<number, Want>): void {
     }
     for (const m of men) {
       if (m.act!.kind !== 'ridden' || !top) continue;
+      if (tick > m.act!.hit + OUT_FROM) {
+        // Out from in front of him before he is down.
+        const on = snap.men[top.id]!;
+        wants.set(m.id, { at: over(wants.get(top.id)?.at ?? top.at, acrossFrom(was, m, { id: on.id, was: was.men[on.id]!.at }) * SEEN.px, 1), most: SLIDE.in });
+        continue;
+      }
       // In front of the man on his back, on the side the ball is coming from.
       wants.set(m.id, { at: add(wants.get(top.id)?.at ?? top.at, scale(st.men[m.id]!.sky, APART.ride)), most: SLIDE.in });
     }

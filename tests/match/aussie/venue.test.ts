@@ -11,7 +11,7 @@ import { castAt } from '../../../src/match/aussie/view/venue/cast';
 import { crowdMood } from '../../../src/match/aussie/view/venue/crowd';
 import { feet, hang, walk } from '../../../src/match/aussie/view/venue/fence';
 import { rugs } from '../../../src/match/aussie/view/venue/hill';
-import { CHUNK, OVER_DEPTH, paintVenue, paintVenueSoon, venueJobs } from '../../../src/match/aussie/view/venue/paintVenue';
+import { CHUNK, OVER_DEPTH, painted, paintVenue, paintVenueSoon, venueJobs } from '../../../src/match/aussie/view/venue/paintVenue';
 import { cast } from '../../../src/match/aussie/view/venue/people';
 import { AISLE, AISLES, BOARD, headroom, hillZ, isNear, POSTS, reach, rowY, rowZ, STAND, TOWERS } from '../../../src/match/aussie/view/venue/plan';
 import { postPieces, solid, type Piece } from '../../../src/match/aussie/view/venue/posts';
@@ -45,6 +45,21 @@ describe('the picture of the ground', () => {
       if (c.buf.data[(y * c.buf.w + x) * 4 + 3] === 255) seen[(c.y - GROUND.y + y) * GROUND.w + c.x - GROUND.x + x] = 1;
     }
     expect(seen.indexOf(0)).toBe(-1);
+    // It is laid down without a look at what is under it, so a clear pixel would be a black one.
+    for (const c of fine.back) { let clear = 0; for (let i = 3; i < c.buf.data.length; i += 4) if (c.buf.data[i] !== 255) clear++; expect(clear, c.name).toBe(0); }
+  });
+
+  it('draws every bit of paint in the layers with holes, once, and little of the holes', () => {
+    for (const c of [...fine.front, ...fine.standing.filter((s) => s.depth === OVER_DEPTH)]) {
+      const times = new Uint8Array(c.buf.w * c.buf.h);
+      for (const r of painted(c.buf)) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) times[y * c.buf.w + x]!++;
+      let wrong = 0;
+      times.forEach((n, i) => { if (n > 1 || (c.buf.data[i * 4 + 3] && n !== 1)) wrong++; });
+      expect(wrong, c.name).toBe(0);
+    }
+    const over = fine.standing.filter((s) => s.depth === OVER_DEPTH);
+    const area = (list: readonly { w: number; h: number }[]): number => list.reduce((sum, r) => sum + r.w * r.h, 0);
+    expect(area(over.flatMap((c) => painted(c.buf)))).toBeLessThan(0.6 * area(over.map((c) => c.buf)));
   });
 
   it('comes in pieces a phone can take, and not too much of it', () => {

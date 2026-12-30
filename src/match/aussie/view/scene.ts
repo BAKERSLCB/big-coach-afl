@@ -110,6 +110,9 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   private readonly scratch = new PixelBuffer(FRAME_W, FRAME_H);
   /** Cells to send this frame. */
   private readonly sending: { at: Body; box: Box; pixels: Uint8Array }[] = [];
+  /** Their pixels, one after another: the same bytes used again each frame, so nothing is left for the collector. */
+  private crate = new Uint8Array(1 << 18);
+  private packed = 0;
   private pace = 1;
   private calm = false;
   private seen: AussieSnapshot | null = null;
@@ -347,7 +350,14 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     const w = over.x1 - over.x0;
     const h = over.y1 - over.y0;
     if (w <= 0 || h <= 0) return;
-    const pixels = new Uint8Array(w * h * 4);
+    const size = w * h * 4;
+    // A bigger one for what is still to come; what is packed already stays in the one it is in.
+    if (this.packed + size > this.crate.length) {
+      this.crate = new Uint8Array(Math.max(this.crate.length * 2, size));
+      this.packed = 0;
+    }
+    const pixels = this.crate.subarray(this.packed, this.packed + size);
+    this.packed += size;
     const from = this.scratch.data;
     for (let y = 0; y < h; y++) {
       const at = ((over.y0 + y) * FRAME_W + over.x0) * 4;
@@ -371,9 +381,10 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
       gl.bindTexture(gl.TEXTURE_2D, bound);
     } else {
       const ctx = texture.getContext();
-      for (const { at, box, pixels } of this.sending) ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer as ArrayBuffer), box.x1 - box.x0), at.cell.x + box.x0, at.cell.y + box.y0);
+      for (const { at, box, pixels } of this.sending) ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels), box.x1 - box.x0), at.cell.x + box.x0, at.cell.y + box.y0);
     }
     this.sending.length = 0;
+    this.packed = 0;
   }
 
   private drawBall(): void {
