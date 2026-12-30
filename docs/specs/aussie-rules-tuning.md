@@ -393,7 +393,7 @@ What that says, and where the button lights up (`suits.*`):
 - **Go long is about the man.** It pays when our tall has it over his, does nothing much for a few points over and costs with nothing. It is lit from
   12 up. Behind on the scoreboard with no such man it is worth nothing (−0.1 ± 1.1 a match), so it is not lit for that.
 - **Extra back is for a lead, and for a tall who is hurting us.** Both sides score less, theirs more so. Lit with a lead from five minutes
-  to go until Slow it down takes over at four, since only one can be on. Before that it says "he's hot" or "stop them" when a tall with 10 or more over his man has marked one in there lately, or they have kicked the last two. That second light rests
+  to go until Slow it down takes over at four: only one can be on, and the counts above cannot tell the two apart. Before that it says "he's hot" or "stop them" when a tall with 10 or more over his man has marked one in there lately, or they have kicked the last two. That second light rests
   on the all-match reading against Foundry West alone, and a fresh count for Coolibah Flat v Mallee Towers found nothing in it (331 moments,
   −0.6 ± 0.9 a match), so the button says what is happening and not that it suits. Late on without a lead he wins nothing back, so it goes out.
 - **Slow it down is for a lead and nothing else.** It takes as much off our score as off theirs, so what it buys is the clock. The gain with a lead

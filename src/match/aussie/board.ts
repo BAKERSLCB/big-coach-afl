@@ -139,7 +139,7 @@ export function callSuits(kind: CallKind, m: CallMoment): CallWhy | null {
   const ahead = m.lead >= 1 && m.lead <= s.lead;
   if (kind === 'slow') return ahead && m.left <= s.slow ? 'lead' : null;
   // Late on it is a lead or nothing: level or behind, a man back wins no more matches, whoever their tall is. And once
-  // Slow it down is lit it is that one: only one can be on, and it is worth the more of the two.
+  // Slow it down is lit it is that one: only one can be on, and the counts cannot tell the two apart.
   if (m.left <= s.extra) return ahead && m.left > s.slow ? 'lead' : null;
   return m.theirs < s.tall ? null : m.marks >= s.marks ? 'tall' : m.run >= s.run ? 'run' : null;
 }
