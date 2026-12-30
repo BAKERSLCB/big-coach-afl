@@ -6,6 +6,8 @@ import { SPOTS } from '../sheets';
 import { points, type AussieEvent } from '../snapshot';
 import { nameOf, type Teams } from './names';
 
+const CALL_WORDS = { long: 'the long ball', slow: 'slowing it down', extra: 'an extra man back' } as const;
+
 export function plainLine(e: AussieEvent, teams: Teams): string {
   const man = e.man === null ? 'Nobody' : nameOf(teams, e.man);
   const other = e.other === null ? null : nameOf(teams, e.other);
@@ -26,7 +28,7 @@ export function plainLine(e: AussieEvent, teams: Teams): string {
     case 'mark': return `${and(`${man} marks${other && e.contested ? ` over ${other}` : ''}`, e.grab && 'a big grab', e.contested && !e.grab && 'contested', e.intercept && 'an intercept', e.led && 'on the lead')}.`;
     case 'spoil': return `${man} spoils${other ? ` ${other}` : ''}.`;
     case 'drop': return `${man} drops the mark${other ? `, with ${other} on him` : ''}.`;
-    case 'tackle': return `${man} tackles ${other ?? 'his man'}${e.away ? ', who gets the ball away' : ', and the ball spills'}.`;
+    case 'tackle': return `${man} tackles ${other ?? 'his man'}${e.away ? ', who gets a handball off' : ', and the ball spills'}.`;
     case 'rebound': return `${team} bring it out of their back half.`;
     case 'set-shot': return `${man} goes back for a set shot${metres}.`;
     case 'shot': return `${man} ${e.how === 'snap' ? 'snaps' : 'shoots'}${metres}${e.how === 'run' ? ' on the run' : ''}.`;
@@ -35,6 +37,8 @@ export function plainLine(e: AussieEvent, teams: Teams): string {
     case 'out': return e.full ? `Out on the full off ${man}.` : e.man === null ? 'Out of bounds.' : `Out of bounds, last touched by ${man}.`;
     case 'time': return `The siren goes${e.man === null ? '' : `, and ${man} still has his kick`}.`;
     case 'swap': return `${man} to ${spot(0)}, ${other ?? 'the other man'} to ${spot(1)}.`;
+    case 'call': return `${team} call for ${CALL_WORDS[e.call ?? 'long']}${e.man === null ? '' : `, and ${man} drops back`}.`;
+    case 'call-off': return `${team} are done with ${CALL_WORDS[e.call ?? 'long']}${e.why === 'done' ? ', three entries on' : ''}.`;
     case 'end': return `Full time.${score}`;
     case 'quarter-start': return 'The quarter starts.';
     case 'quarter-end': return `The quarter ends.${score}`;

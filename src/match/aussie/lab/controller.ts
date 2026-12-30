@@ -5,12 +5,12 @@
 import { Runner } from '../../core/engine';
 import { decodeFlag, encodeFlag } from '../../core/flag';
 import { hashQuery, knobsText, parseKnobs, parseRunPoint, runPointParams } from '../../lab/runControl';
-import { boardOf, previewSwap, type SwapPreview } from '../board';
+import { boardOf, previewCall, previewSwap, type CallPreview, type SwapPreview } from '../board';
 import type { Side } from '../ground';
 import { addInput, parseSwaps, swapProblem, swapsText, type SwapInput } from '../inputs';
 import { DEFAULT_AWAY, DEFAULT_HOME, type TeamSheet } from '../sheets';
 import { AussieSim } from '../sim';
-import type { AussieSnapshot } from '../snapshot';
+import type { AussieSnapshot, CallKind } from '../snapshot';
 import type { CoachHost, Weather } from '../view/contracts';
 import { clubMatch, isClub } from './clubs';
 
@@ -31,7 +31,7 @@ export interface AussieLabParams {
 }
 
 /** The match a bare `#aussielab` opens on: goals at both ends early, the lead going back and forth, and a winner in the last minute. */
-export const FIRST_MATCH = 45;
+export const FIRST_MATCH = 395;
 
 type Extras = Pick<AussieLabParams, 'swaps' | 'knobs' | 'sky'>;
 function extras(swaps: string | null, knobs: string | null, sky: string | null): Extras {
@@ -102,7 +102,7 @@ export class AussieLab implements CoachHost {
   }
 
   pending(): readonly [number, number] | null {
-    const now = this.swaps.filter((s) => s.tick === this.tick && s.tick > 0).pop();
+    const now = this.swaps.filter((s) => s.tick === this.tick && s.tick > 0 && !s.call).pop();
     if (now) return now.cancel ? null : [now.a, now.b];
     return this.snap.pending[this.side];
   }
@@ -128,6 +128,20 @@ export class AussieLab implements CoachHost {
   }
   cancel(): void {
     if (this.pending()) this.write({ a: 0, b: 0, cancel: true });
+  }
+
+  call(kind: CallKind | null): string | null {
+    const { finished, clock } = this.runner.cur;
+    if (finished || clock?.left === 0) return 'The siren has gone.';
+    if (kind !== this.calling()) this.write({ a: 0, b: 0, call: kind ?? 'drop' });
+    return null;
+  }
+  calling(): CallKind | null {
+    const now = this.swaps.filter((s) => s.tick === this.tick && s.call).pop()?.call;
+    return now ? (now === 'drop' ? null : now) : (this.snap.calls?.[this.side]?.kind ?? null);
+  }
+  previewCall(kind: CallKind): CallPreview {
+    return previewCall(kind, this.side, this.teams, this.snap);
   }
 
   /** Seeking stops the clock. Do it and leave the match playing, or not, as it was. */

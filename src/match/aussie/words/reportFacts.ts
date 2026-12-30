@@ -8,7 +8,7 @@ import { BOOK, Book, doneBy, lengthOf, openingOf, type Day, type Score, type Swa
 import { countWord, list, nthWord, plural, some } from './fill';
 import { CALLER, spotName } from './moments';
 import { doneWords, endsOf } from './remarks';
-import { SIDES, nameOf, sideOf, type Teams } from './names';
+import { SIDES, nameOf, sideOf, startSpots, type Teams } from './names';
 
 export type Story = 'draw' | 'last' | 'comeback' | 'hiding' | 'wasteful' | 'close' | 'shootout' | 'slog' | 'steady';
 export type Swing = 'run' | 'seesaw' | 'wire' | 'front' | 'level';
@@ -49,15 +49,16 @@ export interface Facts {
 }
 
 /** The whole match in the book. */
-export function writeUp(history: readonly AussieEvent[], last: AussieSnapshot): Book {
-  const book = new Book();
-  for (const e of openingOf(history, last)) book.write(e);
+export function writeUp(history: readonly AussieEvent[], teams: Teams, last: AussieSnapshot): Book {
+  const start = startSpots(teams);
+  const book = new Book(start);
+  for (const e of openingOf(history, last, start)) book.write(e);
   for (const e of history) if (e.tick > 0 && e.tick <= last.tick) book.write(e);
   return book;
 }
 
 export function reportFacts(history: readonly AussieEvent[], teams: Teams, coach: Side, last: AussieSnapshot): Facts {
-  const book = writeUp(history, last);
+  const book = writeUp(history, teams, last);
   const best = { home: bestOf(book, 'home'), away: bestOf(book, 'away') };
   const winner = book.leader ?? (worthOf(book, best.home[0]!) >= worthOf(book, best.away[0]!) ? 'home' : 'away');
   return {

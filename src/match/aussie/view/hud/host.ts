@@ -5,7 +5,7 @@ import { el } from '../../../../ui/dom';
 import type { Vec } from '../../../core/vec';
 import type { Side } from '../../ground';
 import type { Footballer, Kit, TeamSheet } from '../../sheets';
-import { points, type AussieSnapshot, type Line } from '../../snapshot';
+import { ballPlace, points, type AussieSnapshot, type Line } from '../../snapshot';
 import type { HudFrame, HudRunner } from '../contracts';
 import type { Rect } from '../layout';
 import { toWorld } from '../project';
@@ -104,6 +104,15 @@ export function onPage(f: Pick<HudFrame, 'layout' | 'window'>, at: Vec, z = 0): 
   const w = toWorld(at.x, at.y, z);
   const r = f.layout.field;
   return { x: r.x + ((w.x - f.window.x) / f.window.w) * r.w, y: r.y + ((w.y - f.window.y) / f.window.h) * r.h };
+}
+
+/** CSS px round a line of words the ball is given: most of a man. */
+const AROUND = 34;
+/** Is the ball, or the man with it, behind this box? */
+export function ballBehind(r: Rect, s: AussieSnapshot, f: HudFrame): boolean {
+  const b = ballPlace(s.ball, f.time, s.men);
+  const p = onPage(f, b.at, b.z);
+  return p.x > r.x - AROUND && p.x < r.x + r.w + AROUND && p.y > r.y - AROUND && p.y < r.y + r.h + AROUND;
 }
 
 /** Only what changed is written: the HUD is asked for every frame. */

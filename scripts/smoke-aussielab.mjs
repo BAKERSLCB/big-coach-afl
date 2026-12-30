@@ -2,12 +2,14 @@
 // moments that break: a goal, a set shot, a pack, a swap on the magnet board, the siren and full time. Then
 // it opens the page in a shut-in frame, as a chat app does. It fails if the page complains, if there is
 // ever more or less than one ball, if the textures keep growing, if a man is drawn small, if two pieces of
-// the HUD lie on each other or if any words are cut by their box. Two minutes or so; the pictures are for
-// looking at.
+// the HUD lie on each other or if any words are cut by their box. It also watches every set shot of three
+// matches at every size, for anything lying on the man who has the kick. Three minutes or so; the pictures
+// are for looking at.
 //
 //   npm run smoke:aussie                                builds the one-file page and opens that
 //   npm run smoke:aussie -- --shots <folder>            ... and keeps the pictures there
 //   npm run smoke:aussie -- --url http://localhost:5302/#aussielab
+//   npm run smoke:aussie -- --only sizes                one part of it: sizes, frame or shots
 //   CHROMIUM_PATH=/usr/bin/google-chrome                another browser
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -17,6 +19,7 @@ import { chromium } from 'playwright-core';
 
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const shots = option('--shots');
+const wanted = (part) => (option('--only') ?? part) === part;
 const root = fileURLToPath(new URL('..', import.meta.url));
 let url = option('--url');
 if (!url) {
@@ -27,15 +30,22 @@ if (!url) {
 if (shots) mkdirSync(shots, { recursive: true });
 
 const SIZES = [{ width: 844, height: 390 }, { width: 844, height: 340 }, { width: 667, height: 375 }, { width: 852, height: 300 }, { width: 390, height: 780 }];
+/** Where the set shots are watched: phones on their side in a browser and in a chat app, one with ears, one older, one upright. */
+const SHOT_SIZES = [{ width: 844, height: 340 }, { width: 852, height: 345 }, { width: 844, height: 300 }, { width: 750, height: 319 }, { width: 667, height: 375 }, { width: 390, height: 780 }];
+/** As much of him as may be under something, from when he has it until he kicks it. */
+const COVERED = 0.15;
 const problems = [];
 const started = Date.now();
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 try {
-  await visit(SIZES[0]);
-  // Two at a time: more than that and a checking machine is testing itself.
-  for (let i = 1; i < SIZES.length; i += 2) await Promise.all(SIZES.slice(i, i + 2).map(visit));
-  await framed();
+  if (wanted('sizes')) {
+    await visit(SIZES[0]);
+    // Two at a time: more than that and a checking machine is testing itself.
+    for (let i = 1; i < SIZES.length; i += 2) await Promise.all(SIZES.slice(i, i + 2).map(visit));
+  }
+  if (wanted('frame')) await framed();
+  if (wanted('shots')) await Promise.all([1, 3, 45].map(setShots));
 } finally {
   await browser.close();
 }
@@ -45,9 +55,8 @@ if (problems.length) {
   process.exit(1);
 }
 
-async function visit(size) {
-  const name = `${size.width}x${size.height}`;
-  const bad = (what) => problems.push(`${name}: ${what}`);
+/** A phone, with the match open on it. */
+async function phone(size, bad, at = url) {
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   page.on('pageerror', (e) => bad(`threw ${e.message}`));
@@ -59,9 +68,20 @@ async function visit(size) {
       G.prototype.getExtension = function (ext) { return ext === 'WEBGL_debug_renderer_info' ? null : getExtension.call(this, ext); };
     }
   });
+  await page.goto(at);
+  return { context, page };
+}
+/** The same page, opened on another moment. */
+function linkTo(what) {
+  return `${url.split('#')[0]}#aussielab?${what}`;
+}
+
+async function visit(size) {
+  const name = `${size.width}x${size.height}`;
+  const bad = (what) => problems.push(`${name}: ${what}`);
+  const { context, page } = await phone(size, bad);
   const keep = async (as) => { if (shots) await page.screenshot({ path: join(shots, `${name}-${as}.png`) }); };
 
-  await page.goto(url);
   await page.waitForTimeout(350);
   await keep('0-curtain');
   await page.waitForFunction(() => window.__aussielab?.scene, null, { timeout: 45_000 });
@@ -79,6 +99,20 @@ async function visit(size) {
   if (played < 20) bad(`the match had only got to tick ${played} after 3.5 s`);
   await check('play');
   await keep('2-play');
+
+  // Each call is on as soon as it is pressed, with its price over it, and off again when it is pressed again.
+  await page.evaluate(() => window.__aussielab.ctrl.runner.pause());
+  for (const kind of ['long', 'slow', 'extra']) {
+    await page.locator(`.ah-call[data-kind=${kind}]`).click();
+    await page.waitForTimeout(250);
+    if ((await page.evaluate(() => window.__aussielab.ctrl.calling())) !== kind) bad(`pressing ${kind} did not call it`);
+    if ((await page.locator('.ah-call[aria-pressed=true]').count()) !== 1) bad(`${kind}: one call at a time`);
+    await check(`call ${kind}`);
+    await keep(`2-call-${kind}`);
+  }
+  await page.locator('.ah-call[data-kind=extra]').click();
+  if (await page.evaluate(() => window.__aussielab.ctrl.calling())) bad('a second press did not drop the call');
+  await page.evaluate(() => window.__aussielab.ctrl.runner.play());
 
   await moment('3-goal', { kind: 'goal' }, 30, 60);
   await moment('4-set-shot', { kind: 'set-shot' }, 0, 50);
@@ -146,6 +180,72 @@ async function visit(size) {
   }
 }
 
+/** Every set shot of one match, at every size: nothing may lie on the man who has it. And a link to a match that is over has nothing to press play on. */
+async function setShots(seed) {
+  const bad = (what) => problems.push(`seed ${seed}: ${what}`);
+  const { context, page } = await phone(SHOT_SIZES[0], bad, linkTo(`seed=${seed}&tick=99999`));
+  await page.waitForFunction(() => window.__aussielab?.scene, null, { timeout: 45_000 });
+  await page.waitForTimeout(600);
+  if (await page.locator('.al-play').isVisible()) bad('a play button over a match that is over');
+  // Closed for the rest of it: what is wanted is the ground.
+  await page.keyboard.press('Escape');
+  let seen = 0;
+  for (const size of SHOT_SIZES) {
+    await page.setViewportSize(size);
+    const upright = page.getByRole('button', { name: 'Watch it upright' });
+    if (size.height > size.width) await upright.click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    for (const { n, tick, share, by, looks } of await page.evaluate(watchShots)) {
+      seen += looks;
+      if (looks < 3) bad(`${size.width}x${size.height}: set shot ${n} was hardly seen`);
+      if (share > COVERED) bad(`${size.width}x${size.height}: ${Math.round(share * 100)}% of the kicker under ${by} at tick ${tick}`);
+    }
+  }
+  console.log(`seed ${seed}: the kicker looked at ${seen} times in his set shots`);
+  await context.close();
+}
+/** Runs in the page: plays each set shot from the mark to the boot, and says how much of the kicker was ever under something. Not while the picture has gone to look at the goals: he is on his way off the glass and back. */
+async function watchShots() {
+  const { ctrl, scene } = window.__aussielab;
+  const { runner } = ctrl;
+  const frame = () => new Promise((next) => requestAnimationFrame(next));
+  const out = [];
+  runner.setSpeed(4);
+  ctrl.seek(0);
+  for (let n = 1; ctrl.jump((s) => s.events.some((e) => e.kind === 'set-shot'), 12); n++) {
+    const worst = { n, tick: 0, share: 0, by: '', looks: 0 };
+    let on = false;
+    ctrl.play();
+    for (let frames = 0; frames < 900; frames++) {
+      await frame();
+      const { shot, tick, finished } = ctrl.snap;
+      if (finished || (on && !shot)) break;
+      if (!shot || scene.showing < shot.start) continue;
+      on = true;
+      if (shot.leaves !== null && shot.leaves !== undefined && tick > shot.leaves) break;
+      const at = scene.whereIs(shot.by);
+      const since = scene.showing - shot.start;
+      if (!at || (since > 18 && since < 50)) continue;
+      const k = scene.layout.artPx;
+      const him = { x0: at.x - 13 * k, x1: at.x + 13 * k, y0: at.y + 4 * k, y1: at.y + 41 * k };
+      worst.looks++;
+      for (const q of ['.ah-shot', '.ah-map', '.ah-open', '.ah-calls', '.ah-price', '.ah-banner', '.ah-receipt', '.al-dock', '.ah-ticker > *', '.ah-word']) for (const node of document.querySelectorAll(q)) {
+        const r = node.getBoundingClientRect();
+        const w = Math.min(him.x1, r.right) - Math.max(him.x0, r.left);
+        const h = Math.min(him.y1, r.bottom) - Math.max(him.y0, r.top);
+        if (w <= 0 || h <= 0) continue;
+        const c = getComputedStyle(node);
+        if (c.visibility === 'hidden' || Number(c.opacity) < 0.1) continue;
+        const share = (w * h) / ((him.x1 - him.x0) * (him.y1 - him.y0));
+        if (share > worst.share) Object.assign(worst, { share, tick, by: q });
+      }
+    }
+    runner.pause();
+    out.push(worst);
+  }
+  return out;
+}
+
 /** In a frame that may run scripts and nothing else: no storage, no clipboard, no focus of its own. */
 async function framed() {
   const bad = (what) => problems.push(`in a frame: ${what}`);
@@ -184,7 +284,7 @@ function look() {
   };
   const cards = document.querySelector('.ah-root')?.dataset.up || document.querySelector('.al-card, .al-menu:not([hidden])');
   // Fixed places; a name over a man and a score popping up go where the men do. A card has the glass to itself.
-  const parts = cards ? [] : ['.ah-board', '.ah-ticker > *', '.ah-map', '.ah-banner', '.ah-receipt', '.ah-shot', '.ah-cards', '.ah-open', '.al-dock'];
+  const parts = cards ? [] : ['.ah-board', '.ah-ticker > *', '.ah-map', '.ah-banner', '.ah-receipt', '.ah-shot', '.ah-cards', '.ah-open', '.ah-calls', '.ah-price', '.ah-flag', '.al-dock'];
   const boxes = parts.flatMap((q) => [...document.querySelectorAll(q)].filter(seen).map((n) => ({ q, r: n.getBoundingClientRect() }))).filter((b) => b.r.width * b.r.height > 0);
   boxes.forEach((a, i) => {
     for (const b of boxes.slice(i + 1)) {

@@ -1,20 +1,23 @@
 // src/match/aussie/view/hud/offer.ts — the bench has a word. When one of theirs has clearly got hold of one
-// of yours, or you are behind and running out of match, the next dead ball puts two cards along the foot: the swap the bench would make, with what it
-// does at both ends, or leave it. Leaving it is already chosen, so doing nothing is a decision too.
+// of yours, two of yours are on the wrong magnets, or you are behind and running out of match, the next dead
+// ball puts two cards along the foot: the swap the bench would make, with what it does at both ends, or leave
+// it. Leaving it is already chosen, so doing nothing is a decision too. A swap is only put to him when the
+// numbers on its own card come out ahead. When a man is being beaten and nobody would do better, the bench
+// says that much over the calls, with nothing to press.
 //
 // The seconds are the coach's, not the match's: they count real time while the match is going, and the
 // dead ball is slowed so play does not start again on him while he thinks.
 import { TICK_MS, TICK_S } from '../../../core/engine';
 import { el } from '../../../../ui/dom';
-import type { SwapPreview } from '../../board';
+import type { EndPreview, SwapPreview } from '../../board';
 import type { Side } from '../../ground';
 import { SPOTS } from '../../sheets';
 import { AUSSIE } from '../../knobs';
 import { points, type AussieEvent, type AussieSnapshot } from '../../snapshot';
 import type { CoachHost } from '../contracts';
 import type { AussieLayout } from '../layout';
-import { benchSwap, chaseSwap, judge, swapKey, toneOf, troubleAt, troubleText, type Bench, type Trouble } from './coach';
-import { low, sheetOf, type Teams } from './host';
+import { benchSwap, chaseSwap, judge, settleSwap, swapKey, toneOf, troubleAt, troubleText, wantOf, type Bench, type Trouble } from './coach';
+import { low, nameOf, sheetOf, type Teams } from './host';
 import { endOf } from './tally';
 import { disc } from './magnets';
 import type { FaceOf } from './faces';
@@ -33,22 +36,38 @@ const OUT_MS = 520;
 /** A frame longer than this was the phone being elsewhere. */
 const LONGEST_FRAME_MS = 250;
 
-/** `trouble`: null when it is the scoreboard he is worried about. */
+/** `trouble`: whoever has got hold of somebody, when the swap is about him. */
 export interface Offer { trouble: Trouble | null; swap: Bench; key: string; /** The tick it starts again, and any swap goes in. */ until: number }
 
 /** With less than this to the siren there is nothing left for a swap to do, seconds. */
 const LATE_S = 25;
 /** Nothing worth asking about comes after this one, or it is somebody's ball on the line already. */
 const noTime = (s: AussieSnapshot): boolean => s.reason === 'time' || s.restart?.kind === 'free' || (s.clock !== null && s.clock.left < LATE_S);
-/** What the bench would say now, or null. The match has to be going on afterwards for it to matter. `said`: the swaps it has put to him already. */
-export function offerFor(host: Pick<CoachHost, 'preview' | 'board' | 'side' | 'pending'>, s: AussieSnapshot, events: readonly AussieEvent[], time: number, said: readonly string[] = []): Offer | null {
+/** The bench has let whatever stopped it be itself for a bit. */
+export const settled = (s: AussieSnapshot, time: number): boolean => s.phase === 'dead' && time >= s.phaseAt + (s.reason === 'goal' ? AFTER_S.goal : AFTER_S.other) / TICK_S;
+type Bencher = Pick<CoachHost, 'preview' | 'board' | 'side' | 'pending' | 'teams'>;
+/** Something put to him: the dead ball it was at, and the swap, as `swapKey`. */
+export interface Asked { at: number; key: string }
+/** What the bench would do now, or null. The match has to be going on afterwards for it to matter. `asked`: what it has put to him already, which it never says twice. */
+export function offerFor(host: Bencher, s: AussieSnapshot, events: readonly AussieEvent[], time: number, asked: readonly Asked[] = []): Offer | null {
   if (s.phase !== 'dead' || s.finished || host.pending() || noTime(s)) return null;
   const goal = s.reason === 'goal';
+  if (!settled(s, time) || asked.length >= MOST || s.phaseAt - (asked[asked.length - 1]?.at ?? -Infinity) < APART) return null;
+  const said = asked.map((a) => a.key);
   const until = s.phaseAt + Math.round((goal ? AUSSIE.passage.goalPause : AUSSIE.passage.deadPause) / TICK_S);
-  if (time < s.phaseAt + (goal ? AFTER_S.goal : AFTER_S.other) / TICK_S) return null;
   const trouble = troubleAt(s, events, host.side);
-  const swap = trouble ? benchSwap(host, s, trouble, said) : chaseSwap(host, s, AUSSIE.match.length, said);
-  return swap && { trouble, swap, key: `${s.phaseAt}`, until };
+  const on = trouble && benchSwap(host, s, trouble, said);
+  const swap = on ?? chaseSwap(host, s, AUSSIE.match.length, said) ?? settleSwap(host, wantOf(s, host.side), said);
+  return swap && { trouble: on && trouble, swap, key: `${s.phaseAt}`, until };
+}
+/** A man of his is being beaten and there is nobody better: what the bench says instead. Two lines, nothing to press. */
+export function wordFor(host: Pick<CoachHost, 'side' | 'calling' | 'previewCall' | 'teams'>, s: AussieSnapshot, events: readonly AussieEvent[]): { key: string; head: string; more: string } | null {
+  if (s.phase !== 'dead' || s.finished || noTime(s) || host.calling() === 'extra') return null;
+  const t = troubleAt(s, events, host.side);
+  if (!t) return null;
+  const rival = nameOf(host.teams, t.rival);
+  const { end } = host.previewCall('extra');
+  return { key: `${t.rival}:${t.ours}`, head: `${rival} has got hold of ${nameOf(host.teams, t.ours)}.`, more: end?.forward === rival ? `Nobody better. Extra back takes him to ${end.after}%.` : 'Nobody better. Extra back might help.' };
 }
 /** The pace that brings the match to the bounce as the coach's time runs out, as a share of its speed. */
 export const askPace = (ticksLeft: number, msLeft: number, speed: number): number =>
@@ -57,21 +76,31 @@ export const askPace = (ticksLeft: number, msLeft: number, speed: number): numbe
 const pct = (a: number, b: number, goodUp: boolean): HTMLElement =>
   el('span', { class: 'ah-o-pct', attrs: { 'data-tone': toneOf(b - a, goodUp) } }, el('s', { text: `${a}%` }), el('b', { text: `${b}%` }));
 
-/** One end of it: his chance of a mark now and after, or what else it costs when nobody at that end changes. */
-function endLine(p: SwapPreview, ours: boolean): HTMLElement {
+/** One man's contest: his chance of a mark now and after. */
+function duel(e: EndPreview): HTMLElement {
+  const title = e.forwardIsOurs ? 'Your end' : 'Their end';
+  return el('span', { class: 'ah-o-end', attrs: { 'data-say': `${title}, ${e.forward} marks a long one ${e.before}% now, ${e.after}% after` } },
+    el('span', { text: title }), pct(e.before, e.after, e.forwardIsOurs), el('small', { text: `${e.forward} on ${e.defender}` }));
+}
+/** The end nobody's swap touches: or what else it costs, when one of them is off to the middle. */
+function quiet(p: SwapPreview, ours: boolean): HTMLElement {
   const title = ours ? 'Your end' : 'Their end';
-  const e = p.ends.filter((x) => x.forwardIsOurs === ours).sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before))[0];
   // A man sent to the middle is not at either end, and he still has to do the job.
   const middle = p.moves.find((m) => endOf(SPOTS.find((x) => x.name === m.to)!.position) === 'middle');
   const h = middle?.opponent.heightEdge ?? 0;
   const taps = p.middle?.taps;
-  if (!e && taps && taps.before !== taps.after) {
+  if (taps && taps.before !== taps.after) {
     return el('span', { class: 'ah-o-end', attrs: { 'data-say': `Taps, we win ${taps.before}% now, ${taps.after}% after` } }, el('span', { text: 'Taps' }), pct(taps.before, taps.after, true), el('small', { text: middle ? `${middle.name} in the middle` : 'in the middle' }));
   }
   const rest = middle ? `Same. ${h === 0 ? 'Eye to eye' : `${Math.abs(h)} cm ${h > 0 ? 'taller' : 'shorter'}`} at ${low(middle.to)}: ${middle.name}` : 'Stays as it is';
-  const say = e ? `${title}, ${e.forward} marks a long one ${e.before}% now, ${e.after}% after` : `${title}, ${rest}`;
-  return el('span', { class: 'ah-o-end', attrs: { 'data-say': say } }, el('span', { text: title }),
-    ...(e ? [pct(e.before, e.after, ours), el('small', { text: `${e.forward} on ${e.defender}` })] : [el('small', { class: 'ah-o-rest', text: rest })]));
+  return el('span', { class: 'ah-o-end', attrs: { 'data-say': `${title}, ${rest}` } }, el('span', { text: title }), el('small', { class: 'ah-o-rest', text: rest }));
+}
+/** The two lines on the card. Both men's, whichever ends they are at: one of two at the same end is half the story. */
+function rowsOf(p: SwapPreview): HTMLElement[] {
+  const all = [...p.ends].sort((a, b) => Number(a.forwardIsOurs) - Number(b.forwardIsOurs) || Math.abs(b.after - b.before) - Math.abs(a.after - a.before)).map(duel);
+  if (all.length > 1) return all;
+  const ours = p.ends[0]?.forwardIsOurs ?? false;
+  return ours ? [quiet(p, false), ...all] : [...all, quiet(p, true)];
 }
 
 export class OfferStrip {
@@ -81,14 +110,20 @@ export class OfferStrip {
   private readonly count = el('span', { class: 'ah-count', attrs: { 'aria-hidden': 'true' } }, el('b'));
   private up: Offer | null = null;
   /** What he has been asked, and the dead ball it was at. */
-  private asked: { at: number; key: string }[] = [];
+  private asked: Asked[] = [];
+  /** Men it has shaken its head over, and when. */
+  private shook: Asked[] = [];
+  /** The dead ball it last had a look at the board for. */
+  private looked = -1;
   private left = 0;
   private was: number | null = null;
   private shownAt = 0;
   private outAt = Infinity;
   private slowed = false;
+  /** Measured as the cards are dealt and when the glass changes, never in between. */
+  private tall = 0;
 
-  constructor(parent: HTMLElement, private readonly host: CoachHost, private readonly teams: Teams, private readonly face: FaceOf, private readonly now: () => number = () => performance.now()) {
+  constructor(parent: HTMLElement, private readonly host: CoachHost, private readonly teams: Teams, private readonly face: FaceOf, private readonly tell: (head: string, more: string) => void = () => {}, private readonly now: () => number = () => performance.now()) {
     this.root.hidden = true;
     parent.append(this.root);
   }
@@ -97,6 +132,7 @@ export class OfferStrip {
     s.paddingLeft = `${l.clear.x + 8}px`;
     s.paddingRight = `${l.vp.w - l.clear.x - l.clear.w + 8}px`;
     s.paddingBottom = `${l.safe.bottom + 7}px`;
+    this.tall = this.root.offsetHeight;
   }
   get open(): boolean {
     return this.up !== null;
@@ -106,7 +142,7 @@ export class OfferStrip {
     return !this.root.hidden;
   }
   get height(): number {
-    return this.open ? this.root.offsetHeight : 0;
+    return this.open ? this.tall : 0;
   }
 
   sync(s: AussieSnapshot, events: readonly AussieEvent[], time: number, busy: boolean): void {
@@ -115,9 +151,18 @@ export class OfferStrip {
     // Wound back to before he was asked: ask again.
     this.asked = this.asked.filter((a) => a.at <= s.tick);
     if (this.up && (s.phase !== 'dead' || `${s.phaseAt}` !== this.up.key || s.finished)) this.away(now, null);
-    if (!this.up && !busy && s.phase === 'dead' && this.asked.length < MOST && s.phaseAt - (this.asked[this.asked.length - 1]?.at ?? -Infinity) >= APART) {
-      const o = offerFor(this.host, s, events, time, this.asked.map((a) => a.key));
+    this.shook = this.shook.filter((a) => a.at <= s.tick);
+    if (s.phase !== 'dead') this.looked = -1;
+    // Once a dead ball: it is every pair on the board, and nothing changes while it waits.
+    else if (!this.up && !busy && this.looked !== s.phaseAt && settled(s, time)) {
+      this.looked = s.phaseAt;
+      const o = offerFor(this.host, s, events, time, this.asked);
+      const w = o ? null : wordFor(this.host, s, events);
       if (o) this.show(o, s, now);
+      else if (w && !this.shook.some((a) => a.key === w.key)) {
+        this.shook.push({ at: s.phaseAt, key: w.key });
+        this.tell(w.head, w.more);
+      }
     }
     if (this.up) {
       const running = runner.playing && !busy && !document.hidden;
@@ -156,15 +201,19 @@ export class OfferStrip {
     const [a, b] = moves;
     const up = ends.find((e) => e.forwardIsOurs && (e.forward === a.name || e.forward === b.name))?.forward === b.name ? b : a;
     const fresh = this.teams[side].men[o.swap.place]!;
-    const title = on ? `Put ${fresh.name} on ${rival.name}` : `Try ${up.name} at ${low(up.to)}`;
+    const settle = o.swap.how === 'set';
+    const title = on ? `Put ${fresh.name} on ${rival.name}` : settle ? `Swap ${a.name} and ${b.name}` : `Try ${up.name} at ${low(up.to)}`;
     const down = points(s.score[them]) - points(s.score[side]);
+    // Chasing, it may cost more than it buys, so the price is in the asking.
+    const price = ends.filter((e) => !e.forwardIsOurs && e.after > e.before).sort((x, y) => y.after - y.before - x.after + x.before)[0];
     this.head.replaceChildren(...(rival
-      ? [el('b', { text: `${rival.name} has got hold of ${ours!.name}.` }), ` ${troubleText(o.trouble!)}.${on ? '' : ' Get it back up the other end.'}`]
-      : [el('b', { text: `${down} points behind.` }), ' Time to throw somebody forward.']));
+      ? [el('b', { text: `${rival.name} has got hold of ${ours!.name}.` }), ` ${troubleText(o.trouble!)}.`]
+      : settle ? [el('b', { text: `${a.name} and ${b.name} are on the wrong magnets.` }), ' Easily done.']
+        : [el('b', { text: `${down} points behind.` }), price ? ` Goals, at a price: ${price.forward} goes from ${price.before}% to ${price.after}%.` : ' Time to throw somebody forward.']));
     this.root.setAttribute('aria-label', `${this.head.textContent} The bench would: ${title}`);
     this.root.removeAttribute('data-out');
 
-    const rows = [endLine(o.swap.preview, false), endLine(o.swap.preview, true)];
+    const rows = rowsOf(o.swap.preview);
     const v = judge(o.swap.preview);
     const magnet = (k: Side, place: number): HTMLElement => disc(this.teams[k].kit, this.teams[k].men[place]!.num, this.face(k, place));
     const swap = this.card('swap', false, [
@@ -178,6 +227,7 @@ export class OfferStrip {
     leave.append(this.count);
     this.cards.replaceChildren(swap, leave);
     this.root.hidden = false;
+    this.tall = this.root.offsetHeight;
   }
 
   private card(kind: 'swap' | 'leave', chosen: boolean, body: HTMLElement[], label: string): HTMLButtonElement {

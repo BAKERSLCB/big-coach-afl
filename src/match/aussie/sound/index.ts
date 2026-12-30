@@ -14,8 +14,8 @@ export { pageSpeaker } from './player';
 
 /** More ticks than this between two frames is a seek or a stall, not play. */
 const MOST_TICKS = 14;
-/** Making sounds gets this much of a frame, milliseconds. */
-const WARM_MS = 4;
+/** Making sounds gets this much of a frame, milliseconds: a sliver while the ball is live, more while there is nothing to see. And of the curtain, each time it moves and altogether. */
+const WARM_MS = { play: 1.5, still: 6, curtain: 6, curtainMost: 320 } as const;
 /** Slow motion is told from how fast the match really goes, evened out over this long, seconds. */
 const PACE_OVER = 0.12;
 const TAPS = ['pointerup', 'touchend', 'keydown'] as const;
@@ -25,6 +25,18 @@ export interface BoothParts {
   speaker?: (asleep: () => void) => Speaker;
   /** Real time, milliseconds. */
   clock?: () => number;
+}
+
+/** The first of the sounds, made a little at a time while the curtain is down. Call it each time that moves. */
+export function warmUp(speaker: (asleep: () => void) => Speaker): () => void {
+  if (readMuted()) return () => {};
+  const p = speaker(() => {});
+  let left: number = WARM_MS.curtainMost;
+  return () => {
+    if (left <= 0) return;
+    left -= WARM_MS.curtain;
+    p.warm(WARM_MS.curtain);
+  };
 }
 
 export class Booth {
@@ -93,7 +105,7 @@ export class Booth {
       this.was = null;
       return;
     }
-    this.speaker.warm(WARM_MS);
+    this.speaker.warm(o.playing && s.phase === 'play' && !s.shot ? WARM_MS.play : WARM_MS.still);
 
     const { was } = this;
     const now = this.hear(s, time);

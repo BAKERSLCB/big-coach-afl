@@ -6,7 +6,7 @@ import { TICK_S } from '../../core/engine';
 import { AUSSIE } from '../knobs';
 import { CENTRE, HALF_GOAL, HALF_MOUTH, goalOf, otherSide, upfield, type Side } from '../ground';
 import { ON_GROUND, SPOTS } from '../sheets';
-import { points, type AussieEvent, type AussieSnapshot, type Line } from '../snapshot';
+import { points, type AussieEvent, type AussieSnapshot, type CallKind, type Line } from '../snapshot';
 import type { Vec } from '../../core/vec';
 import { SIDES, sideOf } from './names';
 
@@ -26,6 +26,8 @@ export const BOOK = {
   crumb: Math.round(3 / TICK_S),
   /** Seconds of the clock left that are the last of it. */
   late: 60,
+  /** Ticks after the last of Go long's kicks that a mark or a goal is still off it: ten seconds, for a set shot. */
+  lands: Math.round(10 / TICK_S),
   /** A behind this close to the big stick, and this close to the little one. */
   shaved: 0.9,
   barely: 1.3,
@@ -60,7 +62,7 @@ export interface Swap {
   start: boolean;
   /** The one now nearer the goals he is kicking at comes first. */
   ends: readonly [Moved, Moved];
-  /** Both back where the team sheet has them. */
+  /** Both back on the magnets they ran out on. */
   home: boolean;
   /** One of them has been moved again: the count is finished. */
   closed: boolean;
@@ -105,9 +107,14 @@ export interface Score {
   now: Record<Side, number>;
 }
 
+/** One of the coach's three calls, from the moment he makes it. */
+export interface Asked { side: Side; kind: CallKind; tick: number; /** Extra back: who dropped back. */ man: number | null; /** When it came off, and why; null while it is on. */ off: { tick: number; why: AussieEvent['why'] } | null }
+
 export class Book {
   readonly days = new Map<number, Day>();
   readonly swaps: Swap[] = [];
+  /** Every call either side has made. */
+  readonly asked: Asked[] = [];
   readonly scores: Score[] = [];
   readonly score: Record<Side, Line> = { home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } };
   /** Goals in a row to one side. */
@@ -138,7 +145,11 @@ export class Book {
   /** The man going back for a kick, and the tick he starts his run in. */
   lining: { man: number; runs: number; kicks: number } | null = null;
   finished = false;
-  private readonly spots: number[] = Array.from({ length: ON_GROUND * 2 }, (_, id) => id % ON_GROUND);
+  private readonly spots: number[];
+  /** `start`: the spot each man runs out on. */
+  constructor(private readonly start: readonly number[]) {
+    this.spots = [...start];
+  }
 
   spotOf(id: number): number {
     return this.spots[id]!;
@@ -181,8 +192,24 @@ export class Book {
     return null;
   }
 
+  private lastAsked(side: Side): Asked | undefined {
+    return this.asked.filter((x) => x.side === side).pop();
+  }
+  /** What a side is playing to at a tick. The last kick of Go long goes on until something has come of it. */
+  askedOf(side: Side, tick: number): Asked | null {
+    const a = this.lastAsked(side);
+    return a && (!a.off || (a.off.why === 'done' && tick - a.off.tick <= BOOK.lands)) ? a : null;
+  }
+
   write(e: AussieEvent): void {
     const { side, man } = e;
+    // A call is the coach's doing: whatever they were in the middle of goes on.
+    if (e.kind === 'call') return void this.asked.push({ side: side!, kind: e.call!, tick: e.tick, man, off: null });
+    if (e.kind === 'call-off') {
+      const a = this.lastAsked(side!);
+      if (a) a.off = { tick: e.tick, why: e.why };
+      return;
+    }
     // Neither is something a man does with the ball: what he was doing goes on.
     if (e.kind === 'time') {
       this.siren = true;
@@ -311,7 +338,7 @@ export class Book {
     this.spots[b] = nowB;
     const moved = (man: number, was: number, now: number): Moved => ({ man, was, now, own: nothing(), met: this.opponentOf(man), foes: new Map() });
     const pair = [moved(a, nowB, nowA), moved(b, nowA, nowB)].sort((x, y) => SPOTS[y.now]!.x - SPOTS[x.now]!.x || x.man - y.man) as [Moved, Moved];
-    this.swaps.push({ tick: e.tick, at: this.playedAt(e.tick), side: e.side!, start: this.bounces === 0, ends: pair, home: [a, b].every((m) => this.spots[m] === m % ON_GROUND), closed: false });
+    this.swaps.push({ tick: e.tick, at: this.playedAt(e.tick), side: e.side!, start: this.bounces === 0, ends: pair, home: [a, b].every((m) => this.spots[m] === this.start[m]), closed: false });
   }
   /** Whatever a moved man does, or the man he has picked up, goes against the swap. */
   private ledger(e: AussieEvent): void {
@@ -337,7 +364,7 @@ export class Book {
  * The first tick of a match, which a Runner's log leaves out: the board as it starts, one swap at a time,
  * and the ball in the middle. Read from where everybody is now, with every swap in the log taken back.
  */
-export function openingOf(history: readonly AussieEvent[], cur: AussieSnapshot): AussieEvent[] {
+export function openingOf(history: readonly AussieEvent[], cur: AussieSnapshot, start: readonly number[]): AussieEvent[] {
   const spots = cur.men.map((m) => m.spot);
   for (let i = history.length - 1; i >= 0; i--) {
     const { kind, tick, man, other } = history[i]!;
@@ -345,7 +372,7 @@ export function openingOf(history: readonly AussieEvent[], cur: AussieSnapshot):
   }
   const at = { ...CENTRE };
   const out: AussieEvent[] = [];
-  const now = spots.map((_, id) => id % ON_GROUND);
+  const now = [...start];
   spots.forEach((spot, id) => {
     const was = now[id]!;
     if (was === spot) return;

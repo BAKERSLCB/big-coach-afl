@@ -4,6 +4,7 @@
 // her from going on about any of them.
 import { otherSide, upfield } from '../ground';
 import type { AussieEvent } from '../snapshot';
+import { callNews } from './callNews';
 import { BOOK, doneBy, metresToGoal, zoneOf, type Moved, type Swap, type Tally } from './book';
 import { countWord, list, some, wideness, type Fill } from './fill';
 import { CALLER, leftAt, menFill, sideFill, swapStory, type Scene } from './moments';
@@ -137,6 +138,8 @@ export function whyRemarks(e: AussieEvent, s: Scene): Remark[] {
   const wide = shot ? wideness(shot.at, metres) : 0;
   const news = swapNews(e, s);
   if (news) out.push(news);
+  const paid = callNews(e, s);
+  if (paid) out.push({ ...paid, worth: 9 });
 
   if (e.kind === 'goal') {
     const side = e.side!;

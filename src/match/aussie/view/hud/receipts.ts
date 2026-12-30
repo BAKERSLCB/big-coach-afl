@@ -1,4 +1,4 @@
-// src/match/aussie/view/hud/receipts.ts — what your last move has done, once it has been in for a while: a
+// src/match/aussie/view/hud/receipts.ts — what your last move or call has done, once it has been in for a while: a
 // small slip off the bench while play is stopped, both ends on it, read off the event log. A good move and a bad
 // one look the same on the board; this is where a coach finds out.
 import { TICK_S } from '../../../core/engine';
@@ -7,10 +7,13 @@ import type { Side } from '../../ground';
 import type { AussieEvent } from '../../snapshot';
 import type { AussieLayout } from '../layout';
 import { ticksIn, type Teams } from './host';
+import { askedOf, askedReceipt, doneAt } from './callTally';
 import { endedAt, movesOf, receiptFor, told, type Receipt } from './tally';
 
 /** A move has to be in this long before anybody can say, seconds of match. */
 const SETTLE_S = 40;
+/** And a call: it starts to tell straight away. */
+const CALL_S = 45;
 /** With nothing to tell yet it waits for the next stop, and the one after that; by then nothing is the news. */
 const PATIENCE = 2;
 /** Up this long after play stops, or after the men walk back from a goal, for this long. */
@@ -33,6 +36,19 @@ export function receiptAt(events: readonly AussieEvent[], time: number, teams: T
   return null;
 }
 
+/** The same for a call: at the first stop after it came off, or, for one left on, after it has had its fair go. Two calls in a row only tell on the last. */
+export function callReceiptAt(events: readonly AussieEvent[], time: number, teams: Teams, side: Side, speed = 1): ReceiptUp | null {
+  const all = askedOf(events, side, time);
+  for (let i = all.length - 1; i >= 0; i--) {
+    const a = all[i]!;
+    const from = Math.min(doneAt(a, events) ?? Infinity, a.from + CALL_S / TICK_S);
+    const set = a.why === 'changed' && a.to! - a.from < CALL_S / TICK_S ? undefined : events.find((e) => stops(e) && e.tick >= from && e.tick <= time);
+    const age = set ? time - set.tick : -1;
+    if (set && age >= ticksIn(AFTER_S, speed) && age < ticksIn(AFTER_S + HOLD_S, speed)) return { ...askedReceipt(a, events, teams, set.tick), tick: set.tick };
+  }
+  return null;
+}
+
 export class ReceiptSlip {
   private readonly title = el('strong');
   private readonly yours = el('span');
@@ -50,7 +66,7 @@ export class ReceiptSlip {
     this.root.style.bottom = `${l.vp.h - l.boardButton.y + 8}px`;
   }
   sync(events: readonly AussieEvent[], time: number, speed: number, busy: boolean): void {
-    const r = busy ? null : receiptAt(events, time, this.teams, this.side, speed);
+    const r = busy ? null : receiptAt(events, time, this.teams, this.side, speed) ?? callReceiptAt(events, time, this.teams, this.side, speed);
     const key = r ? `${r.tick}:${r.title}` : '';
     if (key === this.last) return;
     this.last = key;

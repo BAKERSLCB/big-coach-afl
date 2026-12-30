@@ -3,7 +3,7 @@
 import { dist } from '../../../core/vec';
 import { ARC, goalOf, type Side } from '../../ground';
 import type { SwapInput } from '../../inputs';
-import { SPOTS, type Position } from '../../sheets';
+import { SPOTS, startBoard, type Position } from '../../sheets';
 import { points, type AussieEvent, type Line } from '../../snapshot';
 import { cap, idOf, listed, low, nameOf, scoreText, SIDES, some, type Teams } from './host';
 
@@ -172,8 +172,8 @@ export const endedAt = (m: Move, all: readonly Move[]): number => all.find((x) =
 
 /** The moves made before the first bounce, as if the log had them: they built the board everybody started on, so nobody saw them happen. Only the ones still standing at the bounce. */
 export function firstBoard(inputs: readonly SwapInput[], teams: Teams): AussieEvent[] {
-  const board: Record<Side, number[]> = { home: teams.home.men.map((_, i) => i), away: teams.away.men.map((_, i) => i) };
-  const made = inputs.filter((i) => i.tick === 0 && !i.cancel).map((i): AussieEvent => {
+  const board: Record<Side, number[]> = { home: startBoard(teams.home), away: startBoard(teams.away) };
+  const made = inputs.filter((i) => i.tick === 0 && !i.cancel && !i.call).map((i): AussieEvent => {
     const b = board[i.side];
     const [x, y] = [b.indexOf(i.a), b.indexOf(i.b)];
     [b[x], b[y]] = [i.b, i.a];

@@ -228,6 +228,9 @@ export function endOf({ book, teams, length }: Scene): Moment {
   return say(key, 4, { ...fill, ...(leader && { n: countWord(book.behind[leader]) }) });
 }
 
+/** The last thing was a handball out of a tackle, and it is his own side that has it now. */
+const outOf = ({ before: { last } }: Scene, side: Side | null): boolean => last?.kind === 'handball' && !!last.away && last.side === side;
+
 /** What an event is worth saying as it happens; null for nothing, or when the next one says it better. */
 export function callOf(e: AussieEvent, s: Scene): Moment | null {
   const { teams, book, before } = s;
@@ -257,6 +260,7 @@ export function callOf(e: AussieEvent, s: Scene): Moment | null {
       const loose = before.hands && e.tick - before.hands.tick <= BOOK.crumb ? before.hands : null;
       if (loose && loose.man !== e.man && metresToGoal(side!, e.at) <= CALLER.fifty) return say(footballer(teams, e.man!).cm >= CALLER.tall ? 'crumb:tall' : 'crumb', 2, base);
       // A short kick straight into his arms is only a gather by the laws.
+      if (outOf(s, side)) return say('hands:got', 1, { ...base, ...menFill(teams, last!.man, e.man) });
       return e.contested ? say('gather:hard', 1, base) : say('gather', 0, base);
     }
     case 'spoil': return say('spoil', 2, base);
@@ -278,6 +282,9 @@ export function callOf(e: AussieEvent, s: Scene): Moment | null {
     // It cannot wait, not even for a man in his run-up.
     case 'time': return say(last?.kind === 'shot' ? 'time:air' : 'time:set', 4, base, { sharp: true });
     case 'swap': return swapOf(e, s);
+    case 'call': return say(side === s.coach ? `call:${e.call!}` : `call:their-${e.call!}`, 3, base, { after: 0.2, keep: 5 });
+    // Changed for another, that is the news; and the siren needs no help.
+    case 'call-off': return e.why === 'dropped' || e.why === 'done' ? say(side !== s.coach ? 'call-off:theirs' : e.why === 'done' ? 'call-off:done' : 'call-off:dropped', 1, base, { after: e.why === 'done' ? 3 : 0.2, keep: 3 }) : null;
     case 'end': return endOf(s);
     case 'quarter-start': return say('quarter-start', 3, base);
     case 'quarter-end': return say(book.leader ? 'quarter-end' : 'quarter-end:level', 3, base);

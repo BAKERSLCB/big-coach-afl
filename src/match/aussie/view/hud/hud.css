@@ -86,7 +86,7 @@
 
 /* The map, and the board's button */
 .ah-map { position: absolute; border-radius: 10px; background: #0b1220b8; box-shadow: 0 0 0 1px #ffffff2e; }
-.ah-root .ah-open { position: absolute; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 8px 1px; border-radius: 12px; background: linear-gradient(#233256, #17213b); box-shadow: inset 0 1px #ffffff40, 0 0 0 1px #ffffff2e, 0 3px var(--ink), 0 5px 12px #0007; }
+.ah-root .ah-open { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px 1px; border-radius: 12px; background: linear-gradient(#233256, #17213b); box-shadow: inset 0 1px #ffffff40, 0 0 0 1px #ffffff2e, 0 3px var(--ink), 0 5px 12px #0007; }
 .ah-open > i { flex: none; width: 27px; height: 27px; }
 .ah-open > span { min-width: 0; display: flex; flex-direction: column; }
 .ah-open b { font: 600 15px/1.1 var(--label); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -96,6 +96,31 @@
 @keyframes ah-wait { from { opacity: 0.8; transform: none; } 70%, to { opacity: 0; transform: scale(1.1, 1.24); } }
 .ah-open[data-waiting] > i { display: none; }
 .ah-open[data-waiting] b { font-size: 14px; -webkit-line-clamp: 1; }
+
+/* The three calls. The one that is on is orange, with what is left of it or who it is about. */
+.ah-calls { position: absolute; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.ah-root .ah-call { position: relative; min-width: 0; height: 100%; padding: 0 2px 1px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; background: linear-gradient(#233256, #17213b); box-shadow: inset 0 1px #ffffff40, 0 0 0 1px #ffffff2e, 0 3px var(--ink), 0 5px 12px #0007; text-align: center; transition: translate 90ms var(--out); }
+.ah-root .ah-call::before { content: ''; position: absolute; inset: 0 -2px; }
+.ah-root .ah-call:active { translate: 0 2px; }
+.ah-call b { font: 600 14px/1.08 var(--label); }
+.ah-call small { max-width: 100%; font: 600 12px/1.1 var(--label); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-call[data-suits] { box-shadow: inset 0 1px #ffffff40, inset 0 -3px var(--now), 0 0 0 1px #ffffff2e, 0 3px var(--ink), 0 5px 12px #0007; }
+.ah-root .ah-call[aria-pressed='true'] { background: linear-gradient(#ff8a3f, var(--hot)); color: var(--ink); box-shadow: inset 0 1px #ffffff80, 0 0 0 2px #fff, 0 3px 0 2px var(--ink), 0 5px 12px #0007; }
+.ah-call[aria-pressed='true']:has(small:not([hidden])) b { font-size: 13px; white-space: nowrap; letter-spacing: -0.02em; }
+.ah-pips { display: flex; gap: 4px; margin-top: 4px; }
+.ah-pips > i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
+.ah-pips > i[data-spent] { background: none; box-shadow: inset 0 0 0 1.5px #05070d99; }
+/* What one buys, and what it costs. */
+.ah-price { position: absolute; padding: 4px 10px 5px; display: flex; flex-direction: column; justify-content: center; border-radius: 9px 9px 9px 3px; background: linear-gradient(var(--paper), var(--paper2)); color: var(--pencil); box-shadow: inset 0 0 0 1px #fff8, 0 3px var(--ink), 0 6px 14px #0008; font: 500 12.5px/18px var(--body); white-space: nowrap; animation: ah-slip 220ms var(--out); transition: opacity 140ms ease; }
+.ah-price[data-faint] { opacity: 0.25; }
+.ah-price span { overflow: hidden; text-overflow: ellipsis; }
+.ah-price span::before { display: inline-block; width: 15px; font: 400 14px/1 var(--black); }
+.ah-p-buys { font-weight: 600; }
+.ah-p-buys::before { content: '+'; color: #0f6a3f; }
+.ah-price[data-word] span::before { content: none; }
+.ah-p-costs::before { content: '\2212'; color: #b3261e; }
+/* The other mob's, off their end of the scoreboard. */
+.ah-flag { position: absolute; border-radius: 0 0 8px 8px; background: var(--main); color: var(--ink-on); box-shadow: inset 0 -2px var(--trim), 0 2px 6px #0007; font: 600 13px/21px var(--label); text-align: center; animation: ah-drop 180ms var(--out); }
 
 /* Names at their feet */
 .ah-tag { position: absolute; left: 0; top: 0; width: max-content; display: flex; align-items: stretch; transform: translate(-50%, 0); border-radius: 6px; overflow: hidden; background: #0b1220eb; color: #fff; font: 600 13px/18px var(--label); letter-spacing: 0.01em; box-shadow: 0 0 0 1.5px var(--ink), 0 2px 4px 1px #0006; animation: ah-tag 130ms ease-out; }
@@ -114,7 +139,7 @@
 .ah-word { position: absolute; display: flex; flex-direction: column; align-items: center; }
 .ah-word strong { position: relative; color: #fff; font: 400 clamp(40px, 15vh, 66px)/1 var(--black); text-transform: uppercase; letter-spacing: -0.045em; white-space: nowrap; transform: skew(-9deg) rotate(-3deg); -webkit-text-stroke: 0.15em var(--ink); paint-order: stroke fill; text-shadow: 0 0.085em var(--glow), 0 0.145em var(--ink), 0.03em 0.13em var(--ink), -0.03em 0.13em var(--ink); animation: ah-slam 320ms var(--age, 0ms) var(--out) backwards; }
 /* A ribbon of his colours torn across behind it. */
-.ah-w-sash { position: absolute; top: 0.1em; left: 50%; width: min(54%, 460px); height: clamp(34px, 12.4vh, 54px); translate: -50% 0; transform: skew(-24deg) rotate(-3deg); background: linear-gradient(var(--trim) 0 12%, var(--main) 12% 88%, var(--trim) 88%); -webkit-mask-image: linear-gradient(90deg, #0000, #000 22% 78%, #0000); mask-image: linear-gradient(90deg, #0000, #000 22% 78%, #0000); animation: ah-sash 420ms calc(var(--age, 0ms) + 70ms) var(--out) backwards; }
+.ah-w-sash { position: absolute; top: 0.1em; left: 50%; width: 118%; height: clamp(34px, 12.4vh, 54px); translate: -50% 0; transform: skew(-24deg) rotate(-3deg); background: linear-gradient(var(--trim) 0 12%, var(--main) 12% 88%, var(--trim) 88%); -webkit-mask-image: linear-gradient(90deg, #0000, #000 22% 78%, #0000); mask-image: linear-gradient(90deg, #0000, #000 22% 78%, #0000); animation: ah-sash 420ms calc(var(--age, 0ms) + 70ms) var(--out) backwards; }
 .ah-w-sub { position: relative; margin-top: 8px; padding: 3px 12px 4px; background: var(--ink); border-radius: 5px; border-bottom: 3px solid var(--glow); font: 600 16px/1.2 var(--label); transform: rotate(-3deg); animation: ah-sub 260ms calc(var(--age, 0ms) + 140ms) var(--out) backwards; }
 .ah-word[data-size='word'] strong { font-size: clamp(28px, 9.5vh, 40px); }
 .ah-word[data-size='word'] .ah-w-sash { display: none; }
@@ -138,21 +163,21 @@
 @keyframes ah-slip { from { opacity: 0; transform: translateY(16px) scale(0.92); } }
 
 /* Lining one up */
-.ah-shot { position: absolute; width: max-content; display: flex; align-items: stretch; gap: 10px; min-height: 60px; padding: 5px 13px 5px 5px; border-radius: 12px; background: #0b1220f0; box-shadow: 0 0 0 1px #ffffff2e, 0 5px 16px #0008; animation: ah-up 240ms var(--out); }
+.ah-shot { position: absolute; display: flex; align-items: stretch; gap: 8px; padding: 5px 8px 5px 5px; border-radius: 12px; background: #0b1220f0; box-shadow: 0 0 0 1px #ffffff2e, 0 5px 16px #0008; animation: ah-up 240ms var(--out); }
 @keyframes ah-up { from { opacity: 0; transform: translateY(22px); } }
-.ah-shot .ah-chalk { flex: none; width: 70px; padding: 4px; border-radius: 8px; }
+.ah-shot .ah-chalk { flex: none; width: 58px; padding: 4px; border-radius: 8px; }
 .ah-shot .ah-chalk svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ah-c-arc { fill: none; stroke: #ffffff9c; stroke-width: 1.2; }
 .ah-c-wedge { fill: #ffd23d47; stroke: var(--now); stroke-width: 1; stroke-linejoin: round; }
 .ah-c-posts { stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
 .ah-c-him { fill: var(--hot); stroke: #fff; stroke-width: 1; }
-.ah-shot-words { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
-.ah-shot-words strong { display: flex; align-items: center; gap: 6px; margin: 1px 0; font: 700 17px/1.15 var(--label); white-space: nowrap; }
-.ah-shot-from { font: 500 12px/1.2 var(--body); color: var(--text2); white-space: nowrap; }
-.ah-shot-chance { flex: none; width: 96px; padding-left: 11px; border-left: 1px solid var(--line); display: grid; grid-template-columns: auto 1fr; column-gap: 5px; align-content: center; align-items: baseline; }
-.ah-shot-chance b { font: 400 23px/1 var(--black); letter-spacing: -0.05em; }
-.ah-shot-chance span { font: 600 12px/1 var(--label); color: var(--text2); white-space: nowrap; }
-.ah-shot-chance .ah-meter { grid-column: 1 / -1; margin-top: 6px; }
+.ah-shot-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.ah-shot-words strong { display: flex; align-items: center; gap: 6px; font: 700 16px/1.15 var(--label); white-space: nowrap; }
+.ah-shot-words strong > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ah-shot-from { margin-top: 2px; font: 500 12px/1.2 var(--body); color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-shot-chance { display: flex; align-items: center; gap: 7px; }
+.ah-shot-chance b { font: 400 17px/1.2 var(--black); letter-spacing: -0.04em; }
+.ah-shot-chance .ah-meter { flex: 1; }
 
 /* The bench has a word */
 .ah-strip { position: absolute; left: 0; right: 0; bottom: 0; padding-top: 16px; background: linear-gradient(#05070d00, #05070d73 40%); }
@@ -363,9 +388,9 @@
 .ah-f-numbers tr + tr > * { border-top: 1px solid #ffffff14; }
 
 /* Who has the screen */
-.ah-root[data-asking] :is(.ah-map, .ah-open, .ah-words) { visibility: hidden; }
-.ah-root:is([data-up='board'], [data-up='final']) :is(.ah-ticker, .ah-words, .ah-tags, .ah-banner, .ah-receipt, .ah-shot, .ah-strip, .ah-map, .ah-open) { visibility: hidden; }
-.ah-root[data-up='man'] :is(.ah-ticker, .ah-receipt, .ah-words) { visibility: hidden; }
+.ah-root[data-asking] :is(.ah-map, .ah-open, .ah-calls, .ah-price, .ah-words) { visibility: hidden; }
+.ah-root:is([data-up='board'], [data-up='final']) :is(.ah-ticker, .ah-words, .ah-tags, .ah-banner, .ah-receipt, .ah-shot, .ah-strip, .ah-map, .ah-open, .ah-calls, .ah-price, .ah-flag) { visibility: hidden; }
+.ah-root[data-up='man'] :is(.ah-ticker, .ah-price, .ah-receipt, .ah-words) { visibility: hidden; }
 .ah-root[data-over] :is(.ah-words, .ah-ticker) { visibility: hidden; }
 
 /* The narrow one */
@@ -395,10 +420,12 @@
 .ah-root[data-upright] .ah-t-line { height: auto; padding: 3px 12px 4px; border-radius: 10px; line-height: 18px; white-space: normal; }
 .ah-root[data-upright] .ah-cards { grid-template-columns: minmax(0, 1fr); }
 .ah-root[data-upright] .ah-card-swap { height: auto; min-height: 92px; }
-.ah-root[data-upright] .ah-card-leave { height: 60px; }
+.ah-root[data-upright] .ah-card-leave { height: 68px; }
 .ah-root[data-upright] .ah-o-head { width: auto; }
 .ah-root[data-upright] .ah-o-chalk { width: 96px; gap: 5px; --d: 32px; }
 .ah-root[data-upright] .ah-card strong { white-space: normal; }
+.ah-root[data-upright] .ah-calls { gap: 8px; }
+.ah-root[data-upright] .ah-call b { font-size: 16px; }
 .ah-root[data-upright] .ah-banner .ah-n-title { font-size: 16px; }
 .ah-root[data-upright] .ah-k-frame { flex-direction: column; }
 .ah-root[data-upright] .ah-k-green { flex: 1 1 0; border-radius: 5px 5px 0 0; }

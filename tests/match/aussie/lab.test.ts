@@ -3,7 +3,7 @@ import { parseSwaps, swapsText } from '../../../src/match/aussie/inputs';
 import { ALL_IDS, bestMark, CLUB_IDS, club, clubMatch } from '../../../src/match/aussie/lab/clubs';
 import { AussieLab, FIRST_MATCH, flagParams, isAussieLabHash, parseAussieHash } from '../../../src/match/aussie/lab/controller';
 import { speedAfter } from '../../../src/match/aussie/lab/panel';
-import { ON_GROUND, SPOTS } from '../../../src/match/aussie/sheets';
+import { ON_GROUND, SPOTS, startBoard, TEAMS } from '../../../src/match/aussie/sheets';
 import type { AussieSnapshot, EventKind } from '../../../src/match/aussie/snapshot';
 
 const base = { seed: 4, home: 'local', away: 'mallee', tick: 0, swaps: [] };
@@ -46,7 +46,9 @@ describe('the lab', () => {
     lab.swap(0, 11);
     lab.swap(1, 10);
     lab.swap(0, 11);
-    expect(lab.board('home')).toEqual([0, 10, 2, 3, 4, 5, 6, 7, 8, 9, 1, 11]);
+    // The first and the third undo each other, so it is the side he was given with 1 and 10 traded.
+    const board = startBoard(TEAMS.local!).map((who) => (who === 1 ? 10 : who === 10 ? 1 : who));
+    expect(lab.board('home')).toEqual(board);
     expect(new AussieLab(parseAussieHash(lab.hash())).board('home')).toEqual(lab.board('home'));
   });
 

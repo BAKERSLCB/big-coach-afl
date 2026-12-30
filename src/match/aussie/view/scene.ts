@@ -14,7 +14,7 @@ import { TICK_MS } from '../../core/engine';
 import type { TeamSheet } from '../sheets';
 import type { AussieSnapshot } from '../snapshot';
 import {
-  anchorsOf, BALL_ANGLES, BALL_CELL, BALL_SPINS, bare, FOOTBALLER_SCALE, FootballerFrames, footballerTeam, FRAME_H, FRAME_W, ORIGIN_X, ORIGIN_Y, paintBall, umpireLook,
+  anchorsOf, BALL_ANGLES, BALL_CELL, BALL_SPINS, bare, FOOTBALLER_SCALE, FootballerFrames, footballerTeam, FRAME_H, FRAME_W, ORIGIN_X, ORIGIN_Y, paintBall, paintBallLine, umpireLook,
   type Footballer, type Worn,
 } from './art/footballer';
 import { Camera } from './camera';
@@ -28,7 +28,7 @@ import { addVenue, paintVenueSoon, type Ground } from './venue';
 export const AUSSIE_SCENE_KEY = 'AussieLab';
 
 const OUTSIDE = 0x1c2a1e;
-const TEX = { men: 'aussie-men', ball: 'aussie-ball', shadow: 'aussie-shadow' } as const;
+const TEX = { men: 'aussie-men', ball: 'aussie-ball', line: 'aussie-ball-line', shadow: 'aussie-shadow' } as const;
 /** Cells across the men's texture. */
 const ACROSS = 8;
 /** More ticks than this between two frames is a seek, not play. */
@@ -41,6 +41,14 @@ const SHADOW = { w: 32, h: 16, across: 2, perUp: 0.3 } as const;
 const TAP = { still: 12, near: 26 } as const;
 /** Phaser's events for losing the graphics chip, by name: the Phaser we ship has no Renderer to look them up in (vendor/phaser-slim.js). */
 const CHIP = { gone: 'losewebgl', back: 'restorewebgl' } as const;
+/** Ms behind the curtain spent on painting men ahead, and how long a slice of that is. */
+const AHEAD = { most: 900, slice: 8 } as const;
+/** The page gets its turn, without the wait a timer adds. */
+const breath = (): Promise<void> => new Promise((next) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); next(); };
+  port2.postMessage(0);
+});
 /** Air round the window in which a man is already kept painted, world px. */
 const WINGS = 24;
 
@@ -78,20 +86,6 @@ function blob(w: number, h: number): PixelBuffer {
   return b;
 }
 
-/** The least box round everything painted. */
-function boxOf(b: PixelBuffer): Box {
-  const px = new Uint32Array(b.data.buffer, b.data.byteOffset, b.w * b.h);
-  const box = { ...NOTHING };
-  for (let y = 0, i = 0; y < b.h; y++) for (let x = 0; x < b.w; x++, i++) {
-    if (px[i] === 0) continue;
-    if (x < box.x0) box.x0 = x;
-    if (x >= box.x1) box.x1 = x + 1;
-    if (y < box.y0) box.y0 = y;
-    box.y1 = y + 1;
-  }
-  return box;
-}
-
 /** The ground painted last, so another match on it opens at once. */
 let ground: { key: string; painted: PaintedVenue } | null = null;
 
@@ -109,6 +103,8 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   private bodies: Body[] = [];
   private ball!: Phaser.GameObjects.Image;
   private ballShadow!: Phaser.GameObjects.Image;
+  /** Where it is while somebody stands in front of it. */
+  private ballLine!: Phaser.GameObjects.Image;
   /** Every picture painted so far, bounded; it outlives a restart. */
   private readonly frames = new FootballerFrames();
   private readonly scratch = new PixelBuffer(FRAME_W, FRAME_H);
@@ -148,6 +144,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     const { runner, teams, weather = 'fine' } = this.from;
     this.men = [...footballerTeam(teams.home, 'home'), ...footballerTeam(teams.away, 'away'), ...UMPIRES.map((u) => umpireLook(u.kind))];
     const rig: AnchorsOf = (id, p) => anchorsOf(this.look(id), p);
+    this.frames.prepare(this.men);
     this.stage = new Stage(runner.cur, rig, this.calm);
     this.director = new Director(this.calm);
     this.layout = this.measure();
@@ -177,6 +174,8 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
       const painted = await paintVenueSoon(o, (share) => { if (this.match === match) this.from.onLoading?.(share); });
       ground = { key, painted };
     }
+    // Then a second at the most on the strides everybody is about to need, a slice at a time.
+    for (const till = performance.now() + AHEAD.most; this.frames.ahead(AHEAD.slice) < 1 && performance.now() < till && this.match === match;) await breath();
     if (this.match !== match) return;
     this.venue = addVenue(this, { ...o, painted: ground.painted });
     this.from.onReady?.(this);
@@ -191,7 +190,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     this.venue?.destroy();
     this.venue = null;
     this.marks.destroy();
-    for (const o of [...this.bodies.flatMap((b) => [b.sprite, b.shadow]), this.ball, this.ballShadow]) o.destroy();
+    for (const o of [...this.bodies.flatMap((b) => [b.sprite, b.shadow]), this.ball, this.ballShadow, this.ballLine]) o.destroy();
     for (const k of Object.values(TEX)) if (this.textures.exists(k)) this.textures.remove(k);
   }
 
@@ -201,11 +200,13 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   }
 
   private makeMen(): void {
-    const sheet = new PixelBuffer(BALL_CELL * BALL_ANGLES, BALL_CELL * BALL_SPINS);
-    for (let s = 0; s < BALL_SPINS; s++) for (let a = 0; a < BALL_ANGLES; a++) sheet.blit(paintBall(a, s), a * BALL_CELL, s * BALL_CELL);
-    toTexture(this, TEX.ball, sheet);
-    const t = this.textures.get(TEX.ball);
-    for (let s = 0; s < BALL_SPINS; s++) for (let a = 0; a < BALL_ANGLES; a++) t.add(s * BALL_ANGLES + a, 0, a * BALL_CELL, s * BALL_CELL, BALL_CELL, BALL_CELL);
+    for (const [key, paint] of [[TEX.ball, paintBall], [TEX.line, paintBallLine]] as const) {
+      const sheet = new PixelBuffer(BALL_CELL * BALL_ANGLES, BALL_CELL * BALL_SPINS);
+      for (let s = 0; s < BALL_SPINS; s++) for (let a = 0; a < BALL_ANGLES; a++) sheet.blit(paint(a, s), a * BALL_CELL, s * BALL_CELL);
+      toTexture(this, key, sheet);
+      const t = this.textures.get(key);
+      for (let s = 0; s < BALL_SPINS; s++) for (let a = 0; a < BALL_ANGLES; a++) t.add(s * BALL_ANGLES + a, 0, a * BALL_CELL, s * BALL_CELL, BALL_CELL, BALL_CELL);
+    }
     toTexture(this, TEX.shadow, blob(SHADOW.w, SHADOW.h));
 
     const all = this.stage.bodies;
@@ -222,6 +223,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     });
     this.ballShadow = this.add.image(0, 0, TEX.shadow).setDepth(DEPTH.ballShadow);
     this.ball = this.add.image(0, 0, TEX.ball, 0).setScale(FOOTBALLER_SCALE);
+    this.ballLine = this.add.image(0, 0, TEX.line, 0).setScale(FOOTBALLER_SCALE).setDepth(DEPTH.front - 1);
   }
 
   // ── The screen ─────────────────────────────────────────────────────────────
@@ -288,6 +290,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     this.venue.uncover(this.subject());
     this.drawMen(s, jumped || !r.playing);
     this.drawBall();
+    if (r.playing && !jumped) this.frames.spare(delta, s.phase !== 'play' || !!s.shot);
     this.cost += (performance.now() - began - this.cost) * 0.05;
   }
 
@@ -324,8 +327,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
       const who = this.men[i]!;
       const key = this.frames.next(b, who, at.picture);
       if (key !== null) {
-        this.frames.read(who, at.picture, this.scratch, key);
-        this.wear(b);
+        this.wear(b, this.frames.read(who, at.picture, this.scratch, key));
       }
       b.sprite.setPosition(snapPx(l, at.x), snapPx(l, at.ground - at.up)).setDepth(at.depth);
       const { x, y, rx, ry, alpha } = at.shadow;
@@ -338,8 +340,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   }
 
   /** What is in `scratch` is what he looks like now. */
-  private wear(b: Body): void {
-    const box = boxOf(this.scratch);
+  private wear(b: Body, box: Box): void {
     // Over everything the last one covered as well, to rub it out.
     const over = { x0: Math.min(box.x0, b.box.x0), y0: Math.min(box.y0, b.box.y0), x1: Math.max(box.x1, b.box.x1), y1: Math.max(box.y1, b.box.y1) };
     b.box = box;
@@ -380,10 +381,13 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     const b = this.stage.ball;
     this.ball.setVisible(b.visible);
     this.ballShadow.setVisible(b.visible);
+    const { veil } = this.stage;
+    this.ballLine.setVisible(b.visible && veil > 0.05);
     if (!b.visible) return;
     const round = (v: number, n: number): number => ((v % n) + n) % n;
     this.ball.setFrame(round(Math.floor(b.turn * BALL_SPINS), BALL_SPINS) * BALL_ANGLES + round(Math.round((b.angle / 360) * BALL_ANGLES), BALL_ANGLES));
     this.ball.setPosition(snapPx(l, b.x), snapPx(l, b.ground - b.height)).setDepth(b.depth);
+    if (this.ballLine.visible) this.ballLine.setFrame(this.ball.frame.name).setPosition(this.ball.x, this.ball.y).setAlpha(veil);
     this.ballShadow.setPosition(snapPx(l, b.shadow.x), snapPx(l, b.shadow.y)).setDisplaySize(b.shadow.rx * 2, b.shadow.ry * 2).setAlpha(b.shadow.alpha);
   }
 

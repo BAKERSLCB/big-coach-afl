@@ -48,7 +48,7 @@ const LAYERS = Object.keys(LOOPS) as LoopName[];
 type Key = SoundName | `loop:${LoopName}`;
 /** What is wanted first is made first: the crowd, the boot, hands. Then the rest as they come. */
 const ORDER: readonly Key[] = [...new Set<Key>([
-  'loop:murmur', 'boot', 'mark', 'slam', 'pip', 'tackle', 'turf', 'handball', 'loop:urge', 'loop:ooh', 'bomb', 'spoil', 'fall', 'loop:roar', 'loop:clap', 'whistle', 'grab', 'groan', 'ball',
+  'loop:murmur', 'boot', 'mark', 'slam', 'pip', 'tackle', 'turf', 'handball', 'whistle', 'loop:roar', 'loop:urge', 'loop:ooh', 'bomb', 'spoil', 'fall', 'loop:clap', 'grab', 'groan', 'ball',
   ...(Object.keys(PRESETS) as SoundName[]),
 ])];
 /** A level is left alone until it has moved this much. */

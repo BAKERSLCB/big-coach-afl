@@ -18,11 +18,12 @@ import type { Side } from '../ground';
 import type { AussieEvent, AussieSnapshot } from '../snapshot';
 import type { Called } from '../view/contracts';
 import { Book, DEAD, lengthOf, openingOf } from './book';
+import { callNews, callView } from './callNews';
 import { CALLER_LINES } from './callerLines';
 import { EXPERT_LINES, YARNS } from './expertLines';
 import { FIT_CHARS, fillLine, hashText } from './fill';
 import { callOf, scoreLine, sideFill, type Moment, type Scene, type Weight } from './moments';
-import type { Teams } from './names';
+import { startSpots, type Teams } from './names';
 import { shotView, stockTake, swapNews, swapView, whyRemarks, type Remark } from './remarks';
 
 /** The two in the box: the strip can put a name to a line. */
@@ -75,7 +76,9 @@ interface Waiting extends Moment {
 
 export class Commentary {
   private said: Call[] = [];
-  private book = new Book();
+  private book: Book;
+  /** The spot each man runs out on. */
+  private readonly outset: readonly number[];
   private tick = -1;
   /** Seconds of play in the match. */
   private length: number | null = null;
@@ -93,6 +96,8 @@ export class Commentary {
 
   /** `coach`: whose magnets they talk about. `seed`: the match's, so that two matches open differently too. */
   constructor(private readonly teams: Teams, private readonly coach: Side, private readonly seed = 0) {
+    this.outset = startSpots(teams);
+    this.book = new Book(this.outset);
     this.mix = hashText(`box:${seed}`);
   }
 
@@ -104,7 +109,7 @@ export class Commentary {
       this.length = lengthOf(cur);
       if (cur.tick === 0) this.start = boardOf(cur);
       this.tick = 0;
-      for (const e of openingOf(history, cur)) this.take(e);
+      for (const e of openingOf(history, cur, this.outset)) this.take(e);
       this.speak(0);
     }
     while (this.tick < cur.tick) {
@@ -120,7 +125,7 @@ export class Commentary {
 
   private reset(): void {
     this.said = [];
-    this.book = new Book();
+    this.book = new Book(this.outset);
     this.tick = -1;
     this.taken = 0;
     this.lastTaken = null;
@@ -146,8 +151,8 @@ export class Commentary {
     if (call?.keys[0]?.startsWith('restart:last')) this.waiting = this.waiting.filter((w) => !w.keys[0]!.startsWith('score:'));
 
     if (e.kind === 'mark' || e.kind === 'spoil') {
-      const news = swapNews(e, scene);
-      if (news && this.fresh(news, e.tick)) this.remark(news, e.tick, { after: CALLS.aside, keep: 2, weight: 2 });
+      const news = [swapNews(e, scene), callNews(e, scene)].find((x) => x && this.fresh(x, e.tick));
+      if (news) this.remark(news, e.tick, { after: CALLS.aside, keep: 2, weight: 2 });
     }
     // One of them has the line as he goes back, not both.
     if (e.kind === 'set-shot') {
@@ -161,6 +166,10 @@ export class Commentary {
     if (e.kind === 'swap') {
       const view = swapView(scene);
       if (view) this.remark(view, e.tick, { after: 3, keep: 3, weight: 2 });
+    }
+    if (e.kind === 'call') {
+      const view = callView(e, scene);
+      if (view) this.remark(view, e.tick, { after: 2.2, keep: 5, weight: 2 });
     }
     if (DEAD.has(e.kind) && e.kind !== 'end') {
       // A goal has the walk back to the middle to come. The rest is a throw or a kick away from going again, so it is one or the other.
@@ -202,7 +211,7 @@ export class Commentary {
 
   /** Once a thing has moved on, a word on how it got there is old news. */
   private overtaken(e: AussieEvent): void {
-    if (e.kind === 'rebound' || e.kind === 'swap' || e.kind === 'passage' || e.kind === 'set-shot') return;
+    if (e.kind === 'rebound' || e.kind === 'swap' || e.kind === 'call' || e.kind === 'call-off' || e.kind === 'passage' || e.kind === 'set-shot') return;
     const over = DEAD.has(e.kind) || e.kind === 'bounce';
     // A ball that has come down makes the kick old news; a kick only makes filler of what was small.
     const least: Weight = over ? 3 : e.kind === 'kick' || e.kind === 'handball' || e.kind === 'run-bounce' ? 2 : 3;
@@ -233,8 +242,10 @@ export class Commentary {
       if (now && !this.book.finished) {
         const bigger = next.weight > now.weight;
         // Two people can share a silence sooner than one can fill it.
-        const least = next.weight === 4 ? hold.now : next.sharp ? hold.bigger : next.weight === 0 ? hold.filler : bigger ? hold.bigger : next.weight === now.weight || next.who !== now.who ? hold.equal : hold.smaller;
-        const read = next.weight === 4 || next.sharp ? 0 : Math.min(CALLS.most, now.text.length / (bigger ? CALLS.skim : CALLS.read));
+        // And the goal is the end of the line about the shot.
+        const through = next.who === 'call' && next.keys[0]!.startsWith('goal') && now.key.startsWith('shot');
+        const least = next.weight === 4 || through ? hold.now : next.sharp ? hold.bigger : next.weight === 0 ? hold.filler : bigger ? hold.bigger : next.weight === now.weight || next.who !== now.who ? hold.equal : hold.smaller;
+        const read = next.weight === 4 || next.sharp || through ? 0 : Math.min(CALLS.most, now.text.length / (bigger ? CALLS.skim : CALLS.read));
         if (tick - now.tick < ticksIn(Math.max(least, read))) return;
       }
       const line = this.deal(next, tick);

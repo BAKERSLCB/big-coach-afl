@@ -45,8 +45,9 @@ const icon = (d: string): string => `<svg viewBox="0 0 24 24" width="22" height=
 const ICONS = { pause: icon('M6 4h4v16H6zM14 4h4v16h-4z'), play: icon('M7 3.5v17l14-8.5z'), again: icon('M12 5V1L6 6l6 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z'), menu: icon('M3 5h18v3H3zM3 10.5h18v3H3zM3 16h18v3H3z') };
 
 const HOW = [
-  'They play it. You run the magnet board.',
+  'They play it. You run the magnet board and make the calls.',
   'Swap any two men. It happens at the next stoppage.',
+  'Three calls, one at a time, straight away. Hold one for its price.',
   'Six through the big posts, one either side. Most at the siren wins.',
 ];
 

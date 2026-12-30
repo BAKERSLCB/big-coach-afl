@@ -67,6 +67,7 @@ export class FirstDay extends Card {
       el('h2', { text: `You coach ${us.name}, kicking ${s.attack[coach] > 0 ? 'right' : 'left'}.` }),
       el('p', {}, el('b', { text: `${best.name} is your best mark.` }), ` ${them.men[bestMark(them)]!.name} is theirs.`),
       el('p', {}, 'The ', el('b', { text: 'magnet board' }), ' is how you run it. Swap any two men, see what it buys and what it leaves open, and it happens at the next stoppage.'),
+      el('p', {}, 'The ', el('b', { text: 'three calls' }), ' go to all twelve, straight away. Hold one down to see what it costs.'),
       el('div', { class: 'al-row' }, go, el('button', { class: 'al-btn', text: 'Show me the board', attrs: { type: 'button' }, onClick: () => { this.close(); hooks.board(); } })));
     super(parent, 'Your first day', sheet, () => this.close());
     this.fuse = fuse;

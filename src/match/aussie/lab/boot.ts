@@ -7,9 +7,10 @@ import { getRoot } from '../../../ui/dom';
 import { densityScaleConfig, trackDensity } from '../../../world/density';
 import { applyAussie, checkAussie } from '../knobs';
 import type { AussieSceneApi, AussieSceneData, Called } from '../view/contracts';
-import { Booth, pageSpeaker } from '../sound';
+import { Booth, pageSpeaker, warmUp } from '../sound';
 import { holding } from '../view/art/footballer';
 import { Hud } from '../view/hud';
+import { isOver } from '../view/hud/host';
 import { AUSSIE_SCENE_KEY, AussieScene } from '../view/scene';
 import { Commentary, matchReport } from '../words';
 import { FirstDay, metBefore, Sideways } from './cards';
@@ -48,6 +49,7 @@ export function bootAussieLab(alone = false): void {
   let tapped = false;
   /** One for the page: a match that ends does not take the sound with it. */
   const speaker = pageSpeaker();
+  const warm = warmUp(speaker);
   let speed = 1;
   let fps = 60;
   /** Stopped for a card, and to go on when it is put away. */
@@ -84,7 +86,10 @@ export function bootAussieLab(alone = false): void {
       held: () => false,
       onTap: (man, right) => now?.hud.tap(man, right),
       onLayout: (l) => now?.panel.place(l),
-      onLoading: (k) => curtain.share(k),
+      onLoading: (k) => {
+        curtain.share(k);
+        warm();
+      },
       onReady: (scene) => {
         const booth = new Booth(lab.teams, lab.side, { speaker });
         if (tapped) booth.wake();
@@ -106,8 +111,9 @@ export function bootAussieLab(alone = false): void {
         if (bad.length) panel.say(`Knobs left alone: ${bad.join('; ')}`);
         else if (knobs) panel.say('Playing with your knobs.');
         // A tick in the address is a moment to look at; anything else is a match, and it starts itself.
-        if (params.tick === 0) lab.play();
-        else panel.invite();
+        // One that is all over has its card, and there is nothing to play.
+        if (params.tick === 0 || (isOver(lab.snap) && !lab.runner.finished)) lab.play();
+        else if (!lab.runner.finished) panel.invite();
       },
     };
     // A frame for the curtain to be seen before the painting starts.

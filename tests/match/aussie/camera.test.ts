@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { CENTRE, HALF_GOAL, HALF_MOUTH, LENGTH } from '../../../src/match/aussie/ground';
 import { goingTo, type AussieSnapshot } from '../../../src/match/aussie/snapshot';
 import { Camera, lookingAtGoals } from '../../../src/match/aussie/view/camera';
-import { aussieLayout, BEHIND_POST_H, corners, FIGURE_PX, GOAL_POST_H, GROUND, insideRect, NO_INSETS, toScreen, type AussieLayout, type Insets, type Rect, type Viewport } from '../../../src/match/aussie/view/layout';
+import { aussieLayout, BEHIND_POST_H, corners, FIGURE_HALF, FIGURE_PX, GOAL_POST_H, GROUND, insideRect, NO_INSETS, toScreen, type AussieLayout, type Insets, type Rect, type Viewport } from '../../../src/match/aussie/view/layout';
+import { shotCardAt } from '../../../src/match/aussie/view/shotSeat';
 import type { Spot } from '../../../src/match/aussie/view/contracts';
 import { toField, toWorld } from '../../../src/match/aussie/view/project';
 import { Stage } from '../../../src/match/aussie/view/stage';
@@ -12,15 +13,12 @@ import { ticksOf } from './match';
 const NOTCH: Insets = { top: 0, right: 47, bottom: 21, left: 47 };
 const screen = (vp: Viewport, dpr: number, safe: Insets = NO_INSETS): AussieLayout => aussieLayout(vp, safe, densityFor(dpr));
 const SEEDS = [1, 2, 3, 44];
-/** What the set shot card and its air take off the foot of the picture while somebody lines one up, CSS px. That is for the far goals: for the near ones it sits along the top. */
-const CARD = 68;
-const cardUnder = (s: AussieSnapshot): number => (s.shot && s.attack[s.men[s.shot.by]!.side] < 0 ? CARD : 0);
 /** The least of the ball's air at the edge that is let go for the drop, world px. */
 const AIR = 9;
 /**
  * `drop`: % of kicks with the drop in the picture 0.4 s after the boot, at least. `fits`: the same, of the kicks that
  * can have the ball and the drop in at once. `under`: % of live ticks with the ball or the drop under a corner, at
- * most. `whole`: all four posts, over the set shot card, go in the window at all (they stand 182 world px and want
+ * most. `whole`: all four posts go in the window at all (they stand 182 world px and want
  * all of a 390 or most of a 340). `gone`: % of a set shot he is out of the picture for the goals, at most.
  * `ends`: % of live ticks with the ball inside 31 m of a goal that have both its big posts in, at least; 11 to 25 on
  * the small ones when nothing asked for them.
@@ -41,7 +39,7 @@ const SCREENS: Case[] = [
   { name: '844x340 at 3', l: screen({ w: 844, h: 340 }, 3), drop: 90, fits: 96, under: 2, whole: true, gone: 14, ends: 45 },
   { name: '750x369 clear at 3', l: screen({ w: 844, h: 390 }, 3, NOTCH), drop: 96, fits: 96, under: 2, whole: true, gone: 14, ends: 45 },
   { name: '750x319 clear at 3', l: screen({ w: 844, h: 340 }, 3, NOTCH), drop: 84, fits: 96, under: 2, whole: false, gone: 14, ends: 45 },
-  { name: '800x360 at 3', l: screen({ w: 800, h: 360 }, 3), drop: 95.5, fits: 96, under: 2, whole: true, gone: 14, ends: 45 },
+  { name: '800x360 at 3', l: screen({ w: 800, h: 360 }, 3), drop: 96, fits: 96, under: 2, whole: true, gone: 14, ends: 45 },
   { name: '667x375 at 2', l: screen({ w: 667, h: 375 }, 2), drop: 98, fits: 96, under: 1, whole: true, gone: 14, ends: 45 },
   { name: '844x390 at 2', l: screen({ w: 844, h: 390 }, 2), drop: 98, fits: 96, under: 1, whole: true, gone: 14, ends: 45 },
   { name: '844x390 at 2.625', l: screen({ w: 844, h: 390 }, 2.625), drop: 92, fits: 96, under: 2, whole: true, gone: 14, ends: 45 },
@@ -72,7 +70,6 @@ function watch(l: AussieLayout, seed: number, each: (s: AussieSnapshot, w: Rect,
   const cam = new Camera(l, all[0]!, seen[0]!.ball);
   for (let i = 1; i < all.length && i <= to; i++) {
     const { ball, cutAt } = seen[i]!;
-    cam.cover = cardUnder(all[i]!);
     cam.see(all[i]!, ball, cutAt);
     each(all[i]!, cam.frame(1, ball), ball, cam, all[i - 1]!);
   }
@@ -90,6 +87,11 @@ const mouth = (l: AussieLayout, w: Rect, way: 1 | -1, up: number): boolean => [H
   const p = toWorld(way > 0 ? LENGTH : 0, CENTRE.y + off);
   return insideRect(l.clear, onPage(l, w, p.x, p.y)) && insideRect(l.clear, onPage(l, w, p.x, p.y - up));
 });
+
+// The matches are played before anything is timed.
+beforeAll(() => {
+  for (const seed of SEEDS) staged(seed);
+}, 60_000);
 
 describe.each(SCREENS)('the camera at $name', ({ l, drop, fits: least, under, whole, gone: most, ends }) => {
   it('has the ball always, the drop early, men round it, nothing important under a corner and the goals before a set shot', () => {
@@ -156,10 +158,10 @@ describe.each(SCREENS)('the camera at $name', ({ l, drop, fits: least, under, wh
           if (mouth(l, w, at50 > CENTRE.x ? 1 : -1, 2)) endSeen++;
         }
         if (s.shot) {
-          // He is never lost sight of for more than a look at the goals, and all of him clears the card.
+          // He is never lost sight of for more than a look at the goals.
           const way = s.attack[s.men[s.shot.by]!.side];
           const him = toWorld(s.men[s.shot.by]!.at.x, s.men[s.shot.by]!.at.y);
-          const there = insideRect({ ...l.clear, h: l.clear.h - cardUnder(s) }, onPage(l, w, him.x, him.y)) && insideRect(l.clear, onPage(l, w, him.x, him.y - FIGURE_PX));
+          const there = insideRect(l.clear, onPage(l, w, him.x, him.y)) && insideRect(l.clear, onPage(l, w, him.x, him.y - FIGURE_PX));
           if (!prev.shot) { four = two = both = false; lost = 0; }
           shotTicks++;
           lost = there ? 0 : lost + 1;
@@ -189,6 +191,39 @@ describe.each(SCREENS)('the camera at $name', ({ l, drop, fits: least, under, wh
     speeds.sort((x, y) => x - y);
     expect(speeds[Math.floor(speeds.length * 0.95)]!).toBeLessThan(480);
   }, 15000);
+});
+
+/** Every size he might hold it at, long way and upright, and the two more matches the checks were made on. */
+const HELD = [
+  screen({ w: 844, h: 340 }, 3), screen({ w: 852, h: 345 }, 3), screen({ w: 844, h: 300 }, 3), screen({ w: 844, h: 340 }, 3, NOTCH), screen({ w: 750, h: 319 }, 3),
+  screen({ w: 667, h: 375 }, 2), screen({ w: 852, h: 345 }, 1), screen({ w: 390, h: 780 }, 3), screen({ w: 375, h: 667 }, 2),
+];
+const over = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+describe('a set shot, with the card up', { timeout: 15000 }, () => {
+  it.each([1, 3, 45])('never has him under anything, nor the goals under the card, from the walk back to the kick: seed %i', (seed) => {
+    for (const l of HELD) {
+      const name = `${l.vp.w}x${l.vp.h} at ${l.density}`;
+      let ticks = 0;
+      let out = 0;
+      watch(l, seed, (s, w) => {
+        const card = shotCardAt(l, s);
+        if (!s.shot || !card) return;
+        ticks++;
+        const him = toWorld(s.men[s.shot.by]!.at.x, s.men[s.shot.by]!.at.y);
+        const p = onPage(l, w, him.x - FIGURE_HALF, him.y - FIGURE_PX);
+        const box: Rect = { x: p.x, y: p.y, w: 2 * FIGURE_HALF * l.artPx, h: FIGURE_PX * l.artPx };
+        const covered = [...corners(l), card].reduce((sum, c) => sum + over(box, c), 0) / (box.w * box.h);
+        expect(covered, `${name}: tick ${s.tick}`).toBeLessThanOrEqual(0.15);
+        if (!insideRect(l.clear, p) || !insideRect(l.clear, { x: p.x + box.w, y: p.y + box.h })) out++;
+        const [a, b] = [HALF_GOAL, -HALF_GOAL].map((off) => toWorld(s.attack[s.men[s.shot!.by]!.side] > 0 ? LENGTH : 0, CENTRE.y + off)).map((q) => onPage(l, w, q.x, q.y)).sort((q, r) => q.x - r.x) as [Rect, Rect];
+        const goals: Rect = { x: a.x, y: Math.min(a.y, b.y) - 44 * l.artPx, w: b.x - a.x, h: Math.abs(a.y - b.y) + 44 * l.artPx };
+        expect(over(goals, card) / (goals.w * goals.h), `${name}: the goals, tick ${s.tick}`).toBeLessThanOrEqual(0.15);
+      });
+      expect(ticks, name).toBeGreaterThan(100);
+      expect(out / ticks, name).toBeLessThan(0.1);
+    }
+  });
 });
 
 describe('the camera between ticks', { timeout: 15000 }, () => {
@@ -222,17 +257,19 @@ describe('the camera between ticks', { timeout: 15000 }, () => {
   });
 
   it('goes to the goals, back to the kicker, and then after the ball', () => {
-    // Tall enough for all four posts over the card, too short for them and him.
+    // Tall enough for all four posts, too short for them and him.
     const { l } = SCREENS[0]!;
-    const all = ticksOf(44);
-    // From far enough out that they do not all fit.
-    const cam = new Camera(l, all[0]!, staged(44)[0]!.ball);
-    const from = all.findIndex((s, i) => s.shot && s.shot.metres > 26 && !all[i - 1]!.shot && !cam.together(s, cardUnder(s)));
+    // The first from far enough out that they do not all fit.
+    const cam = new Camera(l, ticksOf(1)[0]!, staged(1)[0]!.ball);
+    const far = (seed: number): number => ticksOf(seed).findIndex((s, i) => s.shot && s.shot.metres > 26 && !ticksOf(seed)[i - 1]!.shot && !cam.together(s));
+    const seed = SEEDS.find((x) => far(x) > 0)!;
+    const all = ticksOf(seed);
+    const from = far(seed);
     const { shot } = all[from]!;
     let looked = -1;
     let back = false;
     let last = -1;
-    watch(l, 44, (s, w) => {
+    watch(l, seed, (s, w) => {
       if (s.tick < shot!.start || s.tick > shot!.leaves + 12) return;
       const way = s.attack[all[from]!.men[shot!.by]!.side];
       if (lookingAtGoals(s) && posts(l, w, way) === 4) looked = s.tick;
@@ -251,7 +288,7 @@ describe('the camera between ticks', { timeout: 15000 }, () => {
   it('makes way for the cards in good time, not in a jump', () => {
     const all = ticksOf(1);
     // Back from the goals and standing still, waiting for the bounce.
-    const at = all.findIndex((s, i) => i > 400 && s.phase === 'set-up') + 50;
+    const at = all.findIndex((s, i) => i > 400 && s.phase === 'set-up' && all[i - 1]!.phase !== 'set-up' && all[i + 64]?.phase === 'set-up') + 50;
     const stage = new Stage(all[0]!);
     const cam = new Camera(l, all[0]!, stage.lastBall);
     const plain = new Camera(l, all[0]!, stage.lastBall);

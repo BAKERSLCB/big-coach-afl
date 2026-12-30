@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { saidMetres } from '../../../src/match/aussie/ground';
+import { ON_GROUND, SPOTS, startBoard } from '../../../src/match/aussie/sheets';
 import { AussieSim } from '../../../src/match/aussie/sim';
 import { points, type AussieEvent, type AussieSnapshot, type EventKind } from '../../../src/match/aussie/snapshot';
 import { CALLS, Commentary, hangTicks, type Call } from '../../../src/match/aussie/words/commentary';
@@ -33,6 +34,7 @@ function swapped(seed: number, tick: number): { log: AussieEvent[]; end: AussieS
   }
   return { log, end: sim.snapshot(), minute };
 }
+const FOE = ON_GROUND + startBoard(teams.away)[SPOTS[0]!.opponent]!;
 const MOVED: ({ seed: number } & ReturnType<typeof swapped>)[] = [];
 // The matches are played before anything is timed.
 beforeAll(() => {
@@ -254,6 +256,57 @@ describe('the clock', () => {
   });
 });
 
+describe('the calls', () => {
+  /** All three, one after another, in six matches. */
+  const asked = [1, 2, 4, 5, 9, 45].map((seed) => {
+    const side = 'home' as const;
+    const at = { side, a: 0, b: 0 };
+    const sim = new AussieSim(teams.home, teams.away, seed, [{ ...at, tick: 200, call: 'long' }, { ...at, tick: 3200, call: 'extra' }, { ...at, tick: 5600, call: 'slow' }, { ...at, tick: 7600, call: 'drop' }]);
+    const log: AussieEvent[] = [];
+    while (!sim.finished) {
+      sim.step();
+      log.push(...sim.snapshot().events);
+    }
+    return { seed, log, end: sim.snapshot() };
+  });
+
+  it('are called as they go on, and the two of them notice when one pays off or bites', () => {
+    let [paid, bitten] = [0, 0];
+    for (const m of asked) {
+      const calls = say(m);
+      // He may be in the middle of a goal. Two of the three, and promptly.
+      const heard = m.log.filter((e) => e.kind === 'call' && calls.some((c) => c.who === 'call' && c.key === `call:${e.call!}` && c.tick - e.tick <= 60));
+      expect(heard.length, `seed ${m.seed}`).toBeGreaterThanOrEqual(2);
+      for (const c of calls) {
+        const [, how, kind] = /^(paid|bite):(long|slow|extra)/.exec(c.key) ?? [];
+        if (!how) continue;
+        const on = m.log.filter((e) => e.kind === 'call' && e.tick <= c.tick).pop();
+        expect(on?.call, c.text).toBe(kind);
+        if (how === 'paid') paid++;
+        else bitten++;
+      }
+    }
+    expect(paid).toBeGreaterThan(3);
+    expect(bitten).toBeGreaterThan(1);
+  });
+});
+
+describe('a handball out of a tackle', () => {
+  it('has got away only once a mate has it', () => {
+    let got = 0;
+    for (const seed of [...SEEDS, 5, 6]) for (const c of callsOf(seed)) {
+      if (c.key === 'hands:tackle') expect(c.text).not.toMatch(/(gets|got) it away|gets it out|has it/i);
+      if (c.key !== 'hands:got') continue;
+      const now = eventsTo(seed).filter((e) => e.tick === c.of && e.kind === 'gather').pop()!;
+      const from = eventsTo(seed).filter((e) => e.tick < c.of && e.kind === 'handball').pop()!;
+      expect(from.away).toBe(true);
+      expect(now.side).toBe(from.side);
+      got++;
+    }
+    expect(got).toBeGreaterThan(2);
+  });
+});
+
 describe('the swap', () => {
   const since = (log: readonly AussieEvent[], man: number, from: number, to: number, kind: EventKind): number => log.filter((e) => e.kind === kind && e.man === man && e.tick >= from && e.tick <= to).length;
 
@@ -265,7 +318,8 @@ describe('the swap', () => {
       const call = calls.find((c) => c.key.startsWith('swap:') && c.who === 'call')!;
       expect(call.of).toBe(made.tick);
       expect(call.text).toMatch(/Walsh/);
-      const foe = 23;
+      // Whoever ran out on the magnet across from the one Walsh left.
+      const foe = FOE;
       expect(calls.some((c) => c.who === 'colour' && c.key.startsWith('swap:'))).toBe(true);
       for (const c of calls) {
         const [man, ends] = c.key === 'ledger:up' ? [0, 'up'] : c.key === 'ledger:down' ? [foe, 'down'] : [null, null];
@@ -328,7 +382,7 @@ describe('the paper', () => {
     for (const m of MOVED) {
       const made = m.log.find((e) => e.kind === 'swap')!;
       const story = matchReport(m.log, teams, 'home', m.end).lines[1]!;
-      const [goals, theirs] = [0, 23].map((id) => m.log.filter((e) => e.kind === 'goal' && e.man === id && e.tick > made.tick).length);
+      const [goals, theirs] = [0, FOE].map((id) => m.log.filter((e) => e.kind === 'goal' && e.man === id && e.tick > made.tick).length);
       expect(story).toContain('Walsh');
       expect(story).toContain('Hogan');
       expect(story).toContain(`in the ${nthWord(m.minute)} minute`);
@@ -347,10 +401,10 @@ describe('the paper', () => {
 
 describe('the plain feed', () => {
   it('has a sentence for everything that can happen', () => {
-    const KINDS: EventKind[] = ['passage', 'bounce', 'tap', 'clearance', 'gather', 'kick', 'handball', 'run-bounce', 'mark', 'spoil', 'drop', 'tackle', 'rebound', 'set-shot', 'shot', 'goal', 'behind', 'out', 'time', 'swap', 'end', 'quarter-start', 'quarter-end', 'throw-in', 'ball-up', 'kick-in', 'free'];
+    const KINDS: EventKind[] = ['passage', 'bounce', 'tap', 'clearance', 'gather', 'kick', 'handball', 'run-bounce', 'mark', 'spoil', 'drop', 'tackle', 'rebound', 'set-shot', 'shot', 'goal', 'behind', 'out', 'time', 'swap', 'end', 'quarter-start', 'quarter-end', 'throw-in', 'ball-up', 'kick-in', 'free', 'call', 'call-off'];
     const at = { x: 50, y: 38 };
     const bare = KINDS.map((kind): AussieEvent => ({ kind, tick: 1, side: null, man: null, other: null, at }));
-    const full = KINDS.map((kind): AussieEvent => ({ kind, tick: 1, side: 'home', man: 0, other: 23, at, metres: 31, contested: true, away: true, spots: [11, 0], score: { home: { goals: 1, behinds: 2 }, away: { goals: 0, behinds: 0 } } }));
+    const full = KINDS.map((kind): AussieEvent => ({ kind, tick: 1, side: 'home', man: 0, other: 23, at, metres: 31, contested: true, away: true, spots: [11, 0], call: 'extra', why: 'done', score: { home: { goals: 1, behinds: 2 }, away: { goals: 0, behinds: 0 } } }));
     for (const e of [...bare, ...full, ...eventsTo(1)]) expect(plainLine(e, teams), e.kind).toMatch(/^[A-Z][^{}]*\.$/);
     expect(plainLine(full.find((e) => e.kind === 'goal')!, teams)).toContain('1.2 (8)');
   });

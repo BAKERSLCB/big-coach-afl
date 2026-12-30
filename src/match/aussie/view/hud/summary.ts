@@ -1,11 +1,12 @@
 // src/match/aussie/view/hud/summary.ts — full time: the score, what the paper will say, the best on ground,
-// what each side did to get it, and every move you made with what came of it at both ends. All of it is
+// what each side did to get it, and every move and call you made with what came of it at both ends. All of it is
 // read off the event log, so a line about a man is only ever what the log says he did.
 import { el } from '../../../../ui/dom';
 import { otherSide, type Side } from '../../ground';
 import { points, type AussieEvent, type AussieSnapshot } from '../../snapshot';
 import type { AussieLayout } from '../layout';
 import { isOver, nameOf, scoreLong, sheetOf, shirt, sideOf, SIDES, wear, type Teams } from './host';
+import { askedOf, askedReceipt } from './callTally';
 import { daysOf, daySentence, endedAt, movesOf, receiptFor, teamDays, worth, type Receipt, type TeamDay } from './tally';
 
 /** CSS px: past this there is only air at the foot of it. */
@@ -41,7 +42,10 @@ export function summaryModel(s: AussieSnapshot, events: readonly AussieEvent[], 
       row('Shots', (d) => d.shots), row('Inside 50s', (d) => d.inside), row('Marks inside 50', (d) => d.marksInside), row('Marks', (d) => d.marks),
       row('Contested marks', (d) => d.contested), row('Intercepts', (d) => d.intercepts), row('First hands', (d) => d.firstHands), row('Tackles', (d) => d.tackles), row('Disposals', (d) => d.disposals),
     ],
-    moves: all.map((m) => ({ ...receiptFor(m, events, teams, Math.min(endedAt(m, all), s.tick)), over: endedAt(m, all) <= s.tick })),
+    moves: [
+      ...all.map((m) => ({ at: m.tick, ...receiptFor(m, events, teams, Math.min(endedAt(m, all), s.tick)), over: endedAt(m, all) <= s.tick })),
+      ...(mine === null ? [] : askedOf(events, mine)).map((a) => ({ at: a.from, ...askedReceipt(a, events, teams, s.tick), over: false })),
+    ].sort((a, b) => a.at - b.at).map(({ at: _, ...m }) => m),
   };
 }
 
@@ -131,7 +135,7 @@ export class SummaryCard {
     const half = Math.ceil(m.rows.length / 2);
     this.pages = [
       [...(report ? [el('h4', { text: report.head })] : []),
-        ...(this.mine === null ? [] : [col('Your moves', ...(moves.length ? moves : [el('p', { class: 'ah-f-move', text: 'None. You backed the twelve you picked.' })]))]),
+        ...(this.mine === null ? [] : [col('Your moves and calls', ...(moves.length ? moves : [el('p', { class: 'ah-f-move', text: 'None. You picked them and got out of their way.' })]))]),
         ...(best.length ? [col('Best on ground', ...best)] : [])],
       report ? [el('div', { class: 'ah-f-report' }, el('strong', { text: report.head }), ...report.lines.map((text) => el('p', { text })))] : [],
       [table(m.rows.slice(0, half)), table(m.rows.slice(half))],

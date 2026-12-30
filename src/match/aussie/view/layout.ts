@@ -18,7 +18,9 @@ export const MIN_TEXT_PX = 12;
 export const TOUCH_PX = 44;
 /** The map in its corner, the magnet board's button in the other, the caller's line. */
 export const MAP = { w: 128, h: 68 } as const;
-export const BOARD_BUTTON = { w: 120, h: 46 } as const;
+export const BOARD_BUTTON = { w: 92, h: 46 } as const;
+/** The three calls, in a row beside the map; held upright, in a row of their own over it. */
+export const CALLS = { w: 164, h: 46 } as const;
 export const DOCK = { w: 44, h: 142 } as const;
 export const TICKER_H = 24;
 const EDGE = 8;
@@ -44,9 +46,10 @@ export interface AussieLayout {
   field: Rect;
   /** The part of it the notch, the home bar and the scoreboard leave: what matters is kept inside this. */
   clear: Rect;
-  /** Always over the picture: bottom left, bottom right, top right, top centre. */
+  /** Always over the picture: bottom left, bottom right, beside the map, top right, top centre. */
   map: Rect;
   boardButton: Rect;
+  calls: Rect;
   dock: Rect;
   ticker: Rect;
   /** Canvas px to a CSS px, and to an art px (always a whole number). */
@@ -78,18 +81,21 @@ export function aussieLayout(vp: Viewport, safe: Insets = NO_INSETS, density = 1
   const right = clear.x + clear.w;
   const foot = clear.y + clear.h;
   const tickerW = Math.min(520, Math.max(180, clear.w - 2 * (DOCK.w + EDGE * 2)));
+  const upright = vp.h > vp.w;
+  const boardButton: Rect = { x: right - EDGE - BOARD_BUTTON.w, y: foot - EDGE - BOARD_BUTTON.h, w: BOARD_BUTTON.w, h: BOARD_BUTTON.h };
+  const map: Rect = { x: clear.x + EDGE, y: foot - EDGE - MAP.h, w: MAP.w, h: MAP.h };
   return {
-    vp, safe, orientation: vp.h > vp.w ? 'portrait' : 'landscape',
+    vp, safe, orientation: upright ? 'portrait' : 'landscape',
     board: { x: safe.left, y: safe.top, w: wide, h: BOARD_H }, field, clear,
-    map: { x: clear.x + EDGE, y: foot - EDGE - MAP.h, w: MAP.w, h: MAP.h },
-    boardButton: { x: right - EDGE - BOARD_BUTTON.w, y: foot - EDGE - BOARD_BUTTON.h, w: BOARD_BUTTON.w, h: BOARD_BUTTON.h },
+    map, boardButton,
+    calls: upright ? { x: map.x, y: map.y - EDGE - CALLS.h, w: clear.w - 2 * EDGE, h: CALLS.h } : { x: map.x + map.w + EDGE, y: boardButton.y, w: CALLS.w, h: CALLS.h },
     dock: { x: right - EDGE - DOCK.w, y: top + EDGE, w: DOCK.w, h: DOCK.h },
     ticker: { x: clear.x + (clear.w - tickerW) / 2, y: top + 4, w: tickerW, h: TICKER_H },
     density: d, zoom, artPx, view: { w: field.w / artPx, h: field.h / artPx },
   };
 }
 /** What is always over the picture, for the camera to keep the ball out from under. */
-export const corners = (l: AussieLayout): Rect[] => [l.map, l.boardButton, l.dock, l.ticker];
+export const corners = (l: AussieLayout): Rect[] => [l.map, l.boardButton, l.calls, l.dock, l.ticker];
 
 /** A world position on the canvas's own pixels, so art pixels land whole. */
 export const snapPx = (l: AussieLayout, v: number): number => Math.round(v * l.zoom) / l.zoom;

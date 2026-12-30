@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TICK_S } from '../../../src/match/core/engine';
 import type { AussieEvent, AussieSnapshot } from '../../../src/match/aussie/snapshot';
 import { audibleAt, crowdAfter, crowdAt, cuesBetween, quiet, SOUND, type Crowd, type Cue, type SoundName } from '../../../src/match/aussie/sound/cues';
-import { Booth } from '../../../src/match/aussie/sound/index';
+import { Booth, warmUp } from '../../../src/match/aussie/sound/index';
 import { MUTE_KEY, readMuted, writeMuted } from '../../../src/match/aussie/sound/mute';
 import { ceiling, pageSpeaker, SoundPlayer, type Speaker } from '../../../src/match/aussie/sound/player';
 import { LOOPS, MIX, PRESETS, type LoopName } from '../../../src/match/aussie/sound/presets';
@@ -259,6 +259,8 @@ class Page {
   on = false;
   readonly cues: Cue[] = [];
   readonly crowds: Crowd[] = [];
+  /** What it was given to make sounds in, milliseconds, each time. */
+  readonly warmed: number[] = [];
   readonly paces: number[] = [];
   readonly booth: Booth;
   constructor(readonly seed = 44) {
@@ -267,7 +269,7 @@ class Page {
       play: (c) => void (this.cues.push({ ...c }), (this.on = true)),
       crowd: (l, pace) => void (this.crowds.push({ ...l }), this.paces.push(pace), (this.on = true)),
       hush: () => void (this.on = false),
-      warm: () => false,
+      warm: (ms) => (this.warmed.push(ms), false),
       resume: async () => void (this.resumed++, (this.running = true)),
       rest: () => void (this.running = false),
       close: () => void this.closed++,
@@ -345,6 +347,29 @@ describe('the booth', () => {
     p.playing = true;
     p.frames(60 * 9);
     expect(p.on).toBe(false);
+  });
+
+  it('makes its sounds a sliver of a frame at a time while the ball is live, and more while there is nothing to see', () => {
+    const p = new Page().frames(60 * 40);
+    const [least, most] = [Math.min(...p.warmed), Math.max(...p.warmed)];
+    expect(p.warmed).toHaveLength(60 * 40);
+    expect(least).toBeLessThanOrEqual(2);
+    expect(most).toBeGreaterThan(least * 2);
+    expect(most).toBeLessThanOrEqual(8);
+  });
+
+  it('makes the first of them behind the curtain, for a third of a second and no more', () => {
+    const slices: number[] = [];
+    const speaker = { warm: (ms: number) => (slices.push(ms), true) } as unknown as Speaker;
+    const warm = warmUp(() => speaker);
+    for (let i = 0; i < 500; i++) warm();
+    expect(slices.length).toBeGreaterThan(20);
+    expect(slices.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(340);
+    // Muted, there is nothing to get ready for.
+    vi.stubGlobal('localStorage', { getItem: () => '1', setItem: () => {} });
+    slices.length = 0;
+    warmUp(() => speaker)();
+    expect(slices).toHaveLength(0);
   });
 
   it('remembers mute the way the other game does, under its own name', () => {

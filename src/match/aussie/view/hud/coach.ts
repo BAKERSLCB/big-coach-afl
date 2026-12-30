@@ -27,6 +27,8 @@ export function netOf({ ends, middle }: Pick<SwapPreview, 'ends' | 'middle'>): N
   return { yours: at(true), theirs: at(false), middle: middle ? (up(middle.taps) + up(middle.ground)) / MIDDLE : 0 };
 }
 export const gain = (n: Net): number => (n.yours ?? 0) - (n.theirs ?? 0) + n.middle;
+/** What the bench thinks a swap is worth: the two ends, and what it costs in the middle. Something won there is not on its card in the same money, so it is not counted. */
+export const worth = (n: Net): number => (n.yours ?? 0) - (n.theirs ?? 0) + Math.min(0, n.middle);
 /** `+13`, `−4`, `0`. */
 export const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
@@ -160,31 +162,40 @@ export function troubleText(t: Trouble): string {
   return parts.map((p, i) => (i ? low(p) : p)).join(' and ');
 }
 
-/** What the bench would do. `on`: put somebody better on him. `back`: nobody is, so get it back up the other end. */
-export interface Bench extends Candidate { ours: number; how: 'on' | 'back' }
-/** Points over the two ends and the middle a swap may cost and still be put to him: about even on the numbers, and they are on the card. */
-const COSTS = 3;
-const fair = (c: Bench, said: readonly string[]): boolean => gain(c.net) >= -COSTS && !said.includes(swapKey(c.ours, c.place));
-/** The best move on the whole board for what the score wants. */
-function anywhere(h: Previewer, s: AussieSnapshot, said: readonly string[]): Bench | null {
-  const all = h.board(h.side).flatMap((p) => candidates(h, p).filter((c) => c.place > p).map((c): Bench => ({ ...c, ours: p, how: 'back' })));
-  return bestFor(all.filter((c) => fair(c, said)), wantOf(s, h.side));
-}
+/** What the bench would do. `on`: somebody better on the one doing the damage. `set`: two men on the wrong magnets. `chase`: goals, whatever it costs. */
+export interface Bench extends Candidate { ours: number; how: 'on' | 'set' | 'chase' }
+/** Points over the two ends and the middle a swap has to be worth, on the card's own numbers, before the bench opens its mouth. */
+export const WORTH = 2;
+/** What it may cost instead when he is chasing goals late, and the card says who pays. */
+const CHASE_COSTS = 3;
+const fresh = (c: Bench, said: readonly string[]): boolean => !said.includes(swapKey(c.ours, c.place)) && !ruckLoss(c.preview);
+const pairs = (h: Previewer, how: Bench['how']): Bench[] =>
+  h.board(h.side).flatMap((p) => candidates(h, p).filter((c) => c.place > p).map((c): Bench => ({ ...c, ours: p, how })));
 /**
- * Whoever does most to his chances, if that does not cost as much up the other end. If the best man is on
- * him already, or the side is behind and there are goals in it, the swap that suits the score anywhere else.
- * Never one the bench has said already (`said`, as `swapKey`), and never one that gives the ruck away. Null
- * when the board is as good as it gets.
+ * Somebody better on the rival who has got hold of one of ours: it moves the man being beaten and nobody
+ * else will do. Null when there is nobody. Never one the bench has said already (`said`, as `swapKey`), and
+ * never one that gives the ruck away; the same goes for the other two.
  */
-export function benchSwap(h: Previewer, s: AussieSnapshot, t: Trouble, said: readonly string[] = []): Bench | null {
+export function benchSwap(h: Previewer & Pick<CoachHost, 'teams'>, s: AussieSnapshot, t: Trouble, said: readonly string[] = []): Bench | null {
   const { place } = s.men[t.ours]!;
-  const on = bestFor(candidates(h, place).map((c): Bench => ({ ...c, ours: place, how: 'on' })).filter((c) => fair(c, said)), 'shut');
-  return on ?? anywhere(h, s, said);
+  const rival = h.teams[otherSide(h.side)].men[s.men[t.rival]!.place]!.name;
+  const eases = (c: Bench): boolean => c.preview.ends.some((e) => !e.forwardIsOurs && e.forward === rival && e.after < e.before);
+  return bestFor(candidates(h, place).map((c): Bench => ({ ...c, ours: place, how: 'on' })).filter((c) => fresh(c, said) && worth(c.net) > WORTH && eases(c)), 'shut');
+}
+/** Two swaps this near each other are as good as each other. */
+const LEVEL = 1;
+/** The two men who would be worth the most to each other's jobs, and of two as good, the one the score is asking for. Null when the board is as good as it gets. */
+export function settleSwap(h: Previewer, want: Want, said: readonly string[] = []): Bench | null {
+  const all = pairs(h, 'set').filter((c) => fresh(c, said) && worth(c.net) > WORTH);
+  const most = Math.max(...all.map((c) => worth(c.net)));
+  return all.filter((c) => worth(c.net) >= most - LEVEL).reduce<Bench | null>((a, c) => (!a || worthTo(c.net, want) > worthTo(a.net, want) ? c : a), null);
 }
 /** More than a kick behind with half the match gone: somebody else up forward, if there is a man for it. */
 const CHASE = 7;
+export const chasing = (s: AussieSnapshot, side: Side, length: number): boolean =>
+  points(s.score[otherSide(side)]) - points(s.score[side]) >= CHASE && s.clock !== null && s.clock.left <= length / 2;
 export function chaseSwap(h: Previewer, s: AussieSnapshot, length: number, said: readonly string[] = []): Bench | null {
-  const down = points(s.score[otherSide(h.side)]) - points(s.score[h.side]);
-  return down >= CHASE && s.clock !== null && s.clock.left <= length / 2 ? anywhere(h, s, said) : null;
+  if (!chasing(s, h.side, length)) return null;
+  return bestFor(pairs(h, 'chase').filter((c) => fresh(c, said) && worth(c.net) >= -CHASE_COSTS), 'goals');
 }
 export const swapKey = (a: number, b: number): string => `${Math.min(a, b)}:${Math.max(a, b)}`;

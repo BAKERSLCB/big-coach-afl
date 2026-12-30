@@ -7,10 +7,11 @@ import { TICK_S } from '../../../core/engine';
 import type { Vec } from '../../../core/vec';
 import { el } from '../../../../ui/dom';
 import { saidMetres, type Side } from '../../ground';
-import { points, type AussieEvent, type Line } from '../../snapshot';
+import { points, type AussieEvent, type Line, type ManView } from '../../snapshot';
 import type { HudFrame } from '../contracts';
-import { FIGURE_PX, type AussieLayout } from '../layout';
-import { onPage, sheetOf, some, ticksIn, wear, type Teams } from './host';
+import { FIGURE_HALF, FIGURE_PX, type AussieLayout, type Rect } from '../layout';
+import { LOOK } from '../shotSeat';
+import { onPage, put, sheetOf, some, ticksIn, wear, type Teams } from './host';
 
 export interface Popup {
   text: string;
@@ -27,8 +28,12 @@ export interface Popup {
   tall: number;
   /** The tick it goes up: a beat after it happened, so the eye gets there first. */
   tick: number;
+  /** A goal: where he kicked it from. The picture is on its way to him. */
+  star?: Vec;
   /** How long it stays, seconds at ×1. */
   hold: number;
+  /** The tick it is gone by, however fast the match is going: a man is lining one up. */
+  until?: number;
 }
 
 /** Ticks after a catch before anybody says so. */
@@ -54,7 +59,7 @@ export function popupFor(e: AussieEvent, was: Before, teams: Teams, mine: Side |
       const s = was.shot && was.shot.man === e.man ? was.shot : null;
       const from = s?.metres ? saidMetres(s.metres) : 0;
       const how = !s ? '' : s.how === 'set' ? `, set shot from ${from}` : s.how === 'snap' ? `, snap from ${from}` : `, on the run from ${from}`;
-      return up('Goal!', 'slam', HOLD.goal, { sub: who ? who + how : e.side ? teams[e.side].name : '', tall: POSTS, tick: e.tick + 1 });
+      return up('Goal!', 'slam', HOLD.goal, { sub: who ? who + how : e.side ? teams[e.side].name : '', tall: POSTS, tick: e.tick + 1, ...(e.man !== null && { star: s?.at ?? e.at }) });
     }
     case 'behind': return up(e.post ? 'Hit the post!' : 'Behind', 'word', HOLD.word, { sub: who ? `${p!.name}, one point` : 'Rushed through', tall: POSTS, tick: e.tick + 1 });
     case 'mark': {
@@ -65,7 +70,7 @@ export function popupFor(e: AussieEvent, was: Before, teams: Teams, mine: Side |
     }
     case 'spoil': return was.kick?.inside50 && was.kick.side !== e.side ? up('Saved it!', 'tag', HOLD.tag) : null;
     case 'out': return e.full ? up('On the full', 'word', HOLD.word, { sub: p ? `${p.name} will want that back` : '', man: null, tall: 0, tick: e.tick + 1 }) : null;
-    case 'time': return up('Siren!', 'slam', HOLD.grab, { side: null, tone: 'hot', man: null, sub: p ? `${p.name} still has his kick` : 'Not over yet', tall: 0, tick: e.tick });
+    case 'time': return up('Siren!', 'slam', HOLD.grab, { side: null, tone: 'hot', man: null, sub: p ? `${p.name} still has his kick` : 'Not over yet', tall: p ? LEAP : 0, tick: e.tick });
     case 'quarter-end': return up('Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: 'That is the quarter', tall: 0 });
     case 'end': return up(was.siren ? 'Full time!' : 'Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: e.score ? wonBy(e.score, teams) : '', tall: 0, tick: e.tick });
     default: return null;
@@ -90,6 +95,9 @@ export function popupsIn(events: readonly AussieEvent[], time: number, teams: Te
     else if (e.kind === 'shot') was.shot = e;
     else if (e.kind === 'mark' || e.kind === 'gather') was.kick = null;
     else if (e.kind === 'time') was.siren = true;
+    // He has the glass to himself. What is still up about his own mark comes down while the picture is away at the goals.
+    const up = out[out.length - 1];
+    if (e.kind === 'set-shot' && up) up.until = e.tick + (up.man === e.man ? LOOK.from + LOOK.for : 0);
     if (!p || (p.size === 'tag' && p.tick - last < TAG_GAP_S / TICK_S)) continue;
     last = p.tick;
     out.push(p);
@@ -101,7 +109,7 @@ export function popupsIn(events: readonly AussieEvent[], time: number, teams: Te
 export function popupAt(events: readonly AussieEvent[], time: number, teams: Teams, mine: Side | null = null, speed = 1): Popup | null {
   let up: Popup | null = null;
   for (const p of popupsIn(events, time, teams, mine)) {
-    if (p.tick > time || p.tick + ticksIn(p.hold, speed) <= time) continue;
+    if (p.tick > time || Math.min(p.tick + ticksIn(p.hold, speed), p.until ?? Infinity) <= time) continue;
     if (!up || p.size !== 'tag' || up.size === 'tag') up = p;
   }
   return up;
@@ -113,10 +121,59 @@ const GAP = 8;
 const UPRIGHT_ROWS = 40;
 /** World px over the top of his head that his hands and the ball go. */
 const REACH = 17;
-/** A man under a big word is as bad as this many px of the posts under it. */
-const MAN_COSTS = 26;
-/** How far either side of the middle a big word goes, as a share of the ground on the screen. */
-const WORD_W = 0.3;
+/** A man under a big word is as bad as this many square px of the thing it is about; and being off to one side as this many of him. */
+const MAN_COSTS = 700;
+const ASIDE = 260;
+/** Air round whoever it is about, for his arms and the steps he takes, CSS px. */
+const ROOM = 9;
+/** After a goal the picture goes to whoever kicked it and has him here: how far down his boots are, as a share of what can be seen (camera.ts). */
+const STAR_FEET = 0.7;
+/** And how long before it goes, seconds: he is off and running all that time. */
+const STAR_RUNS = 1.1;
+
+/** He runs about: a word nearer than this to where he should be costs this much for each px nearer. */
+const WIDE = 60;
+const CLOSE = 45;
+
+const apart = (a: Rect, b: Rect): number => Math.hypot(Math.max(0, b.x - a.x - a.w, a.x - b.x - b.w), Math.max(0, b.y - a.y - a.h, a.y - b.y - b.h));
+const overlap = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/**
+ * Where a big word goes, CSS px: under the caller's line or over the corners at the foot, in the middle for
+ * choice, or to one side. `about`: what it must not lie on, all the places that will be while it is up. `men`: the rest of them.
+ */
+export function wordSpot(l: AussieLayout, size: { w: number; h: number }, about: readonly Rect[], men: readonly Rect[]): Rect {
+  const { clear } = l;
+  // Upright the caller's line hangs under the chip, and takes two rows when it has to.
+  const high = l.ticker.y + l.ticker.h + GAP + (l.orientation === 'portrait' ? UPRIGHT_ROWS : 0);
+  const foot = clear.y + clear.h - GAP - size.h;
+  const middle = clear.x + (clear.w - size.w) / 2;
+  const right = clear.x + clear.w - GAP - size.w;
+  const at: [number, number][] = [
+    [middle, high], [middle, foot],
+    [clear.x + GAP, high], [Math.min(right, l.dock.x - GAP - size.w), high],
+    [clear.x + GAP, l.map.y - GAP - size.h], [right, l.boardButton.y - GAP - size.h],
+  ];
+  const close = (r: Rect): number => Math.max(0, ...about.map((b) => WIDE - apart(r, b)));
+  const cost = (r: Rect): number => about.reduce((n, b) => n + overlap(r, b) * 20, 0) + close(r) * CLOSE + MAN_COSTS * men.filter((m) => overlap(r, m) > 0).length + ASIDE * (Math.abs(r.x - middle) > 1 ? 1 : 0);
+  return at.map(([x, y]): Rect => ({ x: Math.max(clear.x, x), y, w: size.w, h: size.h })).reduce((a, b) => (cost(b) < cost(a) ? b : a));
+}
+/** Air the picture leaves round the goals while they are what it is about, CSS px: to a side, over them, under them. */
+const POSTS_IN = { side: 70, over: 130, under: 30 } as const;
+/** Everywhere he will be, near enough, while the picture goes to the goals and then to him. `him`: his boots now; `next`: and in a second or so, at the rate he is going; `goals`: where it went through, CSS px. */
+export function wayToStar(l: AussieLayout, him: Vec, next: Vec, goals: Vec): Rect[] {
+  const c = l.clear;
+  const inside = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v)) - v;
+  const over = { x: next.x + inside(goals.x, c.x + POSTS_IN.side, c.x + c.w - POSTS_IN.side), y: next.y + inside(goals.y, c.y + POSTS_IN.over, c.y + c.h - POSTS_IN.under) };
+  const to = { x: c.x + c.w / 2, y: c.y + c.h * STAR_FEET };
+  const [w, h] = [2 * FIGURE_HALF * l.artPx + 2 * ROOM, FIGURE_PX * l.artPx + 2 * ROOM];
+  const leg = (a: Vec, b: Vec): Rect[] => [0, 0.25, 0.5, 0.75, 1].map((t) => ({ x: a.x + (b.x - a.x) * t - w / 2, y: a.y + (b.y - a.y) * t - h + ROOM, w, h }));
+  // Near a fence the picture has nowhere to go but up or down, so he comes in on the side he is.
+  return [...leg(him, over), ...leg(over, to), ...leg(over, { x: over.x, y: to.y })];
+}
+
+/** Where he will be when the picture turns to him, metres. */
+export const runsTo = (m: Pick<ManView, 'at' | 'heading' | 'speed'>): Vec => ({ x: m.at.x + m.heading.x * m.speed * STAR_RUNS, y: m.at.y + m.heading.y * m.speed * STAR_RUNS });
 
 export class PopupLayer {
   private readonly strong = el('strong');
@@ -137,14 +194,14 @@ export class PopupLayer {
   }
 
   /** What is up now, for whatever has to keep out of the way of it. */
-  sync(events: readonly AussieEvent[], f: HudFrame, speed: number): Popup | null {
+  sync(events: readonly AussieEvent[], f: HudFrame, speed: number, on: readonly ManView[]): Popup | null {
     const p = popupAt(events, f.time, this.teams, this.mine, speed);
     const key = p ? `${p.tick}:${p.text}` : '';
     if (key !== this.key) {
       this.key = key;
       this.big.hidden = !p || p.size === 'tag';
       this.tag.hidden = p?.size !== 'tag';
-      if (p) this.write(p, f, speed);
+      if (p) this.write(p, f, speed, on);
     }
     if (p?.size === 'tag') {
       const at = p.man === null ? null : f.whereIs(p.man);
@@ -158,7 +215,7 @@ export class PopupLayer {
     return p;
   }
 
-  private write(p: Popup, f: HudFrame, speed: number): void {
+  private write(p: Popup, f: HudFrame, speed: number, on: readonly ManView[]): void {
     const node = p.size === 'tag' ? this.tag : this.big;
     node.dataset.tone = p.tone;
     node.dataset.size = p.size;
@@ -174,23 +231,18 @@ export class PopupLayer {
     this.sub.hidden = !p.sub;
     const l = this.l;
     if (!l) return;
-    // Under the caller's line or along the foot, clear of the corners. A score goes to whichever end the goals are
-    // not at; anything else to whichever has fewer men behind it.
-    const h = this.big.offsetHeight;
-    // Upright the caller's line hangs under the chip, and takes two rows when it has to.
-    const high = l.ticker.y + l.ticker.h + GAP + (l.orientation === 'portrait' ? UPRIGHT_ROWS : 0);
-    const lowBand = l.clear.y + l.clear.h - h - GAP;
-    const top = onPage(f, p.at, p.tall).y - GAP;
-    const foot = onPage(f, p.at).y + GAP;
-    const men = Array.from({ length: this.teams.home.men.length * 2 }, (_, id) => f.whereIs(id)).filter((m) => m !== null);
-    const tall = FIGURE_PX * (f.layout.field.w / f.window.w);
-    const middle = l.clear.x + l.clear.w / 2;
-    const over = (y: number): number => Math.max(0, Math.min(y + h, foot) - Math.max(y, top))
-      + MAN_COSTS * men.filter((m) => Math.abs(m.x - middle) < l.clear.w * WORD_W && m.y < y + h && m.y + tall > y - GAP).length;
-    const clear = p.tall === POSTS ? (top + foot) / 2 > l.clear.y + l.clear.h / 2 : over(high) <= over(lowBand);
-    const y = clear ? high : lowBand;
-    this.big.style.top = `${Math.round(y)}px`;
-    this.big.style.left = `${l.clear.x}px`;
-    this.big.style.width = `${l.clear.w}px`;
+    Object.assign(this.big.style, { left: '0', width: '', height: '' });
+    const size = { w: Math.min(l.clear.w, Math.max(this.strong.offsetWidth, this.sub.offsetWidth) + 2 * GAP), h: this.big.offsetHeight };
+    const k = l.artPx;
+    const box = (x: number, y: number): Rect => ({ x: x - FIGURE_HALF * k, y, w: 2 * FIGURE_HALF * k, h: FIGURE_PX * k });
+    const men = Array.from({ length: this.teams.home.men.length * 2 }, (_, id) => (id === p.man ? null : f.whereIs(id))).filter((m) => m !== null).map((m) => box(m.x, m.y));
+    // A goal is about whoever kicked it, a point about the posts it went between, and a siren about nobody.
+    const him = p.man === null ? null : f.whereIs(p.man);
+    const at = onPage(f, p.at);
+    const boots = him ? { x: him.x, y: him.y + FIGURE_PX * k } : onPage(f, p.star ?? p.at);
+    const m = p.man === null ? undefined : on[p.man];
+    const [now, soon] = m ? [onPage(f, m.at), onPage(f, runsTo(m))] : [boots, boots];
+    const about = p.star ? wayToStar(l, boots, { x: boots.x + soon.x - now.x, y: boots.y + soon.y - now.y }, at) : p.tall ? [{ x: at.x - TAG_ROOM / 2, y: onPage(f, p.at, p.tall).y - GAP, w: TAG_ROOM, h: at.y - onPage(f, p.at, p.tall).y + 2 * GAP }] : [];
+    put(this.big, { ...wordSpot(l, size, about, men) });
   }
 }

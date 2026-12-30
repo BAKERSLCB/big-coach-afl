@@ -20,7 +20,8 @@ const CLEAR_S = 0.6;
 export function tagsFor(s: AussieSnapshot): NameTags {
   const none = { has: null, to: null };
   const b = s.ball;
-  if (s.phase !== 'play' && s.phase !== 'kick-in' && s.phase !== 'free') return none;
+  // The card names a man lining one up, and there are heads all round his boots.
+  if (s.shot || (s.phase !== 'play' && s.phase !== 'kick-in' && s.phase !== 'free')) return none;
   if (b.kind === 'held') {
     const act = s.men[b.by]!.act;
     // Under a tackle there are two men on the tag, and coming down with a mark it is still over his head.

@@ -3,10 +3,10 @@
 // up at this speed, at the tick the picture has reached, is `tickerModel`, pure.
 import { el } from '../../../../ui/dom';
 import type { Side } from '../../ground';
-import { ballPlace, type AussieEvent, type AussieSnapshot } from '../../snapshot';
+import type { AussieEvent, AussieSnapshot } from '../../snapshot';
 import type { Called, HudFrame } from '../contracts';
-import type { AussieLayout } from '../layout';
-import { onPage, ticksIn } from './host';
+import type { AussieLayout, Rect } from '../layout';
+import { ballBehind, ticksIn } from './host';
 
 export interface TickerModel { text: string; big: boolean; who: Called['who'] }
 
@@ -21,8 +21,6 @@ const READ_S = 1.8;
 const KEEP_S = 2.2;
 /** CSS px the scoreboard's chip hangs down, held upright, and a gap. */
 const UNDER_CHIP = 28;
-/** CSS px round the line the ball is given: most of a man. */
-const AROUND = 34;
 
 /** The last tick by `through` that the ball went from one side to the other. */
 export function turnedAt(events: readonly AussieEvent[], through: number): number {
@@ -56,14 +54,18 @@ export class Ticker {
   private readonly line = el('span', { class: 'ah-t-line' });
   private readonly root = el('div', { class: 'ah-ticker', attrs: { role: 'status', 'aria-label': 'Commentary' } }, this.line);
   private last = '';
-  private l: AussieLayout | null = null;
+  /** Where the words are, measured when they change: asking the page every frame is dear. */
+  private box: Rect | null = null;
+  private top = 0;
 
   constructor(parent: HTMLElement) {
     this.line.hidden = true;
     parent.append(this.root);
   }
   relayout(l: AussieLayout): void {
-    this.l = l;
+    this.top = l.board.y;
+    this.last = '';
+    this.box = null;
     const s = this.root.style;
     // Upright the line runs under the scoreboard's chip, clear of the dock, and may take two rows.
     const up = l.orientation === 'portrait';
@@ -75,24 +77,18 @@ export class Ticker {
   sync(s: AussieSnapshot, events: readonly AussieEvent[], f: HudFrame, speed: number): void {
     const through = f.time;
     const m = tickerModel(f.calls, speed, through, turnedAt(events, through));
-    if (m) this.root.toggleAttribute('data-faint', this.behind(s, f));
     const key = m ? `${m.who}:${m.text}` : '';
-    if (key === this.last) return;
+    if (key !== this.last) this.write(m, key);
+    if (this.box) this.root.toggleAttribute('data-faint', ballBehind(this.box, s, f));
+  }
+  private write(m: TickerModel | null, key: string): void {
     this.last = key;
     this.line.hidden = !m;
     this.line.textContent = m?.text ?? '';
     this.line.toggleAttribute('data-big', !!m?.big);
     this.line.dataset.who = m?.who ?? '';
-  }
-  /** Is the ball, or the man with it, behind the line? */
-  private behind(s: AussieSnapshot, f: HudFrame): boolean {
-    const l = this.l;
-    if (!l) return false;
-    const b = ballPlace(s.ball, f.time, s.men);
-    const p = onPage(f, b.at, b.z);
     const { offsetLeft: x, offsetTop: y } = this.root;
     const { offsetLeft, offsetWidth: w, offsetHeight: h } = this.line;
-    const left = offsetLeft + (this.line.offsetParent === this.root ? x : 0);
-    return p.x > left - AROUND && p.x < left + w + AROUND && p.y > l.board.y && p.y < y + h + AROUND;
+    this.box = m && { x: offsetLeft + (this.line.offsetParent === this.root ? x : 0), y: this.top, w, h: y + h - this.top };
   }
 }

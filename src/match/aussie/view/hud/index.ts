@@ -8,6 +8,7 @@ import type { CoachHost, HudFrame } from '../contracts';
 import type { AussieLayout } from '../layout';
 import { BannerStrip } from './banners';
 import { BoardButton } from './boardButton';
+import { CallRow } from './callButtons';
 import { facesOf } from './faces';
 import { isOver, onAir } from './host';
 import './hud.css';
@@ -48,6 +49,7 @@ export class Hud {
   private readonly man: ManCard;
   private readonly final: SummaryCard;
   private readonly button: BoardButton | null = null;
+  private readonly calls: CallRow | null = null;
   private readonly board: MagnetBoard | null = null;
   private readonly offer: OfferStrip | null = null;
   private readonly slip: ReceiptSlip | null = null;
@@ -78,8 +80,9 @@ export class Hud {
     this.shot = new ShotCard(this.root, teams);
     if (!o.watching) {
       this.button = new BoardButton(this.root, teams[side], () => (this.final.away ? this.final.reopen() : this.openBoard()));
+      this.calls = new CallRow(this.root, host, teams);
       this.slip = new ReceiptSlip(this.root, teams, side);
-      this.offer = new OfferStrip(this.root, host, teams, face);
+      this.offer = new OfferStrip(this.root, host, teams, face, (head, more) => this.calls?.word(head, more));
     }
     this.score = new Scoreboard(this.root, teams, mine);
     this.ticker = new Ticker(this.root);
@@ -112,10 +115,11 @@ export class Hud {
     this.root.toggleAttribute('data-asking', this.offer?.shown ?? false);
     const over = isOver(s);
     this.root.toggleAttribute('data-over', over && this.final.away);
-    this.banner.sync(log, f.time, r.speed, asking || over);
+    this.banner.sync(log, f.time, r.speed, asking || over || s.shot !== null || (this.calls?.telling ?? false));
     this.slip?.sync(log, f.time, r.speed, asking || over || s.shot !== null);
-    const up = this.words.sync(log, f, r.speed);
+    const up = this.words.sync(log, f, r.speed, s.men);
     this.tags.sync(s, f, busy || (up !== null && up.size !== 'tag'));
+    this.calls?.sync(s, f, over);
     this.button?.sync(this.host.pending(), over && this.final.away);
     this.man.sync(s, log);
     this.final.sync(s, log);
@@ -124,7 +128,7 @@ export class Hud {
 
   /** The event log, with the moves made before the first bounce on the front of it. */
   private logOf(history: readonly AussieEvent[]): readonly AussieEvent[] {
-    const early = this.host.inputs().filter((i) => i.tick === 0);
+    const early = this.host.inputs().filter((i) => i.tick === 0 && !i.call);
     // A sim that puts them in its own log has said it already.
     if (!early.length || history.some((e) => e.kind === 'swap' && e.tick === 0)) return history;
     const last = history[history.length - 1];
@@ -135,7 +139,7 @@ export class Hud {
   private relayout(l: AussieLayout): void {
     this.layout = l;
     this.root.toggleAttribute('data-upright', l.orientation === 'portrait');
-    for (const p of [this.score, this.ticker, this.map, this.words, this.tags, this.banner, this.shot, this.button, this.slip, this.offer, this.board, this.man, this.final]) p?.relayout(l);
+    for (const p of [this.score, this.ticker, this.map, this.words, this.tags, this.banner, this.shot, this.button, this.calls, this.slip, this.offer, this.board, this.man, this.final]) p?.relayout(l);
   }
   /** What has the screen, for the stylesheet to clear the rest out of its way. */
   private shown(): void {
@@ -158,7 +162,7 @@ export class Hud {
 
   /** CSS px of the foot of the ground cards cover now. Keep the ball above it. */
   get covered(): number {
-    return Math.max(this.offer?.height ?? 0, this.shot.height);
+    return this.offer?.height ?? 0;
   }
   /** The board or a card has the screen, and the match should wait for it. */
   get busy(): boolean {
@@ -166,6 +170,7 @@ export class Hud {
   }
 
   destroy(): void {
+    this.calls?.destroy();
     document.removeEventListener('keydown', this.onKey);
     this.root.remove();
   }
