@@ -2,7 +2,6 @@
 // magnet board, the ratings worked out from six stats and a height (spec §3), and the two
 // preset sides A1 is watched with.
 import { AUSSIE } from './knobs';
-import type { Side } from './ground';
 
 export type Position = 'key-defender' | 'small-defender' | 'ruck' | 'midfielder' | 'wing' | 'small-forward' | 'key-forward';
 export const POSITION_NAME: Record<Position, string> = {
@@ -132,4 +131,3 @@ export const TEAMS: Record<string, TeamSheet> = {
 };
 export const DEFAULT_HOME = 'local';
 export const DEFAULT_AWAY = 'mallee';
-export const teamSheet = (id: string, side: Side): TeamSheet => TEAMS[id] ?? TEAMS[side === 'home' ? DEFAULT_HOME : DEFAULT_AWAY]!;

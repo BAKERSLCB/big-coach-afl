@@ -1,6 +1,6 @@
 # Aussie rules: live match design
 
-**30 December 2026 · A1 is built and waits for Leon's phone check. Of A2, only the restarts are in: throw-ins and kick-ins.** On 29 December Leon asked for the repository and a start, which lifts the launch hold for Aussie rules only.
+**30 December 2026 · A1 is built and waits for Leon's phone check. Of A2, the restarts and a clock with a siren are in, in one long quarter. Of A3, only the free kick for out on the full.** On 29 December Leon asked for the repository and a start, which lifts the launch hold for Aussie rules only.
 
 **26 December 2026 · Revised design.** Leon chose twelve a side on 25 December. Every
 number is a starting point until its slice is signed off in the match lab; the ones about the real
@@ -147,7 +147,7 @@ One forward, one defender, a kick that hangs.
 | Dropped; loose ball | 9% |
 | Free kick, either way | 7% |
 
-As built the first four are 25, 13, 46 and 9, shared out to 100 until free kicks arrive: see
+As built the first four are 26, 13, 45 and 9, shared out to 100 until free kicks arrive: see
 [Decided while building](#decided-while-building).
 
 Moved by Aerial, by who has the front spot, and by a running start. For Aerial and Ruck start with half a rating point per centimetre relative to 190 cm, capped at ±6. Move one percentage point per two points of rating advantage between the competitors, up to ten in a mark and 25 at a ruck. Apply shared probability bounds to crowded packs, deliveries and shots. Each extra defender takes 9
@@ -173,6 +173,10 @@ For three players calculate each player's mean chance against the other two. Div
 | Ball-up | 12% |
 | Breaks the tackle | 12% |
 
+As built there are two steps. A tackler who can reach the man lunges, and a lunge is seen coming for 0.2 seconds. It misses
+12% of the time and leaves him on the grass. One that lands is either handballed away or spilled: holding the
+ball and ball-ups are A3.
+
 A player who has just picked it up is safer from holding the ball. One who has run and been caught
 from behind is not: +20 points to that row.
 
@@ -194,6 +198,8 @@ dominant ruck is felt as clean clearances.
 - **Angle** takes up to 30 points off, near the boundary.
 - **On the run** −12. **Snap under pressure** −20.
 - **Kicking** ±0.5 for each point from 60. Tired legs take points off the long ones first.
+- **As built** the chance falls in a straight line from 92% on top of the goals through 87, 73 and 42 at the ranges above, angle takes up
+  to 24 off, on the run costs 7 and a snap 14. At the first numbers a match had fewer than four goals in it.
 - **A miss** is a behind 75% of the time. Otherwise it falls short, or goes out of bounds on the full.
 
 Six points or one is the drama of the sport, so set shots get the full routine: the walk back, the
@@ -318,20 +324,21 @@ The stadium art assumes a rectangle, so the ground is the largest single piece o
 
 | Part of "done when" | Where it stands |
 |---|---|
-| Who has the ball and where it is going, passage after passage | **Open. Leon's to answer on a phone** |
-| The swap's benefit and its risk | Measured. Swinging the star defender forward is worth about 2.7 points a match and costs about 3.3 ([readings](aussie-rules-tuning.md#the-swing)) |
-| Frame times | Measured in headless Chromium at 844 × 390 with the CPU slowed four times: drawing a frame takes 0.7 ms typically, 7.5 ms at the 95th percentile and 20 ms at worst over 25 seconds of play. **Not measured on a phone** |
+| Who has the ball and where it is going, bounce after bounce | **Open. Leon's to answer on a phone** |
+| The swap's benefit and its risk | Measured. Swinging the star defender forward is worth about 3.9 points a match and costs about 4.7 ([readings](aussie-rules-tuning.md#the-swing)) |
+| Frame times | Measured on the first build in headless Chromium at 844 × 390 with the CPU slowed four times: drawing a frame takes 0.7 ms typically, 7.5 ms at the 95th percentile and 20 ms at worst over 25 seconds of play. The crowd, umpires and new men came after that, so take it again. **Not measured on a phone** |
 
 What A1 leaves out, on purpose:
 
-- It plays seven passages, about seven minutes. Each runs from a centre bounce to the next goal or 75 seconds. There
-  are no quarters, ball-ups or change of ends (A2). A coach's swap waits for the next stoppage of any kind.
-- A kick out on the full is thrown in like any other ball out. The free kick arrives with the rest of them in A3.
-- A tackle either gets a handball away or spills. Free kicks and holding the ball are A3.
+- It is one quarter of 6:55, siren to siren, with the clock stopped from a goal to the next bounce. There are no quarter breaks, ball-ups or
+  change of ends (A2). A coach's swap waits for the next stoppage of any kind.
+- Out on the full is the only free kick. A tackle either gets a handball away or spills. The other frees and holding the ball are A3.
 - Nobody tires and there is no bench (A4). A carry is capped at 18 m, with a running bounce every 9.
 - The rival never swaps back (A6). The magnet board came forward from A6 because the go or no-go needs it.
-- The guernseys still have sleeves, there are no umpires, crowd or sound, and players use the league poses.
 - The lab shares a moment by link, which carries the swaps. A Flag code opens too, but holds no swaps.
+
+Sleeveless guernseys, the umpires, the crowd, the sound and the two in the commentary box came forward from A9, because
+the go or no-go is about watching it.
 
 ### Decided while building
 
@@ -345,29 +352,34 @@ and why, 30 December 2026. The numbers are in the [readings](aussie-rules-tuning
 | **A side has shape with nobody told to chase.** One man spare behind the ball, one running past for the handball, the wing holding width, one man pressing the ball and one covering goal side | Without a spare man and a runner, a loose guard is only a worse guard |
 | **A lead goes away from the man, and stops.** One to two seconds, then he breaks off and rests | They used to run at the ball until something happened |
 | **Five in a pack.** Three up at most, one crumber in front of the drop and one behind, on their way in before it lands. Everybody else keeps 6.5 m off | That is the picture of a pack. More is a pile |
-| **Marks in a pack are harder, spoils more common** (25 / 13 / 46 / 9 against the spec's 30 / 20 / 34 / 9) | Contested marks were a third of all marks and beat spoils. A fifth is about right |
+| **Marks in a pack are harder, spoils more common** (26 / 13 / 45 / 9 against the spec's 30 / 20 / 34 / 9) | Contested marks were a third of all marks and beat spoils. A fifth is about right |
 | **A man looks before he kicks.** 1.2 seconds in space. He would sooner not kick to a covered man outside the 50, or backward, and never straight back to the man who found him. With nothing on, he goes long down the line | The middle control was 0.75 seconds, too short to see who had it |
-| **It starts again from where it went dead.** A throw-in after a ball out, a kick-in from the goal square after a behind, and the middle only after a goal or when time is up | Ten centre bounces in a row is a drill |
-| **A passage is a bounce to the next goal, or 75 seconds. Seven of them make a lab match** | 7.1 minutes to watch. A longer cap ends more of them in a goal, but then each goal takes away the other side's next chance too, and the swap's price disappears |
+| **Play stops for a score, a ball out or the siren, and nothing else.** A kick-in from the goal square after a behind, a throw-in after a ball out, a free on the line to the other side when it went out on the full, and the middle only after a goal | The second build blew it up after 75 seconds without a goal and went back to the middle. Nobody in the crowd could have said why |
+| **One quarter, 6:55 on the clock, to a siren.** A man with a mark in range when it goes still has his kick, and a shot in the air still counts. Then five seconds of whoever won being pleased about it | A lab match is 7.8 minutes to watch, and it ends for a reason everybody knows |
+| **A tackle is seen coming.** The nearest man goes at the ball carrier, a second one waits off to the side, and the grab starts a lunge away | Men ran shoulder to shoulder with nobody doing anything |
+| **No kick through a man, and no handball tennis.** He looks down the line of the kick before he picks it. He does not give it straight back to the man who gave it to him, in a tackle or out of one, and after two short handballs he would sooner kick | Side by side with a real match, those were the two things that looked most like a computer |
+| **A kick-in is a kick,** to a man in a set shape. No handball under the posts and nothing down the line | More than a third used to come back as a score for the other side. Now about a quarter |
+| **The bounce waits for both rucks,** and up to four team-mates get round the scorer, none of them from the middle four | One ruck used to win a tap from three metres away |
 | **A forward sent back reads the play late** (`shape.read`, from Footy IQ after position fit) | Without it the rival's full forward only took shots his mates would have had, so swinging the star was nearly free |
 | **Swaps happen at any stoppage** | There is no reason to make the coach wait for a goal |
 | **Nobody is put anywhere.** Every man goes to his place on foot, no faster than he has to | Set-ups take two to five seconds, longest after a goal, when half of them come from the goal square |
 
-Even sides over 300 matches: 14 points a side, 55% goals, and for every eight minutes of play about 12 shots, 50 marks
-(9 contested) and 31 tackles. Against the [targets](#9-balance-targets) the marks, tackles and share of goals are inside
-their bands, and the six shots a side and 20 points a side are under theirs. A2 has to settle that with the quarters.
+Even sides over 300 matches: 21.5 points a side and 6.5 goals in a match of 6:55. Against the [targets](#9-balance-targets), which are for
+eight minutes of play, that is about 25 points and 6 scoring shots a side, 39 marks (8 contested), 2 big grabs and 33 tackles.
+Contested marks and tackles are inside their bands. Points, shots and marks are just under theirs, big grabs just over, and goals are 61% of scoring
+shots against 50 to 60. A2 has to settle those with the quarters.
 
 | Slice | Builds | Done when |
 |---|---|---|
-| **A1** Bounce to shot | 24 players, basic swap, switches, leads, marks, loose balls, rebound and shot | On a phone, Leon can say who has the ball and where it is going for ten passages in a row. **Check frame times and identify both the benefit and risk of the swap** |
-| **A2** A whole game | Quarters, ball-ups, change of ends. Goals, behinds, kick-ins and throw-ins are in already | A headless match finishes, is deterministic, and is measured against [§9](#9-balance-targets). O1 is decided |
-| **A3** Pressure | The full tackle table, holding the ball, free kicks, spoils | Tackle and free-kick bands hold |
+| **A1** Bounce to shot | 24 players, basic swap, switches, leads, marks, loose balls, rebound and shot | On a phone, Leon can say who has the ball and where it is going from one bounce to the next score, ten times in a row. **Check frame times and identify both the benefit and risk of the swap** |
+| **A2** A whole game | Quarters, ball-ups, change of ends. Goals, behinds, kick-ins, throw-ins, the clock and the siren are in already | A headless match finishes, is deterministic, and is measured against [§9](#9-balance-targets). O1 is decided |
+| **A3** Pressure | The full tackle table, holding the ball, the other free kicks. Spoils and out on the full are in already | Tackle and free-kick bands hold |
 | **A4** Legs and bench | Fatigue, rotation, injuries | Tired runners stop getting to contests |
 | **A5** Tactics | Five plans with the ball, three without, fit, counters | The counter test in [§6](#6-tactics) passes |
 | **A6** The coach | Magnet board, tagging, calls, quarter breaks, set plays, the rival coach | Swinging a tall forward changes where the ball goes, by the harness |
 | **A7** Traits | The kept ones and the five new | Each fires by name and moves its own contest |
 | **A8** Contract and balance | What the club needs back, the quick score model, the standard plan | Every band in [§9](#9-balance-targets) holds |
-| **A9** Look and sound | Big grab, umpires, siren, crowd, commentary | Leon watches a full match and signs it off |
+| **A9** Look and sound | Whatever is still missing. The big grab, umpires, siren, crowd and commentary are in already | Leon watches a full match and signs it off |
 
 ## 13. Open questions
 

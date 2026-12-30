@@ -4,16 +4,17 @@
 import type { MatchSim } from '../core/engine';
 import { makeBody, maxSpeedFor } from '../core/body';
 import { makeRng } from '../../utils/rng';
+import { TICK_S } from '../core/engine';
 import { dist } from '../core/vec';
 import { attackDir, exitOf, goalOf, type Side } from './ground';
 import { AUSSIE } from './knobs';
 import { SPOTS, ratingsAt, type TeamSheet } from './sheets';
 import { commitSwaps, queueSwap } from './board';
 import type { SwapInput } from './inputs';
-import { moveOthers, opponentOf, settle } from './jobs';
+import { moveOthers, opponentOf, settle, ticks } from './jobs';
 import { bounceSpot } from './restarts';
 import { scoreNow, startPassage, stepPlay } from './play';
-import type { AussieSnapshot, BallView, ManView } from './snapshot';
+import type { AussieSnapshot, BallView, ManView, RestartView } from './snapshot';
 import type { AussieState, Man } from './state';
 
 const SIDES: readonly Side[] = ['home', 'away'];
@@ -35,10 +36,10 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
     for (const m of men) m.body.pos = bounceSpot(m);
     this.state = {
       tick: 0, rng: makeRng(seed), teams, men, ball: { kind: 'loose', at: { x: 50, y: 38 } },
-      phase: { kind: 'reset', start: 0 }, carry: null, contest: null, wrap: null, pack: null, fedBy: null,
-      restart: { kind: 'bounce' }, ready: 0, rucks: { home: 4, away: 16 }, spare: { home: null, away: null }, possession: null, reboundFor: null, lastTouch: null,
+      phase: { kind: 'reset', start: 0 }, carry: null, contest: null, wrap: null, lunge: null, pack: null, fedBy: null, chain: null, burnt: { home: null, away: null }, tight: null,
+      restart: { kind: 'bounce' }, ready: 0, rucks: { home: 4, away: 16 }, spare: { home: null, away: null }, possession: null, reboundFor: null,
       score: { home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } },
-      passage: 0, passageStart: 0, pending: { home: null, away: null }, events: [], finished: false,
+      passage: 0, left: ticks(AUSSIE.match.length), running: false, siren: false, overAt: null, pending: { home: null, away: null }, events: [], finished: false,
     };
     // Swaps made before the first bounce are the starting board, one after another.
     for (const s of swaps) if (s.tick === 0) {
@@ -59,7 +60,8 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
   step(): void {
     const st = this.state;
     if (st.finished) return;
-    st.events = [];
+    // A swap made before the first bounce is said on the first tick too, for whoever only hears of what happens on one.
+    st.events = st.tick === 0 ? st.events.filter((e) => e.kind === 'swap') : [];
     for (const s of this.swaps) if (s.tick === st.tick && s.tick > 0) queueSwap(st, s);
     st.tick++;
     stepPlay(st);
@@ -76,7 +78,7 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
     return {
       tick: st.tick, events: st.events,
       phase: st.finished ? 'over' : p.kind === 'reset' ? 'set-up' : p.kind, phaseAt: p.start, reason: p.kind === 'dead' ? p.reason : null,
-      passage: { n: st.passage, of: AUSSIE.passage.count }, clock: null,
+      passage: null, clock: { quarter: 1, quarters: 1, left: st.left * TICK_S, running: st.running },
       men: st.men.map((m): ManView => {
         const f = st.teams[m.side].men[m.who]!;
         const v = m.body.vel;
@@ -89,11 +91,20 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
       ball: ballView(st),
       contest: c && { kind: c.kind, at: c.at, lands: c.lands, men: [...c.men], stageOnly: { outcome: c.outcome, winner: c.winner, loser: c.loser, grab: c.grab } },
       shot: set && st.ball.kind === 'held' ? { by: st.ball.by, mark: set.mark, from: set.kick, metres: dist(set.kick, goalOf(st.men[st.ball.by]!.side)), chance: set.chance, start: set.start, leaves: set.leaves } : null,
+      restart: restartView(st),
       possession: st.possession,
       attack: { home: attackDir('home'), away: attackDir('away') },
       score: scoreNow(st), pending: { ...st.pending }, finished: st.finished,
     };
   }
+}
+
+/** Said from the whistle until the ball is somebody's. */
+function restartView(st: AussieState): RestartView | null {
+  const r = st.restart;
+  if (st.phase.kind === 'play' || st.overAt !== null) return null;
+  if (r.kind === 'throw-in') return { kind: r.kind, from: r.from, at: r.at, rucks: [st.rucks.home, st.rucks.away] };
+  return r.kind === 'bounce' ? r : { kind: r.kind, by: r.by, at: r.at };
 }
 
 function ballView(st: AussieState): BallView {

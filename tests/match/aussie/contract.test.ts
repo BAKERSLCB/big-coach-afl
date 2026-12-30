@@ -23,7 +23,7 @@ describe('the picture the sim hands out', () => {
       seen++;
     }
     expect(seen).toBeGreaterThan(300);
-  });
+  }, 30_000);
 
   it('names a contest in time for a leap, and it comes out as it was settled with everybody there', () => {
     let seen = 0;

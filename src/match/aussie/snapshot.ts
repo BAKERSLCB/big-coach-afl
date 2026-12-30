@@ -22,10 +22,12 @@ export type ActKind =
   | 'mark' | 'chest' | 'grab' | 'ridden' | 'fly' | 'spoil' | 'drop' | 'ruck'
   // The ground. `hit`: hands on ball.
   | 'gather' | 'receive' | 'bounce'
-  // Contact. `hit` for a tackler: arms round him. For the man tackled: he goes down, or the ball gets away.
+  // Contact. `hit` for a tackler: arms round him, a few ticks after `from`, so he can throw them out in time. For the man tackled: he goes down, or the ball gets away.
   | 'tackle' | 'held' | 'tackled'
   // Standing the mark, and what a goal does to people.
-  | 'on-mark' | 'cheer' | 'mob' | 'gutted';
+  | 'on-mark' | 'cheer' | 'mob' | 'gutted'
+  // A tackle that got nothing. `hit`: he goes through where the man was. He is out of it until `until`; the other man runs on.
+  | 'lunge';
 
 export interface Act {
   kind: ActKind;
@@ -92,8 +94,9 @@ export interface ContestView {
   stageOnly: { outcome: 'mark' | 'gather' | 'spoil' | 'drop' | 'tap'; winner: number | null; loser: number | null; grab: boolean };
 }
 
-/** `throw-in`, `kick-in`, `ball-up` and `interval` arrive with whole matches (A2). */
-export type PhaseKind = 'set-up' | 'bounce' | 'throw-in' | 'ball-up' | 'kick-in' | 'play' | 'dead' | 'interval' | 'over';
+/** `free`: out on the full, and the other side has it on the line. `ball-up` and `interval` arrive with whole matches (A2). */
+export type PhaseKind = 'set-up' | 'bounce' | 'throw-in' | 'ball-up' | 'kick-in' | 'play' | 'dead' | 'interval' | 'over' | 'free';
+/** `time`: the siren has gone and that was the match. */
 export type DeadReason = 'goal' | 'behind' | 'out' | 'time';
 export interface Line { goals: number; behinds: number }
 export const points = (s: Line): number => s.goals * 6 + s.behinds;
@@ -111,6 +114,23 @@ export interface ShotView {
   leaves: number;
 }
 
+/** How it starts again, from the whistle on: who is wanted where before the ball gets there. */
+export type RestartView =
+  /** Bounced in the middle. */
+  | { kind: 'bounce' }
+  /** Thrown from `from` on the line, to come down at `at` between these two. */
+  | { kind: 'throw-in'; from: Vec; at: Vec; rucks: readonly [number, number] }
+  /** `by` has it at `at`: from his goal square after a behind, or on the line when it was kicked out on the full. */
+  | { kind: 'kick-in' | 'free'; by: number; at: Vec };
+
+/**
+ * The end of a match is two events. `time`: the siren has gone but somebody still has his kick, or it is
+ * in the air. `end`: that is the match, with the score. Most matches have only `end`, on the siren itself.
+ * The men go on for a few seconds after it (`dead`, for `time`) before `finished`.
+ *
+ * `clearance` comes with the kick, the handball or the run that first gets it clear of a bounce or a
+ * throw-in, just before that event on the same tick. `free` is a man given it on the line; `other` kicked it there.
+ */
 export type EventKind =
   | 'passage' | 'bounce' | 'tap' | 'clearance' | 'gather' | 'kick' | 'handball' | 'run-bounce' | 'mark' | 'spoil' | 'drop' | 'tackle'
   | 'rebound' | 'set-shot' | 'shot' | 'goal' | 'behind' | 'out' | 'time' | 'swap' | 'end'
@@ -138,6 +158,12 @@ export interface AussieEvent {
   away?: boolean;
   /** shot: from a mark, on the run, or a snap with a man on him. */
   how?: 'set' | 'run' | 'snap';
+  /** behind: it hit the post on the way. */
+  post?: boolean;
+  /** mark: he had led for it. */
+  led?: boolean;
+  /** out: on the full, so it is the other side's ball. */
+  full?: boolean;
   /** The board spot a kick was meant for. */
   toSpot?: number;
   /** The two spots of a swap. */
@@ -153,14 +179,16 @@ export interface AussieSnapshot {
   phaseAt: number;
   /** Why it is dead. */
   reason: DeadReason | null;
-  /** Which passage of how many; null in a whole match. */
+  /** Which passage of how many; null in a match with a clock. */
   passage: { n: number; of: number } | null;
-  /** null until whole matches (A2). `left`: seconds. */
+  /** To the siren. `left`: seconds, stopped from a goal to the next bounce. The lab match is one long quarter, so `quarters` is 1 and there is no quarter to name. */
   clock: { quarter: number; quarters: number; left: number; running: boolean } | null;
   men: ManView[];
   ball: BallView;
   contest: ContestView | null;
   shot: ShotView | null;
+  /** How it starts again; null in play. */
+  restart?: RestartView | null;
   /** Who last had it under control; null at a bounce. */
   possession: Side | null;
   /** Which way each side is kicking. */

@@ -7,7 +7,7 @@ import { dist, norm, type Vec } from '../core/vec';
 import { AUSSIE } from './knobs';
 import { attackDir, goalOf, inside, keepIn, otherSide, type Side } from './ground';
 import { SPOTS } from './sheets';
-import { moveWrap } from './carry';
+import { bootLine, moveWrap } from './carry';
 import { fallIn, keepOff } from './restarts';
 import { guard, keepPlace, maybeLead, outletFor, readOf, runPast, spareOf, support, sweep } from './shape';
 import type { AussieState, Ball, Contest, Man, Pack } from './state';
@@ -104,8 +104,14 @@ function commit(st: AussieState, c: Contest): void {
     const m = st.men[id]!;
     m.job = 'up';
     m.hold = null;
-    const off = c.kind === 'ruck' ? 0.45 : id === first ? 0 : id === c.loser || id === c.winner ? 0.7 : 1.3 + i * 0.1;
-    const way = c.kind === 'ruck' ? { x: -attackDir(m.side), y: 0 } : norm({ x: m.body.pos.x - c.at.x, y: m.body.pos.y - c.at.y });
+    const off = c.kind === 'ruck' ? 0.45 : id === first ? 0 : id === c.loser || id === c.winner ? 0.7 : 1.7 + i * 0.1;
+    let way = c.kind === 'ruck' ? { x: -attackDir(m.side), y: 0 } : norm({ x: m.body.pos.x - c.at.x, y: m.body.pos.y - c.at.y });
+    // The third man comes in from the side of it, not behind the other two.
+    if (c.kind === 'mark' && id !== first && id !== c.loser && id !== c.winner && st.ball.kind === 'flight') {
+      const line = norm({ x: st.ball.from.x - c.at.x, y: st.ball.from.y - c.at.y });
+      const side = way.x * -line.y + way.y * line.x >= 0 ? 1 : -1;
+      way = { x: -line.y * side, y: line.x * side };
+    }
     const to = { x: c.at.x + way.x * off, y: c.at.y + way.y * off };
     const d = dist(m.body.pos, to);
     // He may stretch out a little past his best to be there on time.
@@ -170,7 +176,7 @@ function underIt(st: AussieState, b: Flight, busy: Set<number>): void {
   }
 }
 
-/** After a ball on the ground: the nearest of each side, and a second man if he is right there with him. */
+/** After a ball on the ground: the nearest of each side goes in. A second man right there with him waits a step or two off, on his own side of it, for what comes out. */
 function afterIt(st: AussieState, at: Vec, busy: Set<number>): void {
   for (const side of ['home', 'away'] as const) {
     const [a, b] = nearest(st.men.filter((m) => m.side === side && st.tick >= m.stunned && !busy.has(m.id)), at);
@@ -180,7 +186,13 @@ function afterIt(st: AussieState, at: Vec, busy: Set<number>): void {
       busy.add(m.id);
       m.job = 'chase';
       m.lead = null;
-      go(m, at, 1, { through: dist(m.body.pos, at) > 1.5 });
+      if (m === a) {
+        go(m, at, 1, { through: dist(m.body.pos, at) > 1.5 });
+        continue;
+      }
+      const own = goalOf(otherSide(side));
+      const way = norm({ x: own.x - at.x, y: own.y - at.y });
+      go(m, keepIn({ x: at.x + way.x * AUSSIE.pack.ring, y: at.y + way.y * AUSSIE.pack.ring }, 0.5), 1);
     }
   }
 }
@@ -203,6 +215,16 @@ function standTheMark(st: AussieState, carrier: Man, busy: Set<number>): void {
   else m.act.until = st.tick + 3;
 }
 
+/** `pressOff` metres off a man going `h` or kicking that way, on whichever side of him the other one already is. */
+function beside(carrier: Man, m: Man, at: Vec, h: Vec): Vec {
+  const x = m.body.pos.x - carrier.body.pos.x;
+  const y = m.body.pos.y - carrier.body.pos.y;
+  const side = x * -h.y + y * h.x >= 0 ? 1 : -1;
+  const on = Math.max(-0.8, Math.min(0.2, x * h.x + y * h.y));
+  const off = AUSSIE.shape.pressOff;
+  return keepIn({ x: at.x - h.y * side * off + h.x * on, y: at.y + h.x * side * off + h.y * on }, 0.5);
+}
+
 /** The closest man goes at whoever has it. The next one gets between him and the goals and waits for him. */
 function close(st: AussieState, carrier: Man, busy: Set<number>): void {
   const s = AUSSIE.shape;
@@ -210,7 +232,13 @@ function close(st: AussieState, carrier: Man, busy: Set<number>): void {
   if (first && !st.wrap) {
     busy.add(first.id);
     first.job = 'press';
-    go(first, { x: carrier.body.pos.x + carrier.body.vel.x * 0.25, y: carrier.body.pos.y + carrier.body.vel.y * 0.25 }, 1, { through: true });
+    const c = st.carry!;
+    const at = { x: carrier.body.pos.x + carrier.body.vel.x * 0.25, y: carrier.body.pos.y + carrier.body.vel.y * 0.25 };
+    const going = st.lunge?.tackler === first.id;
+    const soon = c.windup && c.windup.release - st.tick <= ticks(AUSSIE.tackle.notice);
+    if (going || (st.tick >= c.safe - ticks(AUSSIE.tackle.notice) - 3 && !soon)) go(first, at, 1, { through: true });
+    // He cannot have him yet, or he is too late to stop the kick: up beside him, never in front of his boot.
+    else go(first, beside(carrier, first, at, c.windup ? bootLine(st, carrier, c.windup) : carrier.body.heading), 1);
   }
   if (next && dist(next.body.pos, carrier.body.pos) < s.coverOff * 2) {
     const own = goalOf(carrier.side);
@@ -236,7 +264,7 @@ export function moveOthers(st: AussieState): void {
   const carrier = b.kind === 'held' ? st.men[b.by]! : null;
   const phase = st.phase.kind;
   if (phase === 'dead') return deadBall(st);
-  if (phase === 'reset' || phase === 'throw-in' || (phase === 'kick-in' && !carrier)) {
+  if (phase === 'reset' || phase === 'throw-in' || ((phase === 'kick-in' || phase === 'free') && !carrier)) {
     for (const m of st.men) if (!st.contest?.men.includes(m.id)) {
       m.job = 'set';
       fallIn(st, m);
@@ -329,7 +357,34 @@ export function moveOthers(st: AussieState): void {
   }
 }
 
+/** Men who are not in something together keep out of each other's way: they lean off, a little each tick, and nobody is moved. */
+function elbowRoom(st: AussieState): void {
+  const s = AUSSIE.shape;
+  const carrier = st.ball.kind === 'held' && !st.wrap ? st.men[st.ball.by]! : null;
+  const close = new Set<number>(st.contest?.men);
+  for (const l of [st.wrap, st.lunge]) if (l) close.add(l.carrier).add(l.tackler);
+  const men = st.men;
+  for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) {
+    const a = men[i]!;
+    const b = men[j]!;
+    const x = b.body.pos.x - a.body.pos.x;
+    const y = b.body.pos.y - a.body.pos.y;
+    const mates = carrier !== null && (a === carrier || b === carrier) && a.side === b.side;
+    const want = mates ? s.berth : s.elbow;
+    if (x * x + y * y >= want * want || (close.has(a.id) && close.has(b.id)) || (a.job === 'chase' && b.job === 'chase')) continue;
+    // The one tackling him has to get there.
+    if ((a.job === 'press' && b === carrier) || (b.job === 'press' && a === carrier)) continue;
+    const d = Math.max(0.05, Math.sqrt(x * x + y * y));
+    const by = s.shove * Math.min(1, (want - d) / 0.6);
+    for (const [m, way] of [[a, -1], [b, 1]] as const) {
+      if (m === carrier || st.tick < m.stunned || close.has(m.id)) continue;
+      m.body.vel = { x: m.body.vel.x + (way * by * x) / d, y: m.body.vel.y + (way * by * y) / d };
+    }
+  }
+}
+
 export function settle(st: AussieState): void {
+  if (st.phase.kind === 'play') elbowRoom(st);
   for (const m of st.men) {
     const v = Math.sqrt(m.body.vel.x * m.body.vel.x + m.body.vel.y * m.body.vel.y);
     m.runUp = Math.max(v, m.runUp * 0.93);

@@ -4,7 +4,6 @@
 import { TICK_S } from '../core/engine';
 import type { Vec } from '../core/vec';
 import { AUSSIE } from './knobs';
-import type { Side } from './ground';
 import { ticks } from './jobs';
 import type { ActKind, AussieEvent, EventKind } from './snapshot';
 import type { AussieState, Ball, Man } from './state';
@@ -54,9 +53,8 @@ export function roam(st: AussieState, from: Vec, to: Vec, seconds: number, peak:
   launch(st, { what: 'spill', from, to, ticks: ticks(seconds), peak, lift0, lift1: 0, by: null, side: null, target: null, onTarget: false, metres, result: null });
 }
 /** The ball comes out along the ground. */
-export function spill(st: AussieState, from: Vec, metres: number, touch: Side | null): void {
+export function spill(st: AussieState, from: Vec, metres: number): void {
   const w = anyWay(st);
-  st.lastTouch = touch ?? st.lastTouch;
   const by = Math.max(1, metres * (0.5 + 0.5 * st.rng.next()));
   roam(st, from, { x: from.x + w.x * by, y: from.y + w.y * by }, 0.35 + by * 0.07, 0.9, 1);
 }

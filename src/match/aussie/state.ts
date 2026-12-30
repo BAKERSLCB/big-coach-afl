@@ -43,6 +43,8 @@ export type Ball =
       /** Metres the kick was struck to travel: a mark needs ten. */
       metres: number;
       result: 'goal' | 'behind' | 'short' | 'wide' | null;
+      /** He had led for it. */
+      led?: boolean;
     }
   | { kind: 'loose'; at: Vec };
 
@@ -52,18 +54,19 @@ export type Phase =
   | { kind: 'reset'; start: number }
   | { kind: 'bounce'; start: number }
   | { kind: 'throw-in'; start: number }
-  | { kind: 'kick-in'; start: number }
+  | { kind: 'kick-in' | 'free'; start: number }
   | { kind: 'play'; start: number }
   | { kind: 'dead'; start: number; reason: DeadReason };
 
 /**
  * How the ball comes back once it is dead. `throw-in`: over the umpire's head from `from` to the rucks at
- * `at`, `way` being straight in from the line. `kick-in`: by `by`, from `at` in his own goal square.
+ * `at`, `way` being straight in from the line. `kick-in`: by `by`, from `at` in his own goal square; and
+ * `free`, the same from the line, when it was kicked out on the full.
  */
 export type Restart =
   | { kind: 'bounce' }
   | { kind: 'throw-in'; from: Vec; at: Vec; way: Vec }
-  | { kind: 'kick-in'; side: Side; by: number; from: Vec; at: Vec };
+  | { kind: 'kick-in' | 'free'; side: Side; by: number; from: Vec; at: Vec; /** Who kicked it out. */ off: number | null };
 
 /** Who has what to do with a ball in the air, named as it is kicked: no more than three go up and two wait at their feet. */
 export interface Pack { t0: number; up: number[]; crumbs: { man: number; front: boolean }[] }
@@ -111,6 +114,8 @@ export interface Contest {
   tapTo: number | null;
 }
 
+/** He is going for him, and gets there at `hit`. `from`: when he started. */
+export interface Lunge { carrier: number; tackler: number; from: number; hit: number }
 /** Two men in a tackle: how it ends was settled when he got hold of him, and shows at `until`. */
 export interface Wrap { carrier: number; tackler: number; until: number; to: number | null }
 
@@ -124,9 +129,16 @@ export interface AussieState {
   carry: Carry | null;
   contest: Contest | null;
   wrap: Wrap | null;
+  lunge: Lunge | null;
   pack: Pack | null;
-  /** The last man to kick it to a mate: it does not go straight back to him. */
+  /** The last man to give it to a mate, by foot or by hand: it does not go straight back to him. */
   fedBy: { man: number; until: number } | null;
+  /** Handballs in a row that have got nowhere, from `from`. */
+  chain: { side: Side; from: Vec; n: number } | null;
+  /** The last man each side kicked at and lost it. */
+  burnt: Record<Side, { man: number; until: number } | null>;
+  /** Where the ball was bounced or thrown in, until somebody has got it clear. */
+  tight: Vec | null;
   /** The restart that is coming, or the last one there was; the tick everybody should be in his place for it; and who is going up at a throw-in. */
   restart: Restart;
   ready: number;
@@ -137,11 +149,14 @@ export interface AussieState {
   possession: Side | null;
   /** The ball was won deep in defence and has not crossed the middle yet. */
   reboundFor: Side | null;
-  lastTouch: Side | null;
   score: Record<Side, Line>;
   passage: number;
-  /** When it was bounced: the time cap runs from here. */
-  passageStart: number;
+  /** Ticks to the siren, whether the clock is going, and whether the siren has. */
+  left: number;
+  running: boolean;
+  siren: boolean;
+  /** The tick it was all over, for the few seconds before they go in. */
+  overAt: number | null;
   pending: Record<Side, readonly [number, number] | null>;
   events: AussieEvent[];
   finished: boolean;

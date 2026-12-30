@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRng } from '../../../src/utils/rng';
-import { AUSSIE, applyAussie } from '../../../src/match/aussie/knobs';
+import { applyAussie } from '../../../src/match/aussie/knobs';
 import { draw, handballReaches, kickOnTarget, looseChances, markTable, normal, pairChance, ruckWins, shotChance, transfer } from '../../../src/match/aussie/contests';
 
 const sum = (t: Record<string, number>): number => Object.values(t).reduce((n, v) => n + v, 0);
@@ -11,14 +11,14 @@ describe('contest tables', () => {
     const undo = applyAussie({ 'mark.free': 7 });
     try {
       const t = markTable({ edge: 0 });
-      for (const [k, v] of Object.entries({ attacker: 25, defender: 13, spoil: 46, drop: 9, free: 7 })) expect(t[k as keyof typeof t]).toBeCloseTo(v, 9);
+      for (const [k, v] of Object.entries({ attacker: 26, defender: 13, spoil: 45, drop: 9, free: 7 })) expect(t[k as keyof typeof t]).toBeCloseTo(v, 9);
     } finally { undo(); }
   });
 
   it('shares the missing free kick row out in proportion until then', () => {
     const t = markTable({ edge: 0 });
     expect(sum(t)).toBeCloseTo(100, 9);
-    expect(t.attacker / t.defender).toBeCloseTo(25 / 13, 9);
+    expect(t.attacker / t.defender).toBeCloseTo(26 / 13, 9);
   });
 
   it('moves one point for two of Aerial, stops at ten, and takes it from the other man', () => {
@@ -87,12 +87,12 @@ describe('kicks, taps and shots', () => {
     expect(handballReaches(5, 60, false)).toBe(92);
     expect(handballReaches(9, 60, true)).toBe(63);
     expect([ruckWins(0), ruckWins(20), ruckWins(200), ruckWins(-200)]).toEqual([50, 60, 75, 25]);
-    expect([8, 15, 25, 35].map((m) => shotChance(at(m), 'home', 60, 'set'))).toEqual([88, 70, 50, 28]);
+    expect([8, 15, 25, 35].map((m) => shotChance(at(m), 'home', 60, 'set'))).toEqual([92, 87, 73, 42]);
   });
-  it('takes off up to thirty for angle, twelve on the run and twenty for a snap', () => {
-    expect(shotChance(at(0, 18), 'home', 60, 'set')).toBeCloseTo(70 - AUSSIE.shot.angle, 9);
-    expect(shotChance(at(15), 'home', 60, 'run')).toBe(58);
-    expect(shotChance(at(15), 'home', 60, 'snap')).toBe(50);
-    expect(shotChance({ x: 15, y: 38 }, 'away', 70, 'set')).toBe(75);
+  it('takes off up to twenty-four for angle, seven on the run and fourteen for a snap', () => {
+    expect(shotChance(at(0, 18), 'home', 60, 'set')).toBeCloseTo(87 - 24, 9);
+    expect(shotChance(at(15), 'home', 60, 'run')).toBe(80);
+    expect(shotChance(at(15), 'home', 60, 'snap')).toBe(73);
+    expect(shotChance({ x: 15, y: 38 }, 'away', 70, 'set')).toBe(92);
   });
 });

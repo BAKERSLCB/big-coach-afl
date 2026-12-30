@@ -90,6 +90,8 @@ export function landKick(st: AussieState, f: Flight): void {
   const man = (id: number | null): Man | null => (id === null ? null : st.men[id]!);
   const there = (x: Man | null): boolean => !!x && dist(x.body.pos, at) <= AUSSIE.mark.reach;
   const winner = man(c?.winner ?? null);
+  // Kicked at him and lost: they look for somebody else for a while.
+  if (f.side && f.target !== null && winner?.side !== f.side) st.burnt[f.side] = { man: f.target, until: st.tick + ticks(AUSSIE.choose.burntFor) };
   const loser = man(c?.loser ?? null);
   // Nobody under it, or the man who was going to take it did not get there: it bounces on the way it was going.
   if (!c || (c.outcome !== 'drop' && !there(winner)) || (c.outcome === 'drop' && !there(loser))) {
@@ -102,13 +104,12 @@ export function landKick(st: AussieState, f: Flight): void {
     say(st, 'spoil', winner, at, { other: c.loser });
     const w = anyWay(st);
     const by = between(st, AUSSIE.mark.spoilLeast, AUSSIE.mark.spoilMost);
-    st.lastTouch = winner!.side;
     return roam(st, at, { x: at.x + w.x * by, y: at.y + w.y * by }, 0.7, 1.2, 2.4);
   }
   if (c.outcome === 'drop') {
     const over = c.men.find((id) => st.men[id]!.side !== loser!.side) ?? null;
     say(st, 'drop', loser, at, { other: over });
-    return spill(st, at, 2, loser!.side);
+    return spill(st, at, 2);
   }
   const who = winner!;
   who.body.vel = { x: who.body.vel.x * 0.4, y: who.body.vel.y * 0.4 };
@@ -116,14 +117,18 @@ export function landKick(st: AussieState, f: Flight): void {
     say(st, 'gather', who, at, { contested: c.contested });
     return take(st, who, 'gather', c.contested);
   }
-  say(st, 'mark', who, at, { other: c.contested ? c.loser : null, contested: c.contested, grab: c.grab, intercept: who.side !== f.side, metres: f.metres });
+  say(st, 'mark', who, at, { other: c.contested ? c.loser : null, contested: c.contested, grab: c.grab, intercept: who.side !== f.side, metres: f.metres, ...(f.led && who.id === f.target ? { led: true } : {}) });
   take(st, who, 'mark');
 }
 
 export function settleRuck(st: AussieState, f: Flight): void {
   const lands = f.t0 + f.ticks;
   const [h, a] = f.what === 'throw-in' ? [st.men[st.rucks.home]!, st.men[st.rucks.away]!] : [manAt(st, 'home', 4), manAt(st, 'away', 4)];
-  const [won, lost] = roll(st, ruckWins(h.ratings.ruck - a.ratings.ruck)) ? [h, a] : [a, h];
+  const [hOff, aOff] = [dist(h.body.pos, f.to), dist(a.body.pos, f.to)];
+  const late = AUSSIE.ruck.late;
+  const even = roll(st, ruckWins(h.ratings.ruck - a.ratings.ruck));
+  const home = hOff > late && aOff <= late ? false : aOff > late && hOff <= late ? true : even;
+  const [won, lost] = home ? [h, a] : [a, h];
   const mid = manAt(st, won.side, [5, 6][st.rng.int(0, 1)]!);
   st.contest = {
     kind: 'ruck', at: { ...f.to }, lands, men: [h.id, a.id], outcome: 'tap', winner: won.id, loser: lost.id, contested: true, grab: false,
@@ -140,7 +145,8 @@ export function landRuck(st: AussieState, f: Flight): void {
   for (const id of c.men) st.men[id]!.stunned = st.tick + ticks(0.5);
   say(st, 'tap', won, f.to, { other: c.tapTo ?? c.loser, away: c.tapTo !== null });
   st.phase = { kind: 'play', start: st.tick };
-  if (c.tapTo === null) return spill(st, f.to, 4, won.side);
+  st.tight = { ...f.to };
+  if (c.tapTo === null) return spill(st, f.to, 4);
   const mid = st.men[c.tapTo]!;
   launch(st, { what: 'tap', from: f.to, to: { ...mid.body.pos }, ticks: ticks(0.4), peak: 1, lift0: 2.8, lift1: 1.1, by: won.id, side: won.side, target: mid.id, onTarget: true, metres: 5, result: null });
   act(st, mid, 'receive', st.tick + ticks(0.4));
@@ -160,7 +166,7 @@ export function contestLoose(st: AussieState, at: Vec): void {
   const m = st.men[Number(id)]!;
   // He reaches for it: a step at most, never a jump.
   const d = dist(m.body.pos, at);
-  const by = Math.min(0.35, d * 0.5) / Math.max(0.01, d);
+  const by = Math.min(0.15, d * 0.5) / Math.max(0.01, d);
   m.body.pos = { x: m.body.pos.x + (at.x - m.body.pos.x) * by, y: m.body.pos.y + (at.y - m.body.pos.y) * by };
   act(st, m, 'gather');
   const hard = three.some((x) => x.side !== m.side);

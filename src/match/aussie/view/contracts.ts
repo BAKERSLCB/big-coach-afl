@@ -110,11 +110,11 @@ export interface AussieSceneData {
   runner: Runner<AussieSnapshot>;
   teams: Readonly<Record<Side, TeamSheet>>;
   weather?: Weather;
-  /** Whose side of it the marks on the grass take. */
+  /** The coach's side. For the marks on the grass, once there is an instruction to draw for his men (A5); the scene reads nothing from it yet. */
   coach?: Side;
   /** CSS px of the foot of the ground cards cover now. */
   covered(): number;
-  /** The match is being run ahead unseen: leave the last picture up. */
+  /** The match is being run ahead unseen: leave the last picture up. For skipping to the next break (A2): always false until then. */
   held(): boolean;
   onTap?(man: number | null, right: boolean): void;
   onLayout?(l: AussieLayout): void;
@@ -137,7 +137,13 @@ export interface AussieSceneApi {
 
 // ---- The HUD (view/hud), the words and the sound ----
 
-export type HudRunner = Pick<Runner<AussieSnapshot>, 'prev' | 'cur' | 'alpha' | 'playing' | 'finished' | 'speed' | 'history' | 'play' | 'pause' | 'setSpeed'>;
+export type HudRunner = Pick<Runner<AussieSnapshot>, 'prev' | 'cur' | 'alpha' | 'playing' | 'finished' | 'speed' | 'history' | 'play' | 'pause' | 'setSpeed'>
+  // A beat that gives the coach his seconds before the ball goes up.
+  & Partial<Pick<Runner<AussieSnapshot>, 'slowMo' | 'endBeat'>>;
+/** What the paper says at full time. */
+export interface MatchPaper { head: string; lines: readonly string[] }
+/** Who writes it: the HUD's `report` option. `last`: the snapshot the match finished on. */
+export type PaperOf = (history: readonly AussieEvent[], last: AussieSnapshot) => MatchPaper;
 export interface CoachHost {
   readonly runner: HudRunner;
   /** The coach's side. */

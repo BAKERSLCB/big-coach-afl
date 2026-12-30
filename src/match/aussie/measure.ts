@@ -12,7 +12,7 @@ import { points, type AussieEvent } from './snapshot';
 
 export interface Tally {
   runs: number; passages: number; seconds: number;
-  goals: number; behinds: number; outs: number; times: number;
+  goals: number; behinds: number; /** Over the line, and how many of those were on the full. */ outs: number; full: number; /** The longest each match went without a goal, seconds. */ dry: number[];
   kicks: number; handballs: number; switches: number;
   marks: number; contested: number; grabs: number; intercepts: number; spoils: number; tackles: number; rebounds: number;
   points: Record<Side, number>;
@@ -26,7 +26,7 @@ export interface Tally {
 }
 const pair = (): Record<Side, number> => ({ home: 0, away: 0 });
 export const emptyTally = (): Tally => ({
-  runs: 0, passages: 0, seconds: 0, goals: 0, behinds: 0, outs: 0, times: 0, kicks: 0, handballs: 0, switches: 0,
+  runs: 0, passages: 0, seconds: 0, goals: 0, behinds: 0, outs: 0, full: 0, dry: [], kicks: 0, handballs: 0, switches: 0,
   marks: 0, contested: 0, grabs: 0, intercepts: 0, spoils: 0, tackles: 0, rebounds: 0,
   points: pair(), entries: pair(), forwardMarks: pair(), deepTargets: pair(), deepMarks: pair(), wins: pair(),
 });
@@ -34,7 +34,8 @@ export const emptyTally = (): Tally => ({
 /** Play one seed out; every event in order, and the finished sim. */
 export function playOut(home: TeamSheet, away: TeamSheet, seed: number, swaps: readonly SwapInput[] = []): { sim: AussieSim; events: AussieEvent[] } {
   const sim = new AussieSim(home, away, seed, swaps);
-  const events: AussieEvent[] = [...sim.state.events];
+  // A swap already made is said again on the first tick.
+  const events: AussieEvent[] = sim.state.events.filter((e) => e.kind !== 'swap');
   while (!sim.finished && sim.tick < MAX_MATCH_TICKS) {
     sim.step();
     if (!sim.finished) events.push(...sim.state.events);
@@ -51,11 +52,15 @@ export function measure(home: TeamSheet, away: TeamSheet, seeds: readonly number
     t.seconds += sim.tick * TICK_S;
     let entry: Side | null = null;
     let deep = false;
+    const goals = [0, ...events.filter((e) => e.kind === 'goal').map((e) => e.tick), sim.tick];
+    t.dry.push(Math.max(...goals.slice(1).map((at, i) => at - goals[i]!)) * TICK_S);
     for (const e of events) {
       if (e.kind === 'goal') t.goals++;
       else if (e.kind === 'behind') t.behinds++;
-      else if (e.kind === 'out') t.outs++;
-      else if (e.kind === 'time') t.times++;
+      else if (e.kind === 'out') {
+        t.outs++;
+        if (e.full) t.full++;
+      }
       else if (e.kind === 'kick') {
         t.kicks++;
         if (e.across) t.switches++;

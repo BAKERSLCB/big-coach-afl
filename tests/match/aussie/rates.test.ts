@@ -10,15 +10,17 @@ describe('what the match is judged on', () => {
 
   it('is a game of kicks, marks and scores between even sides, six to eight minutes long', () => {
     const t = measure(TEAMS.even!, TEAMS.even2!, seeds(20));
-    const each = (n: number): number => n / t.passages;
-    expect(each(t.kicks)).toBeGreaterThan(6);
-    expect(each(t.marks)).toBeGreaterThan(3);
-    expect(each(t.tackles)).toBeGreaterThan(2);
-    expect(each(t.tackles)).toBeLessThan(6);
+    const each = (n: number): number => n / t.runs;
+    expect(each(t.kicks)).toBeGreaterThan(48);
+    expect(each(t.marks)).toBeGreaterThan(24);
+    expect(each(t.tackles)).toBeGreaterThan(16);
+    expect(each(t.tackles)).toBeLessThan(42);
     expect(t.goals / (t.goals + t.behinds)).toBeGreaterThan(0.45);
     expect(t.goals / (t.goals + t.behinds)).toBeLessThan(0.65);
-    expect(each(t.goals)).toBeGreaterThan(0.45);
-    expect(each(t.times)).toBeLessThan(0.4);
+    expect(each(t.goals)).toBeGreaterThan(4.8);
+    expect(each(t.goals)).toBeLessThan(9);
+    // Nobody sits through half a match without one.
+    expect([...t.dry].sort((a, b) => a - b)[Math.floor(t.runs / 2)]).toBeLessThan(200);
     expect(t.seconds / t.runs / 60).toBeGreaterThan(6);
     expect(t.seconds / t.runs / 60).toBeLessThan(8);
     expect([t.switches, t.rebounds, t.grabs, t.intercepts, t.spoils].every((n) => n > 0)).toBe(true);

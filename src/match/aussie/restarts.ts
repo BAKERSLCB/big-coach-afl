@@ -1,6 +1,6 @@
 // src/match/aussie/restarts.ts — how the ball comes back (spec §4). It starts again where it went dead: a
 // throw-in over the boundary umpire's head, a kick-in from the goal square after a behind, and only a
-// goal, or time, sends everybody back to the middle. From the whistle on, each man knows where he is
+// goal sends everybody back to the middle. Kicked out on the full, it is the other side's ball on the line. From the whistle on, each man knows where he is
 // wanted and walks, jogs or runs there to suit: nobody is put anywhere.
 import { TICK_S } from '../core/engine';
 import { arrive, brake } from '../core/body';
@@ -49,12 +49,19 @@ export function rucksFor(st: AussieState, at: Vec): Record<Side, number> {
 export function kickIn(st: AussieState, side: Side, from: Vec): Restart {
   const at = fromOwn(side, AUSSIE.kickIn.out, CENTRE.y);
   const [by] = nearest(st.men.filter((m) => m.side === side && SPOTS[m.spot]!.x < 40), at);
-  return { kind: 'kick-in', side, by: by!.id, at, from: { ...from } };
+  return { kind: 'kick-in', side, by: by!.id, at, from: { ...from }, off: null };
 }
 
-/** The side kicking in, by board spot, from its own goal line: men to both pockets, a tall and the wing up the far side. */
+/** Out on the full off `side`'s boot at `out`: the nearest of the others has it there. */
+export function freeKick(st: AussieState, side: Side, out: Vec, off: number | null): Restart {
+  const at = keepIn(out, AUSSIE.freeKick.inFrom);
+  const [by] = nearest(st.men.filter((m) => m.side === side && st.tick >= m.stunned), at);
+  return { kind: 'free', side, by: by!.id, at, from: { ...out }, off };
+}
+
+/** The side kicking in, by board spot, from its own goal line: a small in each pocket for the short one, the tall men long and wide, and nobody asking for it in front of goal. */
 const KICK_IN: readonly (readonly [x: number, y: number])[] = [
-  [17, 22], [32, 46], [15, 58], [27, 14], [42, 62], [36, 30], [40, 50], [45, 8], [66, 58], [58, 22], [54, 42], [76, 36],
+  [30, 34], [36, 44], [18, 54], [18, 22], [46, 64], [30, 12], [30, 64], [50, 7], [66, 58], [58, 22], [54, 42], [76, 36],
 ];
 
 /** Where a man is wanted for the restart that is coming. */
@@ -62,18 +69,28 @@ export function standFor(st: AussieState, m: Man): Vec {
   const r = st.restart;
   if (r.kind === 'bounce') return bounceSpot(m);
   const d = attackDir(m.side);
+  if (r.kind === 'free') {
+    if (m.id === r.by) return r.at;
+    // Everybody is where the play would have him, his own side a step clear of the man on him.
+    const spot = homeSpot(m, r.at);
+    return keepOff(m.side === r.side ? spot : behind(m, homeSpot(opponentOf(st, m), r.at)), r.at, AUSSIE.throwIn.clear, m);
+  }
   if (r.kind === 'kick-in') {
     if (m.id === r.by) return r.at;
     if (m.side === r.side) {
-      const [x, y] = KICK_IN[m.spot]!;
+      // The full back fills the pocket the kicker has left.
+      const left = st.men[r.by]!.spot;
+      const [x, y] = KICK_IN[m.spot === 0 && (left === 2 || left === 3) ? left : m.spot]!;
       return keepIn(fromOwn(m.side, x + 3 * habit(m.id, 9), y + 4 * (habit(m.id, 8) - 0.5)), 3);
     }
     // The other side stands off and in front of them, and covers the middle.
     const [x, y] = KICK_IN[SPOTS[m.spot]!.opponent]!;
-    const off = AUSSIE.kickIn.zone + 3 * habit(m.id, 9);
+    // They give up the pockets to stop the long one.
+    const k = AUSSIE.kickIn;
+    const off = (x < 20 ? k.pocket : k.zone) + 3 * habit(m.id, 9);
     return keepIn(fromOwn(r.side, x + off, y + (CENTRE.y - y) * AUSSIE.shape.fold), 3);
   }
-  const { at, way } = r;
+  const { at, way } = r as Extract<Restart, { kind: 'throw-in' }>;
   if (m.id === st.rucks[m.side]) return { x: at.x - d * 0.9, y: at.y };
   const pos = SPOTS[m.spot]!.position;
   // One runner in under the drop and one the other side of it: whoever wins it has somebody to hit.
@@ -109,6 +126,10 @@ export function fallIn(st: AussieState, m: Man): void {
   arrive(m.body, to, TICK_S, { maxSpeed: Math.max(AUSSIE.shape.walk, Math.min(m.body.maxSpeed * AUSSIE.shape.run, d / left)) });
 }
 
+/** One of the two going up is still on his way. `over`: ticks past when it would have gone without them. */
+export const waitForRucks = (st: AussieState, over: number): boolean => over < ticks(AUSSIE.passage.ruckWait) && st.men.some((m) => m.id === ruckOf(st, m.side) && dist(m.body.pos, standFor(st, m)) >= 1);
+const ruckOf = (st: AussieState, side: Side): number => (st.restart.kind === 'throw-in' ? st.rucks[side] : manAt(st, side, 4).id);
+
 /** One tick of a throw-in being got ready: once the rucks and the runners are there, in it comes. */
 export function stepThrowIn(st: AussieState, r: Extract<Restart, { kind: 'throw-in' }>): void {
   if (st.ball.kind === 'flight') return;
@@ -116,13 +137,13 @@ export function stepThrowIn(st: AussieState, r: Extract<Restart, { kind: 'throw-
   const waited = st.tick - st.phase.start;
   const there = (m: Man, near: number): boolean => dist(m.body.pos, standFor(st, m)) < near;
   const set = st.men.every((m) => (m.id === st.rucks[m.side] ? there(m, 0.8) : m.spot === 5 || m.spot === 6 ? there(m, 2.5) : true));
-  if (waited < ticks(t.least) || (!set && waited < ticks(t.most))) return;
+  if (waited < ticks(t.least) || (!set && waited < ticks(t.most)) || waitForRucks(st, waited - ticks(t.most))) return;
   launch(st, { what: 'throw-in', from: r.from, to: r.at, ticks: ticks(t.up), peak: t.peak, lift0: 1.4, lift1: 2.8, by: null, side: null, target: null, onTarget: true, metres: dist(r.from, r.at), result: null });
   say(st, 'throw-in', null, r.from);
 }
 
-/** One tick before a kick-in: the ball comes back over the fence to him, and then it is a man with the ball (carry.ts). */
-export function stepKickIn(st: AussieState, r: Extract<Restart, { kind: 'kick-in' }>): void {
+/** One tick before a kick-in, or a free on the line: the ball comes back over the fence to him, and then it is a man with the ball (carry.ts). */
+export function stepKickIn(st: AussieState, r: Extract<Restart, { kind: 'kick-in' | 'free' }>): void {
   if (st.ball.kind !== 'loose') return;
   const k = AUSSIE.kickIn;
   const by = st.men[r.by]!;
@@ -138,9 +159,8 @@ export function startRestart(st: AussieState): void {
   const r = st.restart;
   if (r.kind === 'bounce') return;
   commitSwaps(st);
-  st.possession = r.kind === 'kick-in' ? r.side : null;
+  st.possession = r.kind === 'throw-in' ? null : r.side;
   st.reboundFor = r.kind === 'kick-in' ? r.side : null;
-  st.lastTouch = null;
   st.phase = { kind: r.kind, start: st.tick };
   if (r.kind === 'throw-in') st.rucks = rucksFor(st, r.at);
   for (const m of st.men) {

@@ -2,7 +2,7 @@
 // to the siren"): swap two men's spots, see what it gains and what it leaves, and have it
 // happen at the next stoppage. The rival is never told of a swap before it happens: the
 // sim's movement and choices read only `spot`, which changes on the commit.
-import { markTable, normal } from './contests';
+import { markTable, normal, ruckWins } from './contests';
 import type { Side } from './ground';
 import { ON_GROUND, POSITION_NAME, SPOTS, fitAt, ratingsAt, type Footballer, type TeamSheet } from './sheets';
 import { swapProblem, type SwapInput } from './inputs';
@@ -44,7 +44,15 @@ export interface MovePreview {
 }
 /** One end of the ground: how often the forward there marks a long ball against his man. */
 export interface EndPreview { forward: string; defender: string; forwardIsOurs: boolean; before: number; after: number }
-export interface SwapPreview { moves: [MovePreview, MovePreview]; ends: EndPreview[]; /** The opponent the best marker walks away from. */ released: string | null }
+/** The middle, when the swap touches it. `taps`: how often our ruck wins the tap, %. `ground`: our three round the circle at a loose ball against theirs, in rating points a man, over (+) or under (−). */
+export interface MiddlePreview { taps: { before: number; after: number }; ground: { before: number; after: number } }
+export interface SwapPreview {
+  moves: [MovePreview, MovePreview]; ends: EndPreview[];
+  /** The opponent the best marker walks away from. */
+  released: string | null;
+  /** What it costs or gains at the bounce; null when neither man is in it. */
+  middle?: MiddlePreview | null;
+}
 
 const marks = (forward: Footballer, fSpot: number, back: Footballer, bSpot: number): number =>
   normal(markTable({ edge: ratingsAt(forward, SPOTS[fSpot]!.position).aerial - ratingsAt(back, SPOTS[bSpot]!.position).aerial })).attacker;
@@ -86,11 +94,19 @@ export function previewSwap(team: TeamSheet, spots: readonly number[], rival: Te
     const us = team.men[after[spot]!]!;
     ends.push({ forward: attack ? us.name : them.name, defender: attack ? them.name : us.name, forwardIsOurs: attack, before: chance(spots), after: chance(after) });
   }
+  const round = SPOTS.flatMap((s, i) => (s.position === 'ruck' || s.position === 'midfielder' ? [i] : []));
+  const rate = (t: TeamSheet, board: readonly number[], spot: number) => ratingsAt(t.men[board[spot]!]!, SPOTS[spot]!.position);
+  const middle = (board: readonly number[]): { taps: number; ground: number } => ({
+    taps: Math.round(ruckWins(rate(team, board, round[0]!).ruck - rate(rival, theirs, round[0]!).ruck)),
+    ground: Math.round(round.reduce((n, i) => n + rate(team, board, i).ground - rate(rival, theirs, i).ground, 0) / round.length),
+  });
+  const [now, then] = [middle(spots), middle(after)];
   const best = team.men[a]!.stats.handling + team.men[a]!.stats.strength >= team.men[b]!.stats.handling + team.men[b]!.stats.strength ? a : b;
   const left = SPOTS[spotOf(best)]!;
   return {
     moves: [move(a, spotOf(b)), move(b, spotOf(a))], ends,
     released: left.position === 'key-defender' || left.position === 'small-defender' ? rival.men[theirs[left.opponent]!]!.name : null,
+    middle: round.includes(spotOf(a)) || round.includes(spotOf(b)) ? { taps: { before: now.taps, after: then.taps }, ground: { before: now.ground, after: then.ground } } : null,
   };
 }
 
