@@ -1,6 +1,6 @@
 // src/match/aussie/view/hud/scoreboard.ts — the strip along the top, as the telly does it: both clubs in
 // their colours, goals and behinds and what they add up to, a ball by whoever has it with chevrons the way
-// they are kicking, which bounce it is (or the quarter and the clock, once there is one), and a chip that
+// they are kicking, how long to the siren (and which quarter, when there is more than one), and a chip that
 // says what is going on for anybody who has just looked up. The words are a pure model of the snapshot.
 import { TICK_S } from '../../../core/engine';
 import { dist } from '../../../core/vec';
@@ -8,10 +8,12 @@ import { el } from '../../../../ui/dom';
 import { ARC, CENTRE, LENGTH, saidMetres, type Side } from '../../ground';
 import { ballPlace, points, type AussieSnapshot } from '../../snapshot';
 import type { AussieLayout } from '../layout';
-import { put, scoreText, setText, SIDES, wear, type Teams } from './host';
+import { isOver, put, scoreText, setText, SIDES, wear, type Teams } from './host';
 
 /** The last seconds of a quarter show tenths. */
 const TENTHS_S = 10;
+/** The clock goes hot. */
+const LATE_S = 60;
 /** Metres off the middle of the ground that count as a wing. */
 const WING = 20;
 /** A chip stays this long before a small change of scene moves it on. */
@@ -24,7 +26,7 @@ export interface BoardSide { name: string; short: string; line: string; total: s
 export interface BoardModel {
   home: BoardSide;
   away: BoardSide;
-  /** `Bounce` and `4 of 10`; `Q2` and `1:24`; `Full time` and nothing. */
+  /** `Q2` and `1:24`; the clock alone in a match of one quarter; `Siren` or `Full time` and no clock. */
   period: string;
   time: string;
   chip: Chip;
@@ -46,7 +48,7 @@ export function breakName(quarter: number, quarters: number): string {
 /** What is going on. `mine`: whose 50 is `our 50`; null for nobody's, and the letters are used. */
 export function chipFor(s: AussieSnapshot, teams: Teams, mine: Side | null): Chip {
   const chip = (text: string, small = '', o: { big?: boolean; mild?: boolean } = {}): Chip => ({ text, small, big: !!o.big, mild: !!o.mild });
-  if (s.finished || s.phase === 'over') return chip('');
+  if (isOver(s)) return chip('');
   const goalX = (side: Side): number => (s.attack[side] > 0 ? LENGTH : 0);
   if (s.shot) return chip('Set shot', `${saidMetres(s.shot.metres)} m`, { big: true });
   switch (s.phase) {
@@ -54,13 +56,14 @@ export function chipFor(s: AussieSnapshot, teams: Teams, mine: Side | null): Chi
     case 'throw-in': return chip('Throw-in');
     case 'ball-up': return chip('Ball-up');
     case 'kick-in': return chip('Kick-in');
+    case 'free': return chip('Free kick');
     case 'interval': return chip('Have an orange');
     case 'dead':
       switch (s.reason) {
         case 'goal': return chip('Goal', '', { big: true });
         case 'behind': return chip('Behind');
-        case 'out': return chip('Out of bounds');
-        default: return chip('Back to the middle');
+        case 'out': return chip(s.restart?.kind === 'free' ? 'Out on the full' : 'Out of bounds');
+        default: return chip('');
       }
     default: break;
   }
@@ -75,15 +78,18 @@ export function chipFor(s: AussieSnapshot, teams: Teams, mine: Side | null): Chi
 }
 
 export function boardModel(s: AussieSnapshot, teams: Teams, mine: Side | null): BoardModel {
-  const over = s.finished || s.phase === 'over';
+  const over = isOver(s);
   // A ball in the air is still theirs who kicked it; one on the grass is anybody's.
   const loose = s.ball.kind === 'loose' || (s.ball.kind === 'air' && (s.ball.what === 'spill' || s.ball.what === 'bounce'));
   const having: Side | null = over || s.phase === 'dead' || s.phase === 'set-up' || loose ? null : s.possession;
   const side = (k: Side): BoardSide => ({ name: teams[k].name, short: teams[k].short, line: scoreText(s.score[k]), total: String(points(s.score[k])), ball: having === k, right: s.attack[k] > 0 });
   const c = s.clock;
   const [period, time] = over ? ['Full time', '']
-    : c ? (s.phase === 'interval' ? [breakName(c.quarter, c.quarters), ''] : [`Q${c.quarter}`, clockText(c.left)])
-    : s.passage ? ['Bounce', `${s.passage.n} of ${s.passage.of}`] : ['', ''];
+    : !c ? ['', '']
+    : s.phase === 'interval' ? [breakName(c.quarter, c.quarters), '']
+    // It has gone, and somebody still has his kick.
+    : c.left <= 0 ? ['Siren', '']
+    : [c.quarters > 1 ? `Q${c.quarter}` : '', clockText(c.left)];
   return { home: side('home'), away: side('away'), period, time, chip: chipFor(s, teams, mine) };
 }
 
@@ -158,13 +164,16 @@ export class Scoreboard {
     }
     setText(this.period, m.period);
     setText(this.time, m.time);
-    this.time.toggleAttribute('data-count', !s.clock);
+    // The last minute is a different game.
+    this.root.toggleAttribute('data-late', !!s.clock && s.clock.quarter >= s.clock.quarters && s.clock.left <= LATE_S && !isOver(s));
+    // Stopped, it says so: a goal is not eating anybody's time.
+    this.root.toggleAttribute('data-stopped', !!s.clock && !s.clock.running);
     setText(this.text, m.chip.text);
     setText(this.small, m.chip.small);
     this.chip.toggleAttribute('data-big', m.chip.big);
     this.chip.toggleAttribute('data-empty', !m.chip.text);
     const having = SIDES.find((k) => m[k].ball);
-    this.root.setAttribute('aria-label', `${m.home.name} ${m.home.line}, ${m.home.total}. ${m.away.name} ${m.away.line}, ${m.away.total}. ${m.period} ${m.time}. ${[m.chip.text, m.chip.small].filter(Boolean).join(', ')}${having ? `. ${m[having].name} have it, kicking ${m[having].right ? 'right' : 'left'}` : ''}`);
+    this.root.setAttribute('aria-label', `${m.home.name} ${m.home.line}, ${m.home.total}. ${m.away.name} ${m.away.line}, ${m.away.total}. ${[m.period, m.time].filter(Boolean).join(' ')}. ${[m.chip.text, m.chip.small].filter(Boolean).join(', ')}${having ? `. ${m[having].name} have it, kicking ${m[having].right ? 'right' : 'left'}` : ''}`);
   }
 
   /** The ball crosses an arc and back in a second; the chip does not have to. */

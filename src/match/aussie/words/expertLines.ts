@@ -139,7 +139,7 @@ export const EXPERT_LINES: Readonly<Record<string, readonly string[]>> = {
     'I never minded a rushed behind. The coach did.',
     'Sensible. Ugly, but sensible.',
     'One point is the cheapest way out of there.',
-    'Live to fight another bounce.',
+    'Live to fight another kick-in.',
   ],
   wasteful: [
     '{score}. That is a lot of walking back for not much.',
@@ -332,7 +332,7 @@ export const EXPERT_LINES: Readonly<Record<string, readonly string[]>> = {
     'Now the question is who minds {by}. Answer: {on}.',
     '{by} will like that. {player} was a good leash.',
     'That fixes one end. Keep an eye on the other.',
-    'Love it. Hate it. Ask me in ten minutes.',
+    'Love it. Hate it. Ask me at the siren.',
     '{on} gets {by} now. I hope somebody told him.',
   ],
   'swap:one': [
@@ -495,6 +495,14 @@ export const EXPERT_LINES: Readonly<Record<string, readonly string[]>> = {
     'New leaders. Now you find out who panics.',
     '{other} have some work to do. Good.',
   ],
+  'lead:theirs': [
+    "They won't sit on that. Neither should you.",
+    '{team} have the front. Go and ask for it back.',
+    'Behind now. Have a look at that board of yours.',
+    'That is the lead gone. No use sulking about it.',
+    '{team} are in front, and they know it.',
+    'You are chasing now. Move quick, move something.',
+  ],
   level: [
     'Level. So whoever wants it more, or runs more.',
     "Nothing in it. I've gone off my chips.",
@@ -528,10 +536,10 @@ export const EXPERT_LINES: Readonly<Record<string, readonly string[]>> = {
     'I am too old for a close one.',
   ],
   'last:close': [
-    'Win the bounce, kick it long, hold your breath.',
+    'Get hands on it, kick it long, hold your breath.',
     "Everybody's tired. It comes down to who keeps running.",
     "If I had a good knee left I'd go down there.",
-    'One bounce. This is the bit you drove here for.',
+    'Last minute. This is the bit you drove here for.',
     'Forget the board now. Just win the ball.',
     'My knee has gone tight. It knows a close one.',
   ],
@@ -541,14 +549,14 @@ export const EXPERT_LINES: Readonly<Record<string, readonly string[]>> = {
     'Too much to do. Somebody start the barbecue again.',
     'The result is in the bag. Play it out nicely.',
     'Save your legs. Except you, {trailer}. Run.',
-    'Last one. Somebody save me a snag.',
+    'Nearly done. Somebody save me a snag.',
   ],
   drought: [
-    '{n} bounces since {team} last scored.',
+    '{n} minutes since {team} last scored.',
     'Has anybody told {team} where the goals are?',
     'Long time between drinks for {team}.',
     '{team} need a score. Any score. A lucky one.',
-    '{n} bounces and nothing for {team}.',
+    '{n} minutes and nothing for {team}.',
     'Somebody remind {team} which end is theirs.',
   ],
 

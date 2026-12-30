@@ -9,12 +9,12 @@ type Lines<K extends string> = Readonly<Record<K, readonly string[]>>;
 /** What the match was. */
 export const HEADLINES: Lines<Story> = {
   draw: ['Nobody wins, nobody buys', 'All square, all confused', 'Points shared, chips not', '{home} and {away} call it even', 'Everybody shakes hands, nobody smiles'],
-  last: ['{winners} win it at the last bounce', '{winners} leave it late', '{losers} pipped at the post', 'Last bounce, last laugh', '{losers} so close, so cranky'],
+  last: ['{winners} win it in the last minute', '{winners} leave it late', '{losers} pipped at the post', 'Last minute, last laugh', '{losers} so close, so cranky'],
   comeback: ['{winners} back from the dead', '{losers} let one get away', 'Never leave early', '{winners} get up off the grass', 'Down {down}, still won'],
   hiding: ['{winners} by plenty', '{losers} would rather not say', 'Avert your eyes, {losers}', '{winners} hand out a hiding', 'Long day out for {losers}'],
-  wasteful: ['{losers} kick themselves', 'Wrong gap, {losers}', '{losers} miss their way to a loss', 'Straight kicking wins it for {winners}', '{losers} had the shots, not the score'],
+  wasteful: ['{losers} kick themselves', 'Wrong gap, {losers}', '{losers} miss their way to a loss', 'Straight kicking wins it for {winners}', '{winners} need fewer goes at it', '{losers} had the shots, not the score'],
   close: ['{winners} by a whisker', '{winners} hang on', 'Count it again, {losers}', '{losers} just miss', 'Fingernails off the menu'],
-  shootout: ['Goals for everybody, win for {winners}', 'Somebody oil the scoreboard', '{winners} win a shootout', 'Backmen take the day off', 'Horns worn out in {winners} win'],
+  shootout: ['Goals for everybody, win for {winners}', 'Somebody oil the scoreboard', '{winners} win a shootout', 'Backmen take the day off', 'Horns worn out in {winners} win', '{losers} kick plenty, cop more'],
   slog: ['{winners} win a slog', 'Goals hard to come by', '{winners} win ugly, will take it', 'Not pretty, still counts', '{losers} lose the arm wrestle'],
   steady: ['{winners} get the job done', '{winners} too good for {losers}', '{winners} see off {losers}', 'Tidy work, {winners}', '{losers} come up short'],
 };
@@ -28,10 +28,10 @@ export const OPENERS: Lines<Story> = {
     'All that running for {score}. {home} and {away} share the points and the sore legs.',
   ],
   last: [
-    '{winners} went in front after the last bounce and beat {losers} {score}.',
-    '{losers} needed one more stop and did not get it. {winners} won it at the last bounce, {score}.',
+    '{winners} went in front in the last minute and beat {losers} {score}.',
+    '{losers} needed one more stop and did not get it. {winners} won it at the death, {score}.',
     '{winners} beat {losers} {score}, and left it later than anybody should.',
-    'With one bounce to go {winners} were not in front. At the siren they were, {score}.',
+    'With a minute to go {winners} were not in front. At the siren they were, {score}.',
   ],
   comeback: [
     '{winners} were {down} behind, and beat {losers} {score}.',
@@ -92,24 +92,24 @@ export const SWINGS: Lines<Swing> = {
     'There were {n} lead changes, and somebody was cranky after each one.',
   ],
   wire: [
-    '{winners} got in front at the {nth} bounce and were never caught.',
-    '{player} opened the scoring at the {nth} bounce, and {winners} led from there.',
-    '{winners} scored first, at the {nth} bounce, and {losers} chased all day.',
-    'Once {player} put {winners} on the board at the {nth} bounce, they stayed in front.',
+    '{winners} got in front {when} and were never caught.',
+    '{player} opened the scoring {when}, and {winners} led from there.',
+    '{winners} scored first, {when}, and {losers} chased all day.',
+    'Once {player} put {winners} on the board {when}, they stayed in front.',
   ],
   front: [
-    '{player} put {winners} in front for good at the {nth} bounce.',
-    'The one that counted came at the {nth} bounce, when {player} gave {winners} the lead they kept.',
-    '{winners} hit the front at the {nth} bounce, and stayed there.',
-    'After the {nth} bounce {winners} had the lead, and nobody got it off them.',
-    'It turned at the {nth} bounce. {player} scored, {winners} led, and that was that.',
+    '{player} put {winners} in front for good {when}.',
+    'The one that counted came {when}, when {player} gave {winners} the lead they kept.',
+    '{winners} hit the front {when}, and stayed there.',
+    '{winners} took the lead {when}, and nobody got it off them.',
+    'It turned {when}. {player} scored, {winners} led, and that was that.',
   ],
   level: [
-    '{player} got {team} level at the {nth} bounce, and nobody could find another score.',
-    'The last score of the day was {player} tying it up at the {nth} bounce.',
-    '{team} drew level through {player} at the {nth} bounce, and there it stayed.',
-    'It was {player} who squared it for {team}, at the {nth} bounce.',
-    '{team} squared it at the {nth} bounce, and nobody could find another score.',
+    '{player} got {team} level {when}, and nobody could find another score.',
+    'The last score of the day was {player} tying it up {when}.',
+    '{team} drew level through {player} {when}, and there it stayed.',
+    'It was {player} who squared it for {team}, {when}.',
+    '{team} squared it {when}, and nobody could find another score.',
   ],
 };
 

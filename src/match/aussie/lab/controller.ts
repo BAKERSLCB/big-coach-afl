@@ -30,8 +30,8 @@ export interface AussieLabParams {
   sky?: Weather;
 }
 
-/** The ten a bare `#aussielab` opens on: goals at both ends, a big grab, a switch and a rebound early. */
-export const FIRST_MATCH = 44;
+/** The match a bare `#aussielab` opens on: goals at both ends early, the lead going back and forth, and a winner in the last minute. */
+export const FIRST_MATCH = 45;
 
 type Extras = Pick<AussieLabParams, 'swaps' | 'knobs' | 'sky'>;
 function extras(swaps: string | null, knobs: string | null, sky: string | null): Extras {
@@ -121,7 +121,8 @@ export class AussieLab implements CoachHost {
     if (tick === 0) this.keepGoing(() => this.seek(0));
   }
   swap(a: number, b: number): string | null {
-    const problem = this.runner.finished ? 'The siren has gone.' : swapProblem(a, b);
+    const { finished, clock } = this.runner.cur;
+    const problem = finished || clock?.left === 0 ? 'The siren has gone.' : swapProblem(a, b);
     if (!problem) this.write({ a, b });
     return problem;
   }

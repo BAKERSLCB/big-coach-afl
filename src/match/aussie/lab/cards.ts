@@ -19,15 +19,20 @@ abstract class Card {
   private readonly before = document.activeElement;
   private going = false;
 
-  constructor(parent: HTMLElement, label: string, sheet: HTMLElement) {
+  /** `away`: what Escape does, and Enter or the space bar with nothing on it picked out. */
+  constructor(parent: HTMLElement, label: string, sheet: HTMLElement, away: () => void) {
     sheet.setAttribute('role', 'dialog');
     sheet.setAttribute('aria-label', label);
+    sheet.tabIndex = -1;
+    sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.target === sheet && (e.key === ' ' || e.key === 'Enter'))) away(); });
     this.root.append(sheet);
     this.root.setAttribute('data-from', '');
     parent.append(this.root);
     // Its first frame is where it comes from.
     void this.root.offsetWidth;
     this.root.removeAttribute('data-from');
+    // A frame that has not been touched may not take the focus, and a browser says so in red.
+    if (document.hasFocus()) sheet.focus({ preventScroll: true });
   }
   close(): void {
     if (this.going) return;
@@ -63,15 +68,11 @@ export class FirstDay extends Card {
       el('p', {}, el('b', { text: `${best.name} is your best mark.` }), ` ${them.men[bestMark(them)]!.name} is theirs.`),
       el('p', {}, 'The ', el('b', { text: 'magnet board' }), ' is how you run it. Swap any two men, see what it buys and what it leaves open, and it happens at the next stoppage.'),
       el('div', { class: 'al-row' }, go, el('button', { class: 'al-btn', text: 'Show me the board', attrs: { type: 'button' }, onClick: () => { this.close(); hooks.board(); } })));
-    super(parent, 'Your first day', sheet);
+    super(parent, 'Your first day', sheet, () => this.close());
     this.fuse = fuse;
     remember(MET, '1');
     // Anybody touching the card is reading it.
     sheet.addEventListener('pointerdown', () => (this.left = Infinity));
-    sheet.tabIndex = -1;
-    sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.target === sheet && (e.key === ' ' || e.key === 'Enter'))) this.close(); });
-    // A frame that has not been touched may not take the focus, and a browser says so in red.
-    if (document.hasFocus()) sheet.focus({ preventScroll: true });
   }
   /** Once a frame. */
   pass(seconds: number): void {
@@ -84,9 +85,10 @@ export class FirstDay extends Card {
 
 class TurnIt extends Card {
   constructor(parent: HTMLElement, stay: () => void) {
+    const upright = (): void => { stay(); this.close(); };
     super(parent, 'Turn your phone sideways', el('div', { class: 'al-sheet' }, el('div', { class: 'al-phone', attrs: { 'aria-hidden': 'true' } }),
       el('div', {}, el('h2', { text: 'Turn your phone sideways' }), el('p', { text: 'An oval is wider than it is tall. So is a decent view of one.' }),
-        el('div', { class: 'al-row' }, el('button', { class: 'al-btn', text: 'Watch it upright', attrs: { type: 'button' }, onClick: () => { stay(); this.close(); } })))));
+        el('div', { class: 'al-row' }, el('button', { class: 'al-btn', text: 'Watch it upright', attrs: { type: 'button' }, onClick: upright })))), upright);
   }
 }
 

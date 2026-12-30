@@ -17,7 +17,7 @@ import { AUSSIE } from '../knobs';
 import type { Side } from '../ground';
 import type { AussieEvent, AussieSnapshot } from '../snapshot';
 import type { Called } from '../view/contracts';
-import { Book, DEAD, openingOf } from './book';
+import { Book, DEAD, lengthOf, openingOf } from './book';
 import { CALLER_LINES } from './callerLines';
 import { EXPERT_LINES, YARNS } from './expertLines';
 import { FIT_CHARS, fillLine, hashText } from './fill';
@@ -77,6 +77,8 @@ export class Commentary {
   private said: Call[] = [];
   private book = new Book();
   private tick = -1;
+  /** Seconds of play in the match. */
+  private length: number | null = null;
   /** Events taken from the log, and the last of them: a log that has changed underneath is another match. */
   private taken = 0;
   private lastTaken: AussieEvent | null = null;
@@ -98,18 +100,18 @@ export class Commentary {
   calls(history: readonly AussieEvent[], cur: AussieSnapshot): readonly Call[] {
     const changed = history.length < this.taken || (this.taken > 0 && history[this.taken - 1] !== this.lastTaken);
     if (changed || cur.tick < this.tick || (cur.tick === 0 && boardOf(cur) !== this.start)) this.reset();
-    const of = cur.passage?.of ?? null;
     if (this.tick < 0) {
+      this.length = lengthOf(cur);
       if (cur.tick === 0) this.start = boardOf(cur);
       this.tick = 0;
-      for (const e of openingOf(history, cur)) this.take(e, of);
+      for (const e of openingOf(history, cur)) this.take(e);
       this.speak(0);
     }
     while (this.tick < cur.tick) {
       this.tick++;
       for (; this.taken < history.length && history[this.taken]!.tick <= this.tick; this.taken++) {
         this.lastTaken = history[this.taken]!;
-        if (this.lastTaken.tick > 0) this.take(this.lastTaken, of);
+        if (this.lastTaken.tick > 0) this.take(this.lastTaken);
       }
       this.speak(this.tick);
     }
@@ -130,17 +132,17 @@ export class Commentary {
 
   // ── What there is to say ──────────────────────────────────────────────────
 
-  private take(e: AussieEvent, of: number | null): void {
+  private take(e: AussieEvent): void {
     const { book } = this;
     this.mix = hashText(`${this.mix}:${e.kind}:${e.tick}:${e.man ?? ''}`);
-    const scene: Scene = { teams: this.teams, coach: this.coach, book, of, before: { last: book.last, hands: book.hands } };
+    const scene: Scene = { teams: this.teams, coach: this.coach, book, length: this.length, before: { last: book.last, hands: book.hands } };
     book.write(e);
     this.overtaken(e);
     const call = callOf(e, scene);
     // Several magnets can move before the first bounce. One of them is news.
     if (call && !(call.keys[0] === 'swap:start' && this.waiting.some((w) => w.keys[0] === 'swap:start'))) this.add(call, e.tick);
 
-    // One bounce to go says all the scoreboard needs to.
+    // The last bounce or so says all the scoreboard needs to.
     if (call?.keys[0]?.startsWith('restart:last')) this.waiting = this.waiting.filter((w) => !w.keys[0]!.startsWith('score:'));
 
     if (e.kind === 'mark' || e.kind === 'spoil') {
@@ -161,7 +163,8 @@ export class Commentary {
       if (view) this.remark(view, e.tick, { after: 3, keep: 3, weight: 2 });
     }
     if (DEAD.has(e.kind) && e.kind !== 'end') {
-      const why = this.best(whyRemarks(e, scene), e.tick);
+      // A goal has the walk back to the middle to come. The rest is a throw or a kick away from going again, so it is one or the other.
+      const why = this.best(e.kind === 'goal' ? whyRemarks(e, scene) : [...whyRemarks(e, scene), ...stockTake(scene, e.tick)], e.tick);
       if (why) this.remark(why, e.tick, { after: CALLS.breath, keep: CALLS.stale.colour, weight: why.worth >= 7 ? 2 : 1 });
       if (e.kind === 'quarter-end') this.add({ keys: ['break'], weight: 1, who: 'colour', fill: {}, after: 3, keep: 6 }, e.tick);
       if (e.kind === 'goal') {
@@ -169,14 +172,14 @@ export class Commentary {
         if (board) this.add(board, e.tick);
       }
     }
-    if (e.kind === 'passage' && book.passage.n > 1 && !this.waiting.some((w) => w.keys[0]!.startsWith('swap:'))) this.between(scene, e.tick);
+    if (e.kind === 'passage' && book.bounces && !this.waiting.some((w) => w.keys[0]!.startsWith('swap:'))) this.between(scene, e.tick);
   }
 
   /** The ball is back in the middle and nobody is doing anything: the match so far, or the snags. */
   private between(s: Scene, tick: number): void {
     // After a goal the scoreboard comes first.
-    const after = s.book.previous.goal ? 3.2 : this.waiting.length ? 2 : 0.6;
-    const r = this.best(stockTake(s), tick);
+    const after = this.waiting.length ? 2 : 0.6;
+    const r = this.best(stockTake(s, tick), tick);
     if (r) this.remark(r, tick, { after, keep: 6, weight: r.worth >= 7 ? 2 : 1 });
     this.idle(s, tick, r ? after + (r.then ? 7 : 4) : after);
   }
@@ -221,7 +224,7 @@ export class Commentary {
   private speak(tick: number): void {
     const { hold, stale } = CALLS;
     this.waiting = this.waiting.filter((w) => tick - w.from <= ticksIn(w.keep ?? (w.weight >= 3 ? stale.big : w.who === 'colour' ? stale.colour : w.weight === 0 ? stale.filler : stale.play)));
-    if (this.hushed(tick)) return;
+    if (this.hushed(tick) && !this.waiting.some((w) => w.keys[0]!.startsWith('time:'))) return;
     for (;;) {
       const ready = this.waiting.filter((w) => w.from <= tick);
       if (!ready.length) return;

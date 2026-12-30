@@ -86,6 +86,9 @@ export function guernseyPaint(k: Kit): string {
 /** His number on a scrap of guernsey. */
 export const shirt = (kit: Kit, num: number, cls = ''): HTMLElement => wear(el('b', { class: `ah-shirt ${cls}`.trim(), text: String(num) }), kit);
 
+/** The siren has gone and that was the match, though they are still out there shaking hands. */
+export const isOver = (s: AussieSnapshot): boolean => s.finished || s.phase === 'over' || (s.clock !== null && s.phase === 'dead' && s.reason === 'time');
+
 // ---- Places on the page ----
 
 /** Put a node exactly on a rectangle of the layout. */

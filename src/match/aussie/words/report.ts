@@ -19,10 +19,14 @@ export function matchReport(history: readonly AussieEvent[], teams: Teams, coach
     if (text === null) throw new Error(`The paper has a blank it cannot fill: ${from}`);
     return text;
   };
+  // It is this club's paper: a line about one side is about them, win or lose.
+  const { leader } = f.book;
+  const [us, them] = leader === coach ? ['{winners}', '{losers}'] : ['{losers}', '{winners}'];
+  const ours = (l: string): boolean => l.includes(us!) || !l.includes(them!);
   const extra = f.extras[issue % Math.max(1, f.extras.length)];
   const swing = f.swing && !(f.swing.key === 'front' && f.story.key === 'last') ? f.swing : null;
   return {
-    head: write(`head:${f.story.key}`, HEADLINES[f.story.key], f.story.fill),
+    head: write(`head:${f.story.key}`, HEADLINES[f.story.key].filter(ours), f.story.fill),
     lines: [
       [write(`open:${f.story.key}`, OPENERS[f.story.key], f.story.fill), ...(swing ? [write(`swing:${swing.key}`, whole(SWINGS[swing.key], swing.fill), swing.fill)] : [])].join(' '),
       f.magnets.map((m, i) => write(`magnet:${m.key}:${i}`, MAGNETS[m.key], m.fill)).join(' '),

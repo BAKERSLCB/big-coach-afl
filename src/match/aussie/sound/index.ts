@@ -6,9 +6,11 @@ import { TICK_S } from '../../core/engine';
 import type { Side } from '../ground';
 import type { TeamSheet } from '../sheets';
 import { points, type AussieEvent, type AussieSnapshot } from '../snapshot';
-import { audibleAt, crowdAfter, crowdAt, cuesBetween, quiet, SOUND, type Cue, type Heard } from './cues';
+import { audibleAt, crowdAfter, crowdAt, cuesBetween, quiet, sirenGone, SOUND, type Cue, type Heard } from './cues';
 import { readMuted, writeMuted } from './mute';
 import { SoundPlayer, type Speaker } from './player';
+
+export { pageSpeaker } from './player';
 
 /** More ticks than this between two frames is a seek or a stall, not play. */
 const MOST_TICKS = 14;
@@ -98,7 +100,8 @@ export class Booth {
     this.was = now;
     const jumped = !was || now.time < was.time || now.time - was.time > MOST_TICKS * Math.max(1, o.speed / 2);
     if (jumped) return this.stop();
-    if (s.finished) return this.after(was, now, history, o.speed, dt);
+    // They are out there a while yet, and whether the match is held for a card or not, so are the crowd.
+    if (sirenGone(now.snap)) return this.after(was, now, history, o.speed, dt);
     if (!o.playing) return this.stop();
     if (dt > 0) {
       const going = ((now.time - was.time) * TICK_S) / dt;

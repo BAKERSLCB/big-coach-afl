@@ -7,7 +7,7 @@ import { getRoot } from '../../../ui/dom';
 import { densityScaleConfig, trackDensity } from '../../../world/density';
 import { applyAussie, checkAussie } from '../knobs';
 import type { AussieSceneApi, AussieSceneData, Called } from '../view/contracts';
-import { Booth } from '../sound';
+import { Booth, pageSpeaker } from '../sound';
 import { holding } from '../view/art/footballer';
 import { Hud } from '../view/hud';
 import { AUSSIE_SCENE_KEY, AussieScene } from '../view/scene';
@@ -46,6 +46,8 @@ export function bootAussieLab(alone = false): void {
   let undoKnobs: (() => void) | null = null;
   /** Somebody has tapped, and browsers let sound start only inside a tap. */
   let tapped = false;
+  /** One for the page: a match that ends does not take the sound with it. */
+  const speaker = pageSpeaker();
   let speed = 1;
   let fps = 60;
   /** Stopped for a card, and to go on when it is put away. */
@@ -68,13 +70,13 @@ export function bootAussieLab(alone = false): void {
     if (params.knobs && !bad.length) undoKnobs = applyAussie(params.knobs);
     // Not played, so not in the address or a Flag either.
     const { knobs, ...plain } = params;
-    const lab = new AussieLab(bad.length ? plain : params, (r) => {
+    // From the first bounce even when the address has a tick in it: the picture gets there by having seen all of it, as it would have if it had been watched.
+    const lab = new AussieLab({ ...(bad.length ? plain : params), tick: 0 }, (r) => {
       // Every tick, on a seek too: what the picture remembers it has to have seen.
       if (now?.lab.runner === r) now.scene.see();
     });
     lab.runner.setSpeed(speed);
     curtain.drop(lab.teams, params.seed);
-    readdress(lab.hash());
 
     const data: AussieSceneData = {
       runner: lab.runner, teams: lab.teams, coach: lab.side, ...(params.sky && { weather: params.sky }),
@@ -84,7 +86,7 @@ export function bootAussieLab(alone = false): void {
       onLayout: (l) => now?.panel.place(l),
       onLoading: (k) => curtain.share(k),
       onReady: (scene) => {
-        const booth = new Booth(lab.teams, lab.side);
+        const booth = new Booth(lab.teams, lab.side, { speaker });
         if (tapped) booth.wake();
         const panel = new Panel(root, lab, {
           restart: start, stats,
@@ -98,11 +100,14 @@ export function bootAussieLab(alone = false): void {
           report: (events, last) => matchReport(events, lab.teams, lab.side, last),
         });
         now = { lab, scene, hud, panel, words: new Commentary(lab.teams, lab.side, params.seed), booth, calls: [], called: -1 };
+        if (params.tick) lab.seek(params.tick);
+        readdress(lab.hash());
         curtain.lift();
         if (bad.length) panel.say(`Knobs left alone: ${bad.join('; ')}`);
         else if (knobs) panel.say('Playing with your knobs.');
         // A tick in the address is a moment to look at; anything else is a match, and it starts itself.
         if (params.tick === 0) lab.play();
+        else panel.invite();
       },
     };
     // A frame for the curtain to be seen before the painting starts.
@@ -213,6 +218,8 @@ function readdress(hash: string): void {
 function open(data: AussieSceneData, frame: (delta: number) => void): Phaser.Game {
   const game = new Phaser.Game({
     type: Phaser.AUTO, parent: 'game-root', backgroundColor: OUTSIDE, audio: { noAudio: true }, banner: false,
+    // In somebody else's frame the page may not take the focus, and it has no use for it.
+    autoFocus: false,
     // Pixel art at whole canvas pixels: sampled nearest, never smoothed.
     pixelArt: true, roundPixels: true, disablePreFX: true, disablePostFX: true,
     scale: densityScaleConfig(), scene: [],

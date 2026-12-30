@@ -1,7 +1,7 @@
 // src/match/aussie/words/moments.ts — which moment an event is: the caller's half of the box. An event
 // becomes the lists of lines (callerLines.ts) that are true of it, how much it matters and the names that
 // go in the blanks. Pure: it reads the book (book.ts) and says nothing itself; commentary.ts does.
-import { CENTRE, otherSide, upfield, type Side } from '../ground';
+import { ARC, CENTRE, otherSide, upfield, type Side } from '../ground';
 import { SPOTS } from '../sheets';
 import { points, type AussieEvent } from '../snapshot';
 import { BOOK, metresToGoal, missOf, zoneOf, type Book, type Moved, type Swap } from './book';
@@ -29,6 +29,7 @@ export interface Moment {
 export const CALLER = {
   /** A long kick at goal; how far off straight in front is an angle, and is nearly on the line. */
   long: 28,
+  fifty: ARC,
   angle: 0.36,
   wide: 0.72,
   /** A long kick to the full forward that means to come down this near the goals is a bomb. */
@@ -36,8 +37,6 @@ export const CALLER = {
   bombFrom: 19,
   longKick: 20,
   shortKick: 12,
-  /** How far either way of the centre is still the middle of the ground. */
-  middle: 16,
   /** From this near his own goals he is just getting it out of there. */
   trouble: 24,
   /** Centimetres: a man this size picking it up off the ground is news. */
@@ -48,6 +47,8 @@ export const CALLER = {
   chainRun: 26,
   /** A lead that is a hiding, one kick's worth, and points behind at some stage that make a comeback. */
   hiding: 25,
+  /** Points nobody gets back in the last minute. */
+  done: 12,
   close: 6,
   comeback: 9,
 } as const;
@@ -60,8 +61,8 @@ export interface Scene {
   book: Book;
   /** What had just happened before this event. */
   before: { last: AussieEvent | null; hands: AussieEvent | null };
-  /** How many passages the match is; null in one with a clock. */
-  of: number | null;
+  /** How long the match is, seconds of play; null when nobody can say. */
+  length: number | null;
 }
 
 /** Everything any line may ask for of the score and the two sides, from one side's end. */
@@ -89,7 +90,9 @@ export const spotName = (spot: number): string => (PLACES.has(SPOTS[spot]!.name)
 const say = (keys: string | readonly string[], weight: Weight, fill: Fill, more: Partial<Moment> = {}): Moment => ({ keys: typeof keys === 'string' ? [keys] : keys, weight, fill, who: 'call', ...more });
 const some = (...keys: (string | false | null | undefined)[]): string[] => keys.filter((k): k is string => !!k);
 
-const lastBounce = (s: Scene): boolean => s.of !== null && s.book.passage.n >= s.of;
+/** Seconds left as something happens. */
+export const leftAt = ({ book, length }: Pick<Scene, 'book' | 'length'>, tick: number): number => (length === null ? Infinity : Math.max(0, length - book.playedAt(tick)));
+const late = (s: Scene, tick: number): boolean => leftAt(s, tick) <= BOOK.late;
 
 function markOf(e: AussieEvent, s: Scene, base: Fill): Moment {
   const { book, before } = s;
@@ -99,15 +102,15 @@ function markOf(e: AussieEvent, s: Scene, base: Fill): Moment {
   const kick = before.last?.kind === 'kick' ? before.last : null;
   if (e.grab) return say('mark:grab', 3, base);
   if (before.last?.kind === 'shot') return say('short', 2, { ...menFill(s.teams, before.last.man, e.man) });
-  const in50 = near <= 31;
+  const in50 = near <= CALLER.fifty;
   const duel = e.contested && e.other !== null && book.opponentOf(e.man!) === e.other;
   if (e.intercept) {
     const wanted = kick?.other != null && nameOf(s.teams, kick.other) !== player ? nameOf(s.teams, kick.other) : undefined;
     return say(some('mark:intercept', duel && 'mark:duel'), 2, { ...base, on: wanted ?? base.on });
   }
   if (e.contested) return say(some('mark:contested', duel && 'mark:duel', in50 && 'mark:in50'), 2, base);
-  if (in50) return say('mark:in50', 2, base);
-  return say(some('mark', zoneOf(book.spotOf(e.man!)) === 'forward' && 'mark:lead'), 1, base);
+  if (in50) return say(some('mark:in50', e.led && 'mark:lead'), 2, base);
+  return say(some('mark', e.led && 'mark:lead'), 1, base);
 }
 
 function kickOf(e: AussieEvent, s: Scene, base: Fill): Moment | null {
@@ -116,6 +119,8 @@ function kickOf(e: AussieEvent, s: Scene, base: Fill): Moment | null {
   const near = metresToGoal(side, e.at);
   const chain = chainOf(s, base);
   if (chain) return chain;
+  // Across the front of goal is not a switch: that is made behind the play, to open the ground up.
+  if (near <= CALLER.fifty) return say(e.across ? 'kick:centre' : 'kick:short', 1, base);
   if (e.inside50) return say(e.toSpot === 11 && metres >= CALLER.bombFrom && near - metres <= CALLER.square ? 'kick:bomb' : 'kick:in50', 2, base);
   if (e.across) return say('kick:switch', 2, base);
   if (upfield(side, e.at) < CALLER.trouble && Math.abs(e.at.y - CENTRE.y) < 26) return say(some('kick:clear', metres >= CALLER.longKick && 'kick:long'), 1, base);
@@ -138,7 +143,7 @@ function lineUp(e: AussieEvent, s: Scene, base: Fill): Moment {
   const wide = wideness(e.at, metres);
   const down = book.points(otherSide(side)) - book.points(side);
   const where = wide >= CALLER.wide ? 'set:wide' : metres >= CALLER.long ? 'set:long' : wide >= CALLER.angle ? 'set:angle' : 'set:front';
-  return say(lastBounce(s) && down >= 1 && down < 6 ? 'set:lead' : where, 2, { ...base, dist: distWords(metres) }, { after: 1.3, keep: 1.8 });
+  return say(late(s, e.tick) && down >= 1 && down < 6 ? 'set:lead' : where, 2, { ...base, dist: distWords(metres) }, { after: 1.3, keep: 1.8 });
 }
 
 function goalCall(e: AussieEvent, s: Scene, base: Fill): Moment {
@@ -147,9 +152,9 @@ function goalCall(e: AussieEvent, s: Scene, base: Fill): Moment {
   const got = book.scores[book.scores.length - 1]!;
   const them = otherSide(side);
   const { last } = before;
-  if (lastBounce(s) && got.was[side] <= got.was[them]) {
-    if (got.now[side] > got.now[them]) return say('goal:late-lead', 4, base);
-    if (got.now[side] === got.now[them]) return say('goal:late-level', 4, base);
+  if (late(s, got.tick) && got.was[side] <= got.was[them] && got.now[side] >= got.now[them]) {
+    const level = got.now[side] === got.now[them];
+    return say(got.siren ? (level ? 'goal:siren-level' : 'goal:siren') : level ? 'goal:late-level' : 'goal:late-lead', 4, base);
   }
   if (last?.kind === 'kick') return say('goal:fluke', 3, { ...base, on: menFill(s.teams, last.man, last.other).on });
   const from = last?.kind === 'shot' ? last : e;
@@ -171,6 +176,7 @@ function behindOf(e: AussieEvent, s: Scene, base: Fill): Moment {
   if (got.was[side] === got.was[them] && s.book.scores.length > 1) return say('behind:lead', 3, base);
   if (got.now[side] === got.now[them]) return say('behind:level', 3, base);
   if (e.man === null) return say('behind:rushed', 2, base);
+  if (e.post) return say('behind:post', 3, base);
   const miss = missOf(e.at);
   return miss === 'plain' ? say('behind', 3, base) : say([`behind:${miss}`], 3, base);
 }
@@ -206,14 +212,16 @@ function swapOf(e: AussieEvent, s: Scene): Moment {
   return say(which, 3, fill, { after: swap.start ? 0 : 0.5, keep: 6 });
 }
 
-export function endOf({ book, teams, of }: Scene): Moment {
+export function endOf({ book, teams, length }: Scene): Moment {
   const fill = sideFill({ teams, book }, null);
   const { leader, margin } = book;
   const key = ((): string => {
+    // The siren has been and gone, and he has had his kick.
+    if (book.siren) return leader ? 'end:after' : 'end:after-draw';
     if (!leader) return 'end:draw';
     // The score that put them in front for good, and when it came.
     const last = [...book.scores].reverse().find((x) => x.side === leader && x.was[leader] <= x.was[otherSide(leader)]);
-    if (of !== null && last && last.passage >= of) return 'end:last';
+    if (length !== null && last && length - last.at <= BOOK.late) return 'end:last';
     if (book.behind[leader] >= CALLER.comeback) return 'end:comeback';
     return margin <= CALLER.close ? 'end:close' : margin >= CALLER.hiding ? 'end:hiding' : 'end';
   })();
@@ -226,25 +234,28 @@ export function callOf(e: AussieEvent, s: Scene): Moment | null {
   const { last } = before;
   const side = e.side ?? (e.man === null ? null : sideOf(e.man));
   const base: Fill = { ...sideFill(s, side), ...menFill(teams, e.man, e.other) };
+  const cleared = book.cleared?.tick === e.tick && (book.spell.by === 'passage' ? 'clearance' : 'clearance:line');
   switch (e.kind) {
     case 'passage':
-      if (book.passage.n === 1) return say('open', 3, { ...sideFill(s, 'home') });
-      if (lastBounce(s) && s.of! > 1) return say(book.leader ? 'restart:last' : 'restart:last-level', 2, base, { after: 0.6, keep: 6 });
+      if (!book.bounces) return say('open', 3, { ...sideFill(s, 'home') });
+      // With it all over bar the walking off there is nothing riding on a bounce.
+      if (late(s, e.tick) && book.margin <= CALLER.done) return say(book.leader ? 'restart:last' : 'restart:last-level', 2, base, { after: 0.6, keep: 6 });
       return null;
-    case 'bounce': return say('bounce', 1, base);
+    case 'bounce': return say(book.bounces === 1 ? 'bounce:first' : 'bounce', 1, base);
     case 'tap': return say(e.away ? 'tap:clean' : 'tap:spill', 1, base);
-    case 'clearance': return say('clearance', 2, base);
-    // The first boot to it after the bounce, still in the middle of the ground.
-    case 'kick': return book.passage.kicks === 1 && Math.abs(e.at.x - CENTRE.x) < CALLER.middle && last?.kind !== 'mark' ? say('clearance', 2, base) : kickOf(e, s, base);
+    // Whatever he does with it, on the same tick, says it better.
+    case 'clearance': return null;
+    case 'kick': return cleared && !e.inside50 ? say(cleared, 2, base) : kickOf(e, s, base);
     case 'handball':
+      if (cleared) return say('clearance:hands', 2, base);
       if (e.away && last?.kind === 'tackle') return say('hands:tackle', 1, { ...base, ...menFill(teams, e.man, e.other, last.man) });
       return chainOf(s, base) ?? say('hands', 0, base);
-    case 'run-bounce': return say('run-bounce', 1, base);
+    case 'run-bounce': return cleared ? say('clearance:run', 2, base) : say('run-bounce', 1, base);
     case 'mark': return markOf(e, s, base);
     case 'gather': {
       if (last?.kind === 'shot') return say('short', 2, menFill(teams, last.man, e.man));
-      const loose = before.hands && e.tick - before.hands.tick <= BOOK.crumb * 20 ? before.hands : null;
-      if (loose && loose.man !== e.man && metresToGoal(side!, e.at) <= 31) return say(footballer(teams, e.man!).cm >= CALLER.tall ? 'crumb:tall' : 'crumb', 2, base);
+      const loose = before.hands && e.tick - before.hands.tick <= BOOK.crumb ? before.hands : null;
+      if (loose && loose.man !== e.man && metresToGoal(side!, e.at) <= CALLER.fifty) return say(footballer(teams, e.man!).cm >= CALLER.tall ? 'crumb:tall' : 'crumb', 2, base);
       // A short kick straight into his arms is only a gather by the laws.
       return e.contested ? say('gather:hard', 1, base) : say('gather', 0, base);
     }
@@ -262,16 +273,16 @@ export function callOf(e: AussieEvent, s: Scene): Moment | null {
     case 'goal': return { ...goalCall(e, s, base), sharp: true };
     case 'behind': return { ...behindOf(e, s, base), sharp: true };
     case 'out':
-      if (e.man !== null && last?.kind === 'shot' && last.man === e.man) return say('out:shot', 3, base);
-      if (e.man !== null && last?.kind === 'kick' && last.man === e.man) return say('out:kick', 2, { ...base, on: menFill(teams, e.man, last.other).on });
-      return say(e.man !== null && last?.kind !== 'handball' && last?.kind !== 'tap' ? 'out:carried' : 'out', 2, base);
-    case 'time': return say('time', 2, base);
+      if (e.full) return last?.kind === 'shot' ? say('out:shot', 3, base) : say('out:kick', 2, { ...base, on: menFill(teams, e.man, last?.other ?? null).on });
+      return say(e.man !== null && last?.man === e.man && last.kind !== 'kick' && last.kind !== 'shot' && last.kind !== 'handball' ? 'out:carried' : 'out', 2, base);
+    // It cannot wait, not even for a man in his run-up.
+    case 'time': return say(last?.kind === 'shot' ? 'time:air' : 'time:set', 4, base, { sharp: true });
     case 'swap': return swapOf(e, s);
     case 'end': return endOf(s);
     case 'quarter-start': return say('quarter-start', 3, base);
     case 'quarter-end': return say(book.leader ? 'quarter-end' : 'quarter-end:level', 3, base);
     case 'throw-in': case 'ball-up': return say(e.kind, 1, base);
     case 'kick-in': return say('kick-in', 1, base);
-    case 'free': return say('free', 2, base);
+    case 'free': return say(last?.kind === 'out' ? 'free:full' : 'free', 1, base);
   }
 }

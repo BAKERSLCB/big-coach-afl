@@ -47,13 +47,16 @@ const ICONS = { pause: icon('M6 4h4v16H6zM14 4h4v16h-4z'), play: icon('M7 3.5v17
 const HOW = [
   'They play it. You run the magnet board.',
   'Swap any two men. It happens at the next stoppage.',
-  'Six through the big posts, one either side. Ten goes at it.',
+  'Six through the big posts, one either side. Most at the siren wins.',
 ];
 
 const said = (kind: EventKind, also: (e: AussieEvent) => boolean = () => true) => (s: AussieSnapshot): boolean => s.events.some((e) => e.kind === kind && also(e));
 /** Moments worth going to, for whoever is checking the picture, and how many ticks before each to start from. */
 const JUMPS: Readonly<Record<string, readonly [when: (s: AussieSnapshot) => boolean, runUp: number]>> = {
   'Next bounce': [said('bounce'), 20],
+  'Throw-in': [said('throw-in'), 50],
+  'Kick-in': [said('kick-in'), 30],
+  'On the full': [said('out', (e) => e.full === true), 40],
   'Set shot': [said('set-shot'), 6],
   'Big grab': [said('mark', (e) => e.grab === true), 44],
   'Pack of three': [(s) => s.contest?.kind === 'mark' && s.contest.men.length > 2, 16],
@@ -63,9 +66,10 @@ const JUMPS: Readonly<Record<string, readonly [when: (s: AussieSnapshot) => bool
   Switch: [said('kick', (e) => e.across === true), 14],
   Goal: [said('goal'), 50],
   Behind: [said('behind'), 50],
+  'Off the post': [said('behind', (e) => e.post === true), 40],
   'Out of bounds': [said('out'), 40],
   'Swap happens': [said('swap'), 20],
-  'Full time': [(s) => s.finished, 40],
+  Siren: [(s) => s.events.some((e) => e.kind === 'time' || e.kind === 'end'), 60],
 };
 
 const put = (n: HTMLElement, text: string): void => { if (n.textContent !== text) n.textContent = text; };
@@ -85,10 +89,15 @@ export class Panel {
   private readonly code = el('input', { class: 'al-input', attrs: { type: 'text', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Link or code for this moment' } });
   private readonly scrub = el('input', { class: 'al-scrub', attrs: { type: 'range', min: '0', max: '1', value: '0', step: '1', 'aria-label': 'Scrub' } });
   private readonly readout = el('output', { class: 'al-read' });
+  /** For a match opened at a moment, stopped: the way in is the biggest thing on it. */
+  private readonly look = el('div', { class: 'al-look' });
   private readonly toast = el('p', { class: 'al-toast', attrs: { role: 'status' } });
   private scrubbing = false;
   private hush = 0;
   private last = '';
+  private invited = 0;
+  /** What had the focus when the menu came up. */
+  private from: Element | null = null;
 
   constructor(parent: HTMLElement, private readonly lab: AussieLab, private readonly hooks: PanelHooks, drawerOpen = false) {
     this.playBtn = this.press('', () => this.toggle(), 'al-key');
@@ -104,7 +113,12 @@ export class Panel {
     this.menu.hidden = true;
     this.drawer.hidden = !drawerOpen;
     this.dock = el('div', { class: 'al-dock', attrs: { role: 'group', 'aria-label': 'Match controls' } }, this.playBtn, this.speedBtn, this.menuBtn);
-    this.root = el('div', { class: 'al-root' }, this.dock, this.drawer, this.menu, this.toast);
+    const go = this.press('', () => lab.play(), 'al-play');
+    go.innerHTML = ICONS.play;
+    go.setAttribute('aria-label', 'Play from here');
+    this.look.append(go, el('p', { text: 'Somebody wants you to see this' }));
+    this.look.hidden = true;
+    this.root = el('div', { class: 'al-root' }, this.look, this.dock, this.drawer, this.menu, this.toast);
     parent.append(this.root);
     this.sync();
   }
@@ -140,6 +154,12 @@ export class Panel {
     this.hush = window.setTimeout(() => this.toast.removeAttribute('data-on'), 2600);
   }
 
+  /** Opened at a moment: ask them in. It goes as soon as anything moves. */
+  invite(): void {
+    this.invited = this.lab.tick;
+    this.look.hidden = false;
+  }
+
   toggle(): void {
     const { runner } = this.lab;
     if (runner.finished) this.hooks.restart(this.again());
@@ -173,9 +193,10 @@ export class Panel {
         this.press('Play it again', () => hooks.restart(this.again())),
         this.press('New match', () => hooks.restart({ ...this.again(), seed: anySeed() }))),
       this.clubs('home', 'You coach'), this.clubs('away', 'Against'),
-      el('div', { class: 'al-row' }, this.soundBtn, share, this.press('Who are we again?', () => { this.shut(); hooks.remind(); }), dev),
+      el('div', { class: 'al-row al-more' }, this.soundBtn, share, this.press('Who are we again?', () => { this.shut(); hooks.remind(); }), dev),
       this.how, this.handOn);
     menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.shut(); });
+    menu.tabIndex = -1;
     return menu;
   }
 
@@ -193,11 +214,16 @@ export class Panel {
   private show(): void {
     this.how.hidden = false;
     this.handOn.hidden = true;
+    this.from = document.activeElement;
     this.menu.hidden = false;
     this.menu.scrollTop = 0;
+    this.menu.focus({ preventScroll: true });
   }
   shut(): void {
+    if (!this.open) return;
+    const inside = this.menu.contains(document.activeElement);
     this.menu.hidden = true;
+    if (inside && this.from instanceof HTMLElement && this.from !== document.body) this.from.focus({ preventScroll: true });
   }
 
   /** The match on screen from its first bounce. Its swaps belong to the last time it was played. */
@@ -217,6 +243,8 @@ export class Panel {
     this.handOn.hidden = false;
     this.code.value = link ?? this.lab.flag();
     this.copyBtn.textContent = 'Copy';
+    // On a short screen it is under the fold, and a copy nobody can see is not much of one.
+    this.handOn.scrollIntoView({ block: 'nearest' });
     this.code.select();
     if (link && typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
       try {
@@ -229,17 +257,7 @@ export class Panel {
     await this.copy();
   }
   private async copy(): Promise<void> {
-    const text = this.code.value;
-    let done = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      done = true;
-    } catch {
-      this.code.select();
-      // Old, but it is what a locked-down frame still allows.
-      try { done = document.execCommand('copy'); } catch { /* The box has it. */ }
-    }
-    this.copyBtn.textContent = done ? 'Copied' : 'Hold to copy';
+    this.copyBtn.textContent = (await copied(this.code)) ? 'Copied' : 'Hold to copy';
   }
   /** A link or a code somebody sent. */
   private openCode(text: string): void {
@@ -297,9 +315,8 @@ export class Panel {
 
     const flag = input('', 'text', { placeholder: 'aussie1:...' });
     const copy = this.press('Copy Flag', () => {
-      this.code.value = flag.value = lab.flag();
-      void navigator.clipboard?.writeText(flag.value).then(() => this.say('Flag copied.'), () => this.say('The Flag is in the box.'));
-      flag.select();
+      flag.value = lab.flag();
+      void copied(flag).then((yes) => this.say(yes ? 'Flag copied.' : 'The Flag is in the box.'));
     });
     const by = (n: number): HTMLButtonElement => this.press(n > 0 ? `+${n}` : String(n), () => (n === 1 ? lab.step() : lab.nudge(n)));
 
@@ -314,6 +331,7 @@ export class Panel {
   sync(waiting = false): void {
     const r = this.lab.runner;
     const going = r.playing || waiting;
+    if (going || r.tick !== this.invited) this.look.hidden = true;
     const key = `${going}/${r.finished}/${r.speed}/${this.hooks.sound.muted}/${this.open}`;
     if (key !== this.last) {
       this.last = key;
@@ -337,6 +355,18 @@ export class Panel {
   destroy(): void {
     window.clearTimeout(this.hush);
     this.root.remove();
+  }
+}
+
+/** What is in a box, onto the clipboard; false when nothing will let us, and it is picked out to be copied by hand. */
+async function copied(box: HTMLInputElement): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(box.value);
+    return true;
+  } catch {
+    box.select();
+    // Old, but it is what a locked-down frame still allows.
+    try { return document.execCommand('copy'); } catch { return false; }
   }
 }
 

@@ -5,8 +5,11 @@ import { el } from '../../../../ui/dom';
 import { otherSide, type Side } from '../../ground';
 import { points, type AussieEvent, type AussieSnapshot } from '../../snapshot';
 import type { AussieLayout } from '../layout';
-import { nameOf, scoreLong, sheetOf, shirt, sideOf, SIDES, wear, type Teams } from './host';
+import { isOver, nameOf, scoreLong, sheetOf, shirt, sideOf, SIDES, wear, type Teams } from './host';
 import { daysOf, daySentence, endedAt, movesOf, receiptFor, teamDays, worth, type Receipt, type TeamDay } from './tally';
+
+/** CSS px: past this there is only air at the foot of it. */
+const MOST_H = 400;
 
 export interface Report { head: string; lines: readonly string[] }
 export interface SummaryAction { label: string; press(): void }
@@ -42,21 +45,29 @@ export function summaryModel(s: AussieSnapshot, events: readonly AussieEvent[], 
   };
 }
 
+const PAGES = ['The match', 'The paper', 'Numbers'] as const;
+
 export class SummaryCard {
-  private readonly body = el('div', { class: 'ah-f-body' });
+  private readonly body = el('div', { class: 'ah-f-body', attrs: { role: 'tabpanel' } });
   private readonly kicker = el('span', { class: 'ah-kicker' });
   private readonly title = el('h2');
+  private readonly tabs: HTMLButtonElement[];
+  private pages: HTMLElement[][] = PAGES.map(() => []);
   private readonly root: HTMLElement;
   private up = false;
   private closed = false;
+  /** The siren has gone; and he has asked for the card since. */
+  private over = false;
+  private asked = false;
 
   /** `report`: what the paper says, if anybody is writing one. */
   constructor(parent: HTMLElement, private readonly teams: Teams, private readonly mine: Side | null, actions: readonly SummaryAction[], private readonly report?: (events: readonly AussieEvent[], s: AussieSnapshot) => Report) {
+    this.tabs = PAGES.map((text, i) => el('button', { class: 'ah-f-tab', text, attrs: { type: 'button', role: 'tab' }, onClick: () => this.turn(i) }));
     this.root = el('div', { class: 'ah-final', attrs: { role: 'dialog', 'aria-label': 'Full time', tabindex: '-1' } },
       el('div', { class: 'ah-f-head' }, el('div', { class: 'ah-f-title' }, this.kicker, this.title),
         ...actions.map((a, i) => el('button', { class: `ah-btn${i === 0 ? ' ah-main' : ''}`, text: a.label, attrs: { type: 'button' }, onClick: () => a.press() })),
         el('button', { class: 'ah-btn', text: 'See the ground', attrs: { type: 'button' }, onClick: () => this.close() })),
-      this.body);
+      el('div', { class: 'ah-f-book' }, el('div', { class: 'ah-f-tabs', attrs: { role: 'tablist' } }, ...this.tabs), this.body));
     this.body.addEventListener('scroll', () => this.below(), { passive: true });
     this.root.hidden = true;
     parent.append(this.root);
@@ -66,7 +77,7 @@ export class SummaryCard {
     s.top = `${l.clear.y + 5}px`;
     s.left = `${l.clear.x + 8}px`;
     s.right = `${l.vp.w - l.clear.x - l.clear.w + 8}px`;
-    s.maxHeight = `${l.clear.h - 11}px`;
+    s.height = `${Math.min(l.clear.h - 11, MOST_H)}px`;
     if (this.up) this.below();
   }
   get open(): boolean {
@@ -76,11 +87,16 @@ export class SummaryCard {
   get away(): boolean {
     return this.closed;
   }
+  /** The siren has gone and the card has not come yet. */
+  get coming(): boolean {
+    return this.over && !this.up && !this.closed;
+  }
 
-  /** Only while the match on the screen is over, so winding back puts it away. */
+  /** The siren is left to be heard, and the winners to be seen, before there is any reading to do: it comes when they have finished out there. Winding back puts it away. */
   sync(s: AussieSnapshot, events: readonly AussieEvent[]): void {
-    if (!s.finished) this.closed = false;
-    const show = s.finished && !this.closed;
+    this.over = isOver(s);
+    if (!this.over) this.closed = this.asked = false;
+    const show = this.over && !this.closed && (this.asked || s.finished);
     if (show === this.up) return;
     this.up = show;
     this.root.hidden = !show;
@@ -88,8 +104,10 @@ export class SummaryCard {
     this.draw(summaryModel(s, events, this.teams, this.mine), s, this.report?.(events, s));
     this.root.focus({ preventScroll: true });
   }
+  /** Bring it up now: again, or without waiting. */
   reopen(): void {
     this.closed = false;
+    this.asked = true;
   }
   close(): void {
     this.closed = true;
@@ -104,18 +122,28 @@ export class SummaryCard {
       side.toggleAttribute('data-won', m.winner === k);
       return side;
     }));
-    const head = (text: string): HTMLElement => el('h3', { text });
+    const col = (title: string, ...of: HTMLElement[]): HTMLElement => el('section', {}, el('h3', { text: title }), ...of);
     const best = m.best.map((b) => el('p', { class: 'ah-f-man' }, shirt(this.teams[b.side].kit, b.num), el('span', {}, el('strong', { text: b.name }), ` ${b.line}`)));
     const moves = m.moves.map((r) => el('p', { class: 'ah-f-move' }, el('strong', { text: r.over ? `${r.title}, for a while` : r.title }), el('span', {}, el('b', { text: 'Your end' }), r.yours), el('span', {}, el('b', { text: 'Their end' }), r.theirs)));
-    const numbers = el('table', { class: 'ah-f-numbers' },
+    const table = (rows: SummaryModel['rows']): HTMLElement => el('table', { class: 'ah-f-numbers' },
       el('tr', {}, ...SIDES.flatMap((k, i) => [...(i ? [el('td')] : []), el('th', { attrs: { scope: 'col' } }, wear(el('i', { class: 'ah-swatch' }), this.teams[k].kit), this.teams[k].short)])),
-      ...m.rows.map((r) => el('tr', {}, el('td', { text: r.home, attrs: r.more === 'home' ? { 'data-more': '' } : {} }), el('th', { text: r.label, attrs: { scope: 'row' } }), el('td', { text: r.away, attrs: r.more === 'away' ? { 'data-more': '' } : {} }))));
-    this.body.replaceChildren(
-      el('div', { class: 'ah-f-left' },
-        ...(report ? [el('div', { class: 'ah-f-report' }, el('strong', { text: report.head }), ...report.lines.slice(0, 2).map((text) => el('p', { text })))] : []),
-        ...(best.length ? [head('Best on ground'), ...best] : []),
-        ...(this.mine === null ? [] : [head('Your moves'), ...(moves.length ? moves : [el('p', { class: 'ah-f-move', text: 'None. You backed the twelve you picked.' })])])),
-      numbers);
+      ...rows.map((r) => el('tr', {}, el('td', { text: r.home, attrs: r.more === 'home' ? { 'data-more': '' } : {} }), el('th', { text: r.label, attrs: { scope: 'row' } }), el('td', { text: r.away, attrs: r.more === 'away' ? { 'data-more': '' } : {} }))));
+    const half = Math.ceil(m.rows.length / 2);
+    this.pages = [
+      [...(report ? [el('h4', { text: report.head })] : []),
+        ...(this.mine === null ? [] : [col('Your moves', ...(moves.length ? moves : [el('p', { class: 'ah-f-move', text: 'None. You backed the twelve you picked.' })]))]),
+        ...(best.length ? [col('Best on ground', ...best)] : [])],
+      report ? [el('div', { class: 'ah-f-report' }, el('strong', { text: report.head }), ...report.lines.map((text) => el('p', { text })))] : [],
+      [table(m.rows.slice(0, half)), table(m.rows.slice(half))],
+    ];
+    this.tabs.forEach((t, i) => (t.hidden = !this.pages[i]!.length));
+    this.turn(0);
+  }
+  private turn(to: number): void {
+    this.tabs.forEach((t, i) => t.setAttribute('aria-selected', String(i === to)));
+    this.body.dataset.page = String(to);
+    this.body.setAttribute('aria-label', PAGES[to]!);
+    this.body.replaceChildren(...this.pages[to]!);
     this.body.scrollTop = 0;
     this.below();
   }

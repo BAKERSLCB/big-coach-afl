@@ -7,10 +7,10 @@ import { TICK_S } from '../../../core/engine';
 import type { Vec } from '../../../core/vec';
 import { el } from '../../../../ui/dom';
 import { saidMetres, type Side } from '../../ground';
-import type { AussieEvent } from '../../snapshot';
+import { points, type AussieEvent, type Line } from '../../snapshot';
 import type { HudFrame } from '../contracts';
-import type { AussieLayout } from '../layout';
-import { onPage, sheetOf, ticksIn, wear, type Teams } from './host';
+import { FIGURE_PX, type AussieLayout } from '../layout';
+import { onPage, sheetOf, some, ticksIn, wear, type Teams } from './host';
 
 export interface Popup {
   text: string;
@@ -35,12 +35,12 @@ export interface Popup {
 const BEAT = 3;
 const HOLD = { goal: 1.95, grab: 1.7, word: 1.3, tag: 1.4 } as const;
 /** A tag waits its turn: seconds since the last of anything. */
-const TAG_GAP_S = 7;
+const TAG_GAP_S = 15;
 /** Metres: the goal posts, and a man with another on his shoulders. */
 const POSTS = 6;
 const LEAP = 3.6;
 
-interface Before { kick: AussieEvent | null; shot: AussieEvent | null }
+interface Before { kick: AussieEvent | null; shot: AussieEvent | null; /** The siren has gone already, and he had his kick. */ siren?: boolean }
 
 /** What an event says, or null. `was`: the last kick and the last shot before it. */
 export function popupFor(e: AussieEvent, was: Before, teams: Teams, mine: Side | null): Popup | null {
@@ -56,7 +56,7 @@ export function popupFor(e: AussieEvent, was: Before, teams: Teams, mine: Side |
       const how = !s ? '' : s.how === 'set' ? `, set shot from ${from}` : s.how === 'snap' ? `, snap from ${from}` : `, on the run from ${from}`;
       return up('Goal!', 'slam', HOLD.goal, { sub: who ? who + how : e.side ? teams[e.side].name : '', tall: POSTS, tick: e.tick + 1 });
     }
-    case 'behind': return up('Behind', 'word', HOLD.word, { sub: who ? `${p!.name}, one point` : 'Rushed through', tall: POSTS, tick: e.tick + 1 });
+    case 'behind': return up(e.post ? 'Hit the post!' : 'Behind', 'word', HOLD.word, { sub: who ? `${p!.name}, one point` : 'Rushed through', tall: POSTS, tick: e.tick + 1 });
     case 'mark': {
       const forward = was.kick?.inside50 === true && was.kick.side === e.side;
       if (e.grab) return up('Big grab!', 'slam', HOLD.grab, { sub: who });
@@ -64,9 +64,18 @@ export function popupFor(e: AussieEvent, was: Before, teams: Teams, mine: Side |
       return e.contested && forward ? up('Strong hands!', 'tag', HOLD.tag) : null;
     }
     case 'spoil': return was.kick?.inside50 && was.kick.side !== e.side ? up('Saved it!', 'tag', HOLD.tag) : null;
+    case 'out': return e.full ? up('On the full', 'word', HOLD.word, { sub: p ? `${p.name} will want that back` : '', man: null, tall: 0, tick: e.tick + 1 }) : null;
+    case 'time': return up('Siren!', 'slam', HOLD.grab, { side: null, tone: 'hot', man: null, sub: p ? `${p.name} still has his kick` : 'Not over yet', tall: 0, tick: e.tick });
     case 'quarter-end': return up('Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: 'That is the quarter', tall: 0 });
+    case 'end': return up(was.siren ? 'Full time!' : 'Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: e.score ? wonBy(e.score, teams) : '', tall: 0, tick: e.tick });
     default: return null;
   }
+}
+
+/** `Mallee Towers by 11`. */
+export function wonBy(score: Readonly<Record<Side, Line>>, teams: Teams): string {
+  const by = points(score.home) - points(score.away);
+  return by === 0 ? 'All square. Nobody gets the cake' : `${teams[by > 0 ? 'home' : 'away'].name} by ${some(Math.abs(by), 'point').toLowerCase()}`;
 }
 
 /** Every word in the log up to `time`, in order. A tag is dropped if something else was only just up, so there are never more than somebody can read. */
@@ -80,6 +89,7 @@ export function popupsIn(events: readonly AussieEvent[], time: number, teams: Te
     if (e.kind === 'kick') was.kick = e;
     else if (e.kind === 'shot') was.shot = e;
     else if (e.kind === 'mark' || e.kind === 'gather') was.kick = null;
+    else if (e.kind === 'time') was.siren = true;
     if (!p || (p.size === 'tag' && p.tick - last < TAG_GAP_S / TICK_S)) continue;
     last = p.tick;
     out.push(p);
@@ -100,6 +110,13 @@ export function popupAt(events: readonly AussieEvent[], time: number, teams: Tea
 /** CSS px. */
 const TAG_ROOM = 70;
 const GAP = 8;
+const UPRIGHT_ROWS = 40;
+/** World px over the top of his head that his hands and the ball go. */
+const REACH = 17;
+/** A man under a big word is as bad as this many px of the posts under it. */
+const MAN_COSTS = 26;
+/** How far either side of the middle a big word goes, as a share of the ground on the screen. */
+const WORD_W = 0.3;
 
 export class PopupLayer {
   private readonly strong = el('strong');
@@ -119,7 +136,7 @@ export class PopupLayer {
     this.key = '';
   }
 
-  /** What is up now, for the name tags to keep out of the way of. */
+  /** What is up now, for whatever has to keep out of the way of it. */
   sync(events: readonly AussieEvent[], f: HudFrame, speed: number): Popup | null {
     const p = popupAt(events, f.time, this.teams, this.mine, speed);
     const key = p ? `${p.tick}:${p.text}` : '';
@@ -135,7 +152,7 @@ export class PopupLayer {
       if (at && this.l) {
         const c = this.l.clear;
         const x = Math.max(c.x + TAG_ROOM, Math.min(c.x + c.w - TAG_ROOM, at.x));
-        this.tag.style.translate = `${Math.round(x)}px ${Math.round(Math.max(this.l.ticker.y + this.l.ticker.h + 32, at.y - 4))}px`;
+        this.tag.style.translate = `${Math.round(x)}px ${Math.round(Math.max(this.l.ticker.y + this.l.ticker.h + 32, at.y - REACH * (f.layout.field.w / f.window.w)))}px`;
       }
     }
     return p;
@@ -157,14 +174,21 @@ export class PopupLayer {
     this.sub.hidden = !p.sub;
     const l = this.l;
     if (!l) return;
-    // Under the caller's line, unless that is where it is happening: then along the foot, clear of the corners.
+    // Under the caller's line or along the foot, clear of the corners. A score goes to whichever end the goals are
+    // not at; anything else to whichever has fewer men behind it.
     const h = this.big.offsetHeight;
-    const high = l.ticker.y + l.ticker.h + GAP;
+    // Upright the caller's line hangs under the chip, and takes two rows when it has to.
+    const high = l.ticker.y + l.ticker.h + GAP + (l.orientation === 'portrait' ? UPRIGHT_ROWS : 0);
     const lowBand = l.clear.y + l.clear.h - h - GAP;
     const top = onPage(f, p.at, p.tall).y - GAP;
     const foot = onPage(f, p.at).y + GAP;
-    const over = (y: number): number => Math.max(0, Math.min(y + h, foot) - Math.max(y, top));
-    const y = over(high) <= over(lowBand) ? high : lowBand;
+    const men = Array.from({ length: this.teams.home.men.length * 2 }, (_, id) => f.whereIs(id)).filter((m) => m !== null);
+    const tall = FIGURE_PX * (f.layout.field.w / f.window.w);
+    const middle = l.clear.x + l.clear.w / 2;
+    const over = (y: number): number => Math.max(0, Math.min(y + h, foot) - Math.max(y, top))
+      + MAN_COSTS * men.filter((m) => Math.abs(m.x - middle) < l.clear.w * WORD_W && m.y < y + h && m.y + tall > y - GAP).length;
+    const clear = p.tall === POSTS ? (top + foot) / 2 > l.clear.y + l.clear.h / 2 : over(high) <= over(lowBand);
+    const y = clear ? high : lowBand;
     this.big.style.top = `${Math.round(y)}px`;
     this.big.style.left = `${l.clear.x}px`;
     this.big.style.width = `${l.clear.w}px`;

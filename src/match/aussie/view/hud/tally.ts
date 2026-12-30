@@ -1,6 +1,7 @@
 // src/match/aussie/view/hud/tally.ts — the match counted up off the event log: a man's day, a side's, and
 // what a move on the board has done since it was made. Pure, and only ever what the log says happened.
-import type { Side } from '../../ground';
+import { dist } from '../../../core/vec';
+import { ARC, goalOf, type Side } from '../../ground';
 import type { SwapInput } from '../../inputs';
 import { SPOTS, type Position } from '../../sheets';
 import { points, type AussieEvent, type Line } from '../../snapshot';
@@ -60,7 +61,6 @@ export interface TeamDay { shots: number; inside: number; marksInside: number; m
 export function teamDays(events: readonly AussieEvent[]): Record<Side, TeamDay> {
   const zero = (): TeamDay => ({ shots: 0, inside: 0, marksInside: 0, marks: 0, contested: 0, firstHands: 0, tackles: 0, spoils: 0, intercepts: 0, disposals: 0 });
   const t = { home: zero(), away: zero() };
-  let entry: Side | null = null;
   let bounced = false;
   for (const e of events) {
     if (e.kind === 'bounce' || e.kind === 'ball-up' || e.kind === 'throw-in') bounced = true;
@@ -71,16 +71,15 @@ export function teamDays(events: readonly AussieEvent[]): Record<Side, TeamDay> 
       bounced = false;
     }
     if (e.kind === 'kick') {
-      entry = e.inside50 ? e.side : null;
       if (e.inside50) s.inside++;
       s.disposals++;
     } else if (e.kind === 'handball') s.disposals++;
     else if (e.kind === 'mark') {
       s.marks++;
-      if (entry === e.side) s.marksInside++;
+      // Whoever kicked it, and from wherever: he has it, and he is in range.
+      if (dist(e.at, goalOf(e.side)) <= ARC) s.marksInside++;
       if (e.contested) s.contested++;
       if (e.intercept) s.intercepts++;
-      entry = null;
     } else if (e.kind === 'shot') {
       s.shots++;
       s.disposals++;
@@ -113,11 +112,19 @@ export function moveTitle(m: Move): string {
   return `${a.name} ${WHERE[a.end]}, ${b.name} ${WHERE[b.end]}`;
 }
 
-/** Goals and marks in a few words: `two marks, one goal`; `not a mark` when there is nothing. */
-const forwardWork = (d: Day): string => {
+/** Goals and marks in a few words: `two marks, one goal`; with neither, how often it was kicked his way: `kicked to twice, no mark`. */
+const forwardWork = (events: readonly AussieEvent[], id: number, to: number, from: number): string => {
+  const d = dayOf(events, id, to, from);
   const parts = [d.marks && low(some(d.marks, 'mark')), d.goals && low(some(d.goals, 'goal')), !d.goals && d.behinds && low(some(d.behinds, 'behind'))].filter((x): x is string => !!x);
-  return parts.length ? parts.join(', ') : 'nothing yet';
+  const looks = events.filter((e) => e.kind === 'kick' && e.other === id && e.tick > from && e.tick <= to).length;
+  return parts.length ? parts.join(', ') : looks ? `kicked to ${looks === 1 ? 'once' : looks === 2 ? 'twice' : `${low(some(looks, 'time'))}`}, no mark` : 'not a look at it';
 };
+/** Has anything come of it: a mark or a score by the man sent forward, or by the forward the other one picked up? */
+export function told(m: Move, events: readonly AussieEvent[], teams: Teams, to: number): boolean {
+  const them: Side = m.side === 'home' ? 'away' : 'home';
+  const ids = m.men.flatMap((x) => (x.end === 'forward' ? [x.id] : x.end === 'back' ? [foeAt(events, teams, them, SPOTS[x.spot]!.opponent, to)] : []));
+  return events.some((e) => e.tick > m.tick && e.tick <= to && e.man !== null && ids.includes(e.man) && (e.kind === 'mark' || e.kind === 'goal' || e.kind === 'behind'));
+}
 const kicked = (events: readonly AussieEvent[], side: Side, from: number, to: number): Line => {
   const l = { goals: 0, behinds: 0 };
   for (const e of events) if (e.side === side && e.tick > from && e.tick <= to) {
@@ -143,9 +150,9 @@ export function receiptFor(m: Move, events: readonly AussieEvent[], teams: Teams
     const men = m.men.filter((x) => x.end === end);
     if (!men.length || (men.length === 2 && end === 'back')) return null;
     return men.map((x) => {
-      if (end === 'forward') return `${x.name}: ${forwardWork(dayOf(events, x.id, to, m.tick))}`;
+      if (end === 'forward') return `${x.name}: ${forwardWork(events, x.id, to, m.tick)}`;
       const foe = foeAt(events, teams, them, SPOTS[x.spot]!.opponent, to);
-      return `${nameOf(teams, foe)}: ${forwardWork(dayOf(events, foe, to, m.tick))} on ${x.name}`;
+      return `${nameOf(teams, foe)}: ${forwardWork(events, foe, to, m.tick)} on ${x.name}`;
     }).join('; ');
   };
   return { title: moveTitle(m), yours: said('forward') ?? since(m.side), theirs: said('back') ?? since(them) };

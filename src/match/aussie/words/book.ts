@@ -22,8 +22,10 @@ export const metresToGoal = (side: Side, at: Vec): number => {
 export const BOOK = {
   /** A chain that starts this near its own goal and ends in a goal went from one end to the other. */
   coastFrom: 30,
-  /** Seconds after hands on it that a ball on the ground is still crumbs. */
-  crumb: 3,
+  /** Ticks after hands on it that a ball on the ground is still crumbs: three seconds. */
+  crumb: Math.round(3 / TICK_S),
+  /** Seconds of the clock left that are the last of it. */
+  late: 60,
   /** A behind this close to the big stick, and this close to the little one. */
   shaved: 0.9,
   barely: 1.3,
@@ -46,13 +48,15 @@ export interface Day extends Tally {
 }
 const newDay = (): Day => ({ ...nothing(), behinds: 0, contested: 0, cuts: 0, tackles: 0, taps: 0, touches: 0, over: new Map() });
 
-/** One of the two men in a swap, from the bounce he took his new spot at: what he has done since, who he found there, and what each man has done while standing him. */
+/** One of the two men in a swap, from the stoppage he took his new spot at: what he has done since, who he found there, and what each man has done while standing him. */
 export interface Moved { man: number; was: number; now: number; own: Tally; met: number; foes: Map<number, Tally> }
 export const doneBy = (m: Moved, foe: number): Tally => m.foes.get(foe) ?? nothing();
 export interface Swap {
   tick: number;
+  /** Seconds of play before it. */
+  at: number;
   side: Side;
-  /** Before the first bounce: the board he started with. */
+  /** Before the first bounce: the board he starts with. */
   start: boolean;
   /** The one now nearer the goals he is kicking at comes first. */
   ends: readonly [Moved, Moved];
@@ -74,25 +78,25 @@ export interface Chain {
   turnover: boolean;
 }
 
-/** From one bounce to the next. */
-export interface Passage {
-  n: number;
-  kicks: number;
+/** From one stoppage to the next, however the ball came back in. */
+export interface Spell {
+  by: AussieEvent['kind'] | null;
   turnovers: number;
-  /** It ended in one. */
-  goal: boolean;
+  /** The ball is dead. */
+  over: boolean;
   grab: AussieEvent | null;
   /** The last of each that went the way of the man who did it. */
   tackle: AussieEvent | null;
   spoil: AussieEvent | null;
   drop: AussieEvent | null;
-  over: AussieEvent | null;
 }
-const newPassage = (n: number): Passage => ({ n, kicks: 0, turnovers: 0, goal: false, grab: null, tackle: null, spoil: null, drop: null, over: null });
+const newSpell = (by: Spell['by']): Spell => ({ by, turnovers: 0, over: false, grab: null, tackle: null, spoil: null, drop: null });
 
 export interface Score {
   tick: number;
-  passage: number;
+  /** Seconds of play before it, and whether the siren had gone. */
+  at: number;
+  siren: boolean;
   side: Side;
   man: number | null;
   goal: boolean;
@@ -110,10 +114,18 @@ export class Book {
   run: { side: Side | null; goals: number } = { side: null, goals: 0 };
   /** The most points each side has been behind by. */
   readonly behind: Record<Side, number> = { home: 0, away: 0 };
-  passage = newPassage(0);
+  spell = newSpell(null);
   /** The one before. */
-  previous = newPassage(0);
-  private readonly bounces: number[] = [];
+  previous = newSpell(null);
+  /** Bounces in the middle so far. */
+  bounces = 0;
+  /** Ticks of play, and the bounce it is running from: it stops from a goal to the next bounce, and for nothing else but the siren. */
+  private played = 0;
+  private running: number | null = null;
+  /** The siren has gone, and somebody still has his kick. */
+  siren = false;
+  /** Whoever got it out of a stoppage, on the tick he does it. */
+  cleared: AussieEvent | null = null;
   chain: Chain | null = null;
   /** The last kick or shot, until something comes of it. */
   flight: AussieEvent | null = null;
@@ -140,9 +152,9 @@ export class Book {
   opponentOf(id: number): number {
     return this.manOn(otherSide(sideOf(id)), SPOTS[this.spotOf(id)]!.opponent);
   }
-  /** Which passage a tick is in. A swap comes just before the one it is made for. */
-  passageAt(tick: number): number {
-    return this.bounces.filter((t) => t <= tick).length;
+  /** Seconds of play up to a tick, the last one written or later. */
+  playedAt(tick: number): number {
+    return (this.played + (this.running === null ? 0 : tick - this.running)) * TICK_S;
   }
   day(id: number): Day {
     let d = this.days.get(id);
@@ -171,15 +183,24 @@ export class Book {
 
   write(e: AussieEvent): void {
     const { side, man } = e;
+    // Neither is something a man does with the ball: what he was doing goes on.
+    if (e.kind === 'time') {
+      this.siren = true;
+      return this.stop(e.tick);
+    }
+    if (e.kind === 'clearance') return void (this.cleared = e);
     const day = man === null ? null : this.day(man);
     this.lining = null;
+    if (RESTARTS.has(e.kind)) {
+      this.previous = this.spell;
+      this.spell = newSpell(e.kind);
+      this.chain = null;
+      this.flight = this.hands = this.mark = null;
+    }
     switch (e.kind) {
-      case 'passage':
-        this.previous = this.passage;
-        this.passage = newPassage(this.passage.n + 1);
-        this.bounces.push(e.tick);
-        this.chain = null;
-        this.flight = this.hands = this.mark = null;
+      case 'bounce':
+        this.bounces++;
+        this.running = e.tick;
         break;
       case 'swap': return this.swap(e);
       case 'tap':
@@ -188,7 +209,6 @@ export class Book {
         break;
       case 'kick':
         day!.touches++;
-        this.passage.kicks++;
         this.disposal(side!, e.at);
         if (e.across && this.chain) this.chain.switched = true;
         break;
@@ -206,7 +226,7 @@ export class Book {
         if (cut) day!.cuts++;
         if (e.contested) day!.contested++;
         if (e.contested && e.other !== null) this.beat(e);
-        if (e.grab) this.passage.grab = e;
+        if (e.grab) this.spell.grab = e;
         this.mark = e;
         break;
       }
@@ -216,15 +236,15 @@ export class Book {
         break;
       case 'spoil':
         day!.spoils++;
-        this.hands = this.passage.spoil = e;
+        this.hands = this.spell.spoil = e;
         if (e.other !== null) this.beat(e);
         break;
       case 'drop':
-        this.hands = this.passage.drop = e;
+        this.hands = this.spell.drop = e;
         break;
       case 'tackle':
         day!.tackles++;
-        if (!e.away) this.passage.tackle = e;
+        if (!e.away) this.spell.tackle = e;
         break;
       case 'set-shot': {
         const s = AUSSIE.shot;
@@ -236,9 +256,11 @@ export class Book {
         break;
       case 'end':
         this.finished = true;
+        this.stop(e.tick);
         break;
       default:
     }
+    if (DEAD.has(e.kind)) this.spell.over = true;
     this.ledger(e);
     this.flight = e.kind === 'kick' || e.kind === 'shot' ? e : null;
     this.last = e;
@@ -250,7 +272,7 @@ export class Book {
       this.chain.at = Math.max(this.chain.at, upfield(side, at));
       return;
     }
-    if (this.chain) this.passage.turnovers++;
+    if (this.chain) this.spell.turnovers++;
     const from = upfield(side, at);
     this.chain = { side, from, at: from, disposals: 0, switched: false, turnover };
   }
@@ -261,7 +283,6 @@ export class Book {
   private beat(e: AussieEvent): void {
     const { over } = this.day(e.man!);
     over.set(e.other!, (over.get(e.other!) ?? 0) + 1);
-    this.passage.over = e;
   }
 
   private scored(e: AussieEvent, goal: boolean): void {
@@ -271,10 +292,14 @@ export class Book {
     if (e.score) Object.assign(this.score, { home: { ...e.score.home }, away: { ...e.score.away } });
     if (e.man !== null) this.day(e.man)[goal ? 'goals' : 'behinds']++;
     if (goal) this.run = this.run.side === side ? { side, goals: this.run.goals + 1 } : { side, goals: 1 };
-    this.passage.goal ||= goal;
     const now = { home: this.points('home'), away: this.points('away') };
     for (const s of SIDES) this.behind[s] = Math.max(this.behind[s], now[otherSide(s)] - now[s]);
-    this.scores.push({ tick: e.tick, passage: this.passage.n, side, man: e.man, goal, was, now });
+    this.scores.push({ tick: e.tick, at: this.playedAt(e.tick), siren: this.siren, side, man: e.man, goal, was, now });
+    if (goal) this.stop(e.tick);
+  }
+  private stop(tick: number): void {
+    this.played += this.running === null ? 0 : tick - this.running;
+    this.running = null;
   }
 
   /** `spots`: where the two of them are now. Each has the other's old one. */
@@ -286,7 +311,7 @@ export class Book {
     this.spots[b] = nowB;
     const moved = (man: number, was: number, now: number): Moved => ({ man, was, now, own: nothing(), met: this.opponentOf(man), foes: new Map() });
     const pair = [moved(a, nowB, nowA), moved(b, nowA, nowB)].sort((x, y) => SPOTS[y.now]!.x - SPOTS[x.now]!.x || x.man - y.man) as [Moved, Moved];
-    this.swaps.push({ tick: e.tick, side: e.side!, start: e.tick === 0, ends: pair, home: [a, b].every((m) => this.spots[m] === m % ON_GROUND), closed: false });
+    this.swaps.push({ tick: e.tick, at: this.playedAt(e.tick), side: e.side!, start: this.bounces === 0, ends: pair, home: [a, b].every((m) => this.spots[m] === m % ON_GROUND), closed: false });
   }
   /** Whatever a moved man does, or the man he has picked up, goes against the swap. */
   private ledger(e: AussieEvent): void {
@@ -331,8 +356,13 @@ export function openingOf(history: readonly AussieEvent[], cur: AussieSnapshot):
   return [...out, { kind: 'passage', tick: 0, side: null, man: null, other: null, at }];
 }
 
+/** How long a match is, seconds of play. Null with no clock, or one for each quarter. */
+export const lengthOf = ({ clock }: AussieSnapshot): number | null => (clock?.quarters === 1 ? AUSSIE.match.length : null);
+
+/** The ball is on its way back in. */
+const RESTARTS: ReadonlySet<string> = new Set(['passage', 'throw-in', 'ball-up', 'kick-in', 'free', 'quarter-start']);
 /** The ball is dead. */
-export const DEAD: ReadonlySet<string> = new Set(['goal', 'behind', 'out', 'time', 'end', 'quarter-end']);
+export const DEAD: ReadonlySet<string> = new Set(['goal', 'behind', 'out', 'end', 'quarter-end']);
 
 /** How a behind missed, from where it crossed the line. */
 export function missOf(at: Vec): 'close' | 'wide' | 'plain' {

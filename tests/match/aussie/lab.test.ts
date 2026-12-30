@@ -74,8 +74,11 @@ describe('the lab', () => {
 
   it('will not take a swap after the siren', () => {
     const lab = new AussieLab(base);
-    lab.jump((s) => s.finished);
-    expect(lab.swap(0, 11)).toMatch(/siren/);
+    // As it goes, with the men still out there, and once they have gone in.
+    for (const over of [has('end'), (s: AussieSnapshot) => s.finished]) {
+      lab.jump(over);
+      expect(lab.swap(0, 11)).toMatch(/siren/);
+    }
     expect(lab.inputs()).toEqual([]);
   });
 

@@ -4,7 +4,7 @@
 import { otherSide, type Side } from '../ground';
 import { SPOTS } from '../sheets';
 import type { AussieEvent, AussieSnapshot } from '../snapshot';
-import { Book, doneBy, openingOf, type Day, type Score, type Swap, type Tally } from './book';
+import { BOOK, Book, doneBy, lengthOf, openingOf, type Day, type Score, type Swap, type Tally } from './book';
 import { countWord, list, nthWord, plural, some } from './fill';
 import { CALLER, spotName } from './moments';
 import { doneWords, endsOf } from './remarks';
@@ -62,7 +62,7 @@ export function reportFacts(history: readonly AussieEvent[], teams: Teams, coach
   const winner = book.leader ?? (worthOf(book, best.home[0]!) >= worthOf(book, best.away[0]!) ? 'home' : 'away');
   return {
     book,
-    story: storyOf(book, teams, last.passage?.of ?? null),
+    story: storyOf(book, teams, lengthOf(last)),
     swing: swingOf(book, teams),
     man: shapeOf(book, teams, best[winner][0]!),
     rival: dayFill(teams, best[otherSide(winner)][0]!, book.day(best[otherSide(winner)][0]!)),
@@ -82,7 +82,7 @@ function frontOf(book: Book, side: Side): Score | null {
   return [...book.scores].reverse().find((x) => x.side === side && x.was[side] <= x.was[otherSide(side)] && x.now[side] > x.now[otherSide(side)]) ?? null;
 }
 
-function storyOf(book: Book, teams: Teams, of: number | null): Fact<Story> {
+function storyOf(book: Book, teams: Teams, length: number | null): Fact<Story> {
   const { leader, margin } = book;
   const base = { home: teams.home.name, away: teams.away.name };
   if (!leader) return { key: 'draw', fill: { ...base, score: `${lineOf(book, 'home')}${book.score.home.goals === book.score.away.goals ? ' apiece' : ` to ${lineOf(book, 'away')}`}` } };
@@ -94,7 +94,7 @@ function storyOf(book: Book, teams: Teams, of: number | null): Fact<Story> {
     ...base, winners: teams[leader].name, losers: teams[loser].name, score: `${lineOf(book, leader)} to ${lineOf(book, loser)}`, margin: plural(margin, 'point'),
     down: plural(book.behind[leader], 'point'), ours: countWord(shots(leader)), theirs: countWord(shots(loser)), goals: countWord(goals),
   };
-  const key: Story = of !== null && of > 1 && front && front.passage >= of ? 'last'
+  const key: Story = front && length !== null && length - front.at <= BOOK.late ? 'last'
     : book.behind[leader] >= CALLER.comeback ? 'comeback'
     : margin >= CALLER.hiding ? 'hiding'
     : shots(loser) > shots(leader) ? 'wasteful'
@@ -104,19 +104,22 @@ function storyOf(book: Book, teams: Teams, of: number | null): Fact<Story> {
   return { key, fill };
 }
 
-/** The bounces something happened over. */
-const between = (from: number, to: number): string => (from === to ? `from the ${nthWord(from)} bounce` : `between the ${nthWord(from)} and ${nthWord(to)} bounces`);
+/** The minute of play something happened in, by the clock. */
+const minuteOf = ({ at }: { at: number }): number => Math.floor(at / 60) + 1;
+const whenOf = (x: Score | Swap): string => ('siren' in x && x.siren ? 'after the siren' : `in the ${nthWord(minuteOf(x))} minute`);
+/** The minutes something happened over. */
+const between = (from: number, to: number): string => (from === to ? `in the ${nthWord(from)} minute` : `between the ${nthWord(from)} and ${nthWord(to)} minutes`);
 
 function swingOf(book: Book, teams: Teams): Fact<Swing> | null {
   const { scores, leader } = book;
-  const at = (s: Score): ReportFill => ({ nth: nthWord(s.passage), ...(s.man !== null && { player: nameOf(teams, s.man) }) });
+  const at = (s: Score): ReportFill => ({ when: whenOf(s), ...(s.man !== null && { player: nameOf(teams, s.man) }) });
   let run: Score[] = [];
   let most: Score[] = [];
   for (const s of scores) if (s.goal) {
     run = run[0]?.side === s.side ? [...run, s] : [s];
     if (run.length > most.length) most = run;
   }
-  if (most.length >= PAPER.run) return { key: 'run', fill: { team: teams[most[0]!.side].name, n: countWord(most.length), between: between(most[0]!.passage, most[most.length - 1]!.passage) } };
+  if (most.length >= PAPER.run) return { key: 'run', fill: { team: teams[most[0]!.side].name, n: countWord(most.length), between: between(minuteOf(most[0]!), minuteOf(most[most.length - 1]!)) } };
   const leads = scores.map(ledBy).filter((x): x is Side => x !== null);
   const changes = leads.filter((x, i) => i > 0 && x !== leads[i - 1]).length;
   if (changes >= PAPER.seesaw) return { key: 'seesaw', fill: { n: countWord(changes) } };
@@ -158,7 +161,7 @@ function extrasOf(history: readonly AussieEvent[], book: Book, teams: Teams): Fa
   }
   const drops = history.filter((e) => e.kind === 'drop').length;
   if (drops >= PAPER.drops) out.push({ key: 'drops', fill: { n: countWord(drops) } });
-  const full = history.filter((e, i) => e.kind === 'out' && e.man !== null && (history[i - 1]?.kind === 'kick' || history[i - 1]?.kind === 'shot') && history[i - 1]!.man === e.man).length;
+  const full = history.filter((e) => e.kind === 'out' && e.full).length;
   if (full >= PAPER.full) out.push({ key: 'full', fill: { n: countWord(full) } });
   const grabs = history.filter((e) => e.kind === 'mark' && e.grab && e.other !== null);
   const grab = grabs[grabs.length - 1];
@@ -181,7 +184,7 @@ function magnetsOf(book: Book, teams: Teams, coach: Side): Fact<Magnet>[] {
     const size = (s: Swap): number => s.ends.reduce((n, m) => n + m.own.goals * 6 + m.own.marks + [...m.foes.values()].reduce((k, t) => k + t.goals * 6 + t.marks, 0), 0);
     const told = made.filter((s) => !s.home).sort((a, b) => size(b) - size(a) || b.tick - a.tick).slice(0, side === coach ? PAPER.swaps.ours : PAPER.swaps.theirs).sort((a, b) => a.tick - b.tick);
     for (const swap of told) {
-      out.push(...endsWords(swap, book, teams));
+      out.push(...endsWords(swap, teams));
       const next = made[made.indexOf(swap) + 1];
       if (next?.home && next.ends.every((m) => swap.ends.some((x) => x.man === m.man))) out.push({ key: 'home', fill: {} });
     }
@@ -189,9 +192,9 @@ function magnetsOf(book: Book, teams: Teams, coach: Side): Fact<Magnet>[] {
   }
   return out;
 }
-function endsWords(swap: Swap, book: Book, teams: Teams): Fact<Magnet>[] {
+function endsWords(swap: Swap, teams: Teams): Fact<Magnet>[] {
   const [a, b] = swap.ends;
-  const when = `at the ${nthWord(book.passageAt(swap.tick))} bounce`;
+  const when = whenOf(swap);
   const out: Fact<Magnet>[] = [];
   const { up, down } = endsOf(swap);
   if (up) {

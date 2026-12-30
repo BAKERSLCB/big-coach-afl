@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { saidMetres } from '../../../src/match/aussie/ground';
 import { AussieSim } from '../../../src/match/aussie/sim';
 import { points, type AussieEvent, type AussieSnapshot, type EventKind } from '../../../src/match/aussie/snapshot';
 import { CALLS, Commentary, hangTicks, type Call } from '../../../src/match/aussie/words/commentary';
@@ -19,16 +20,20 @@ const callsOf = (seed: number): readonly Call[] => {
   return said.get(seed)!;
 };
 /** A match with Walsh and Hogan swapped, from its log as a Runner keeps it: nothing from the first tick. */
-function swapped(seed: number, tick: number): { log: AussieEvent[]; end: AussieSnapshot } {
+function swapped(seed: number, tick: number): { log: AussieEvent[]; end: AussieSnapshot; minute: number } {
   const sim = new AussieSim(teams.home, teams.away, seed, [{ tick, side: 'home', a: 0, b: 11 }]);
   const log: AussieEvent[] = [];
+  const full = sim.snapshot().clock!.left;
+  let minute = 1;
   while (!sim.finished) {
     sim.step();
-    log.push(...sim.snapshot().events);
+    const s = sim.snapshot();
+    log.push(...s.events);
+    if (s.events.some((e) => e.kind === 'swap')) minute = Math.floor((full - s.clock!.left) / 60) + 1;
   }
-  return { log, end: sim.snapshot() };
+  return { log, end: sim.snapshot(), minute };
 }
-const MOVED: { seed: number; log: AussieEvent[]; end: AussieSnapshot }[] = [];
+const MOVED: ({ seed: number } & ReturnType<typeof swapped>)[] = [];
 // The matches are played before anything is timed.
 beforeAll(() => {
   for (const seed of SEEDS) ticksOf(seed);
@@ -41,7 +46,7 @@ const PAPER = [HEADLINES, OPENERS, SWINGS, MEN, EXTRAS, MAGNETS].flatMap((x) => 
 const wide = { player: 'x'.repeat(NAME_FIT.player), team: 'y'.repeat(NAME_FIT.team) };
 const LONGEST = {
   player: wide.player, on: wide.player, by: wide.player, team: wide.team, other: wide.team, leader: wide.team, trailer: wide.team,
-  hi: '56', lo: '49', each: 'eleven', margin: 'eleven points', score: '8.12 (60)', n: 'eleven', dist: 'thirty-five', spot: 'full forward', done: 'two marks and a goal',
+  hi: '56', lo: '49', each: 'eleven', margin: 'eleven points', score: '8.12 (60)', n: 'eleven', dist: 'thirty-seven', spot: 'full forward', done: 'two marks and a goal',
 };
 
 describe('the lines', () => {
@@ -150,7 +155,8 @@ describe('the two in the box', () => {
         }
         if (e.kind === 'set-shot') lining = true;
         else if (lining && e.kind === 'shot') {
-          expect(starts.filter((c) => c.tick >= e.tick - 36 && c.tick < e.tick).map((c) => c.text)).toEqual([]);
+          // Unless the siren goes. That will not wait.
+          expect(starts.filter((c) => c.tick >= e.tick - 36 && c.tick < e.tick && !c.key.startsWith('time:')).map((c) => c.text)).toEqual([]);
           shots++;
           lining = false;
         } else lining = false;
@@ -168,7 +174,8 @@ describe('the two in the box', () => {
     for (const seed of SEEDS) {
       const calls = callsOf(seed);
       for (const e of eventsTo(seed)) if (e.kind === 'goal') expect(calls.some((c) => c.tick - e.tick >= 0 && c.tick - e.tick <= 10 && c.weight >= 3), `goal at ${e.tick} on seed ${seed}`).toBe(true);
-      expect(last(ticksOf(seed)).tick - calls[calls.length - 1]!.tick).toBeLessThan(20);
+      const end = eventsTo(seed).find((e) => e.kind === 'end')!;
+      expect(calls.some((c) => c.key.startsWith('end') && c.tick - end.tick >= 0 && c.tick - end.tick < 20)).toBe(true);
       calls.slice(1).forEach((c, i) => {
         all++;
         if (calls[i]!.text.length / ((c.tick - calls[i]!.tick) / 20) > CALLS.skim) quick++;
@@ -191,6 +198,62 @@ describe('the two in the box', () => {
   });
 });
 
+/** Seconds of play left at a tick. */
+const leftAt = (seed: number, tick: number): number => ticksOf(seed)[tick]!.clock!.left;
+
+describe('the clock', () => {
+  it('only says it is late when it is', () => {
+    let late = 0;
+    for (const seed of [...SEEDS, 5, 6]) for (const c of callsOf(seed)) if (/^(restart:last|goal:late|goal:siren|last:)/.test(c.key)) {
+      expect(leftAt(seed, c.of), c.text).toBeLessThanOrEqual(60.05);
+      late++;
+    }
+    expect(late).toBeGreaterThan(0);
+  });
+
+  it('gets the siren in when somebody still has his kick, and does not say it twice', () => {
+    // The siren between his mark and his kick, put into a match where it did not go there.
+    const seed = SEEDS.find((s) => eventsTo(s).some((e) => e.kind === 'set-shot') && !eventsTo(s).some((e) => e.kind === 'time'))!;
+    const all = ticksOf(seed);
+    const set = eventsTo(seed).filter((e) => e.kind === 'set-shot').pop()!;
+    const next = eventsTo(seed).find((e) => e.tick > set.tick && (e.kind === 'goal' || e.kind === 'behind' || e.kind === 'out'))!;
+    for (const [wait, key] of [[90, 'time:set'], [112, 'time:air']] as const) {
+      const log = eventsTo(seed, next.tick);
+      const kick = log.filter((e) => e.kind === 'shot').pop()!;
+      const at = key === 'time:air' ? kick.tick + 3 : Math.min(set.tick + wait, kick.tick - 1);
+      const siren: AussieEvent = { ...set, kind: 'time', tick: at };
+      const end: AussieEvent = { ...set, kind: 'end', tick: next.tick + 40, side: null, man: null };
+      const upTo = { ...all[next.tick + 60]!, clock: { ...all[next.tick]!.clock!, left: 0 } };
+      const calls = new Commentary(teams, 'home', seed).calls([...log.filter((e) => e.tick <= at), siren, ...log.filter((e) => e.tick > at), end], upTo);
+      expect(calls.find((c) => c.of === at)?.key).toBe(key);
+      const lastCall = calls[calls.length - 1]!;
+      expect(lastCall.key).toMatch(/^end:after/);
+      expect(lastCall.text).not.toMatch(/siren/i);
+    }
+  });
+
+  it('has one line for a man who gets it out, and the right one for how he did it', () => {
+    let out = 0;
+    for (const seed of SEEDS) for (const c of callsOf(seed)) if (c.key.startsWith('clearance')) {
+      const now = eventsTo(seed).filter((e) => e.tick === c.of).map((e) => e.kind);
+      expect(now).toContain('clearance');
+      expect(now).toContain(c.key === 'clearance:hands' ? 'handball' : c.key === 'clearance:run' ? 'run-bounce' : 'kick');
+      out++;
+    }
+    expect(out).toBeGreaterThan(8);
+  });
+
+  it('gives a shot the distance on the card', () => {
+    let read = 0;
+    for (const seed of [...SEEDS, 5, 6]) for (const c of callsOf(seed)) if (c.key.startsWith('set:') && c.line.includes('{dist}')) {
+      const shot = eventsTo(seed).find((e) => e.kind === 'set-shot' && e.tick === c.of)!;
+      expect(c.text.toLowerCase()).toContain(countWord(saidMetres(shot.metres!)));
+      read++;
+    }
+    expect(read).toBeGreaterThan(2);
+  });
+});
+
 describe('the swap', () => {
   const since = (log: readonly AussieEvent[], man: number, from: number, to: number, kind: EventKind): number => log.filter((e) => e.kind === kind && e.man === man && e.tick >= from && e.tick <= to).length;
 
@@ -208,8 +271,8 @@ describe('the swap', () => {
         const [man, ends] = c.key === 'ledger:up' ? [0, 'up'] : c.key === 'ledger:down' ? [foe, 'down'] : [null, null];
         if (man === null) continue;
         if (ends === 'up') up++; else down++;
-        // What she adds up is what the log has, as the ball went back to the middle.
-        const at = m.log.filter((e) => e.kind === 'passage' && e.tick <= c.tick).pop()!.tick;
+        // What she adds up is what the log has, as the ball went dead or back to the middle.
+        const at = m.log.filter((e) => (e.kind === 'passage' || e.kind === 'behind' || e.kind === 'out') && e.tick <= c.tick).pop()!.tick;
         const [goals, marks] = [since(m.log, man, made.tick, at, 'goal'), since(m.log, man, made.tick, at, 'mark')];
         expect(c.text).toContain(nameOf(teams, man));
         for (const [n, word] of [[goals, 'goal'], [marks, 'mark']] as const) {
@@ -222,11 +285,14 @@ describe('the swap', () => {
     expect(down).toBeGreaterThan(2);
   });
 
-  it('is seen on the board he started with, though the log does not have it', () => {
+  it('is seen on the board he started with, whether or not the log has it', () => {
     const m = { seed: 2, ...swapped(2, 0) };
-    expect(m.log.some((e) => e.kind === 'swap')).toBe(false);
-    expect(say(m)[0]!.key + say(m)[1]!.key).toContain('swap:start');
-    expect(matchReport(m.log, teams, 'home', m.end).lines[1]).toMatch(/Walsh (started|was sent) forward/);
+    for (const log of [m.log, m.log.filter((e) => e.tick > 0)]) {
+      const calls = say({ ...m, log });
+      expect(calls.filter((c) => c.key === 'swap:start')).toHaveLength(1);
+      expect(calls[0]!.key + calls[1]!.key).toContain('swap:start');
+      expect(matchReport(log, teams, 'home', m.end).lines[1]).toMatch(/Walsh (started|was sent) forward/);
+    }
   });
 });
 
@@ -247,6 +313,17 @@ describe('the paper', () => {
     }
   });
 
+  it('has a headline about the side that is reading it', () => {
+    for (const lines of Object.values(HEADLINES)) for (const [us, them] of [['{winners}', '{losers}'], ['{losers}', '{winners}']] as const) {
+      expect(lines.filter((l) => l.includes(us) || !l.includes(them)).length).toBeGreaterThanOrEqual(2);
+    }
+    for (const seed of SEEDS) for (const coach of ['home', 'away'] as const) {
+      const { head } = matchReport(eventsTo(seed), teams, coach, last(ticksOf(seed)));
+      const [us, them] = coach === 'home' ? [teams.home.name, teams.away.name] : [teams.away.name, teams.home.name];
+      expect(head.includes(them) && !head.includes(us), head).toBe(false);
+    }
+  });
+
   it('has both ends of a swap, with the numbers', () => {
     for (const m of MOVED) {
       const made = m.log.find((e) => e.kind === 'swap')!;
@@ -254,7 +331,7 @@ describe('the paper', () => {
       const [goals, theirs] = [0, 23].map((id) => m.log.filter((e) => e.kind === 'goal' && e.man === id && e.tick > made.tick).length);
       expect(story).toContain('Walsh');
       expect(story).toContain('Hogan');
-      expect(story).toContain(`${nthWord(m.log.filter((e) => e.kind === 'passage' && e.tick <= made.tick).length + 1)} bounce`);
+      expect(story).toContain(`in the ${nthWord(m.minute)} minute`);
       const [up, down] = story.split('Down back') as [string, string];
       if (goals) expect(up).toContain(some(goals, 'goal'));
       if (theirs) expect(down).toContain(some(theirs, 'goal'));
@@ -263,7 +340,7 @@ describe('the paper', () => {
   });
 
   it('has a line for a score nobody kicked', () => {
-    const nobody = { nth: 'third', winners: 'A', losers: 'B', team: 'A' };
+    const nobody = { when: 'in the third minute', winners: 'A', losers: 'B', team: 'A' };
     for (const key of ['wire', 'front', 'level'] as const) expect(SWINGS[key].some((l) => fillLine(l, nobody) !== null), key).toBe(true);
   });
 });

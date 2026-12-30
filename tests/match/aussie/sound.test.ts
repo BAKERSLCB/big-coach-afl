@@ -8,14 +8,14 @@ import type { AussieEvent, AussieSnapshot } from '../../../src/match/aussie/snap
 import { audibleAt, crowdAfter, crowdAt, cuesBetween, quiet, SOUND, type Crowd, type Cue, type SoundName } from '../../../src/match/aussie/sound/cues';
 import { Booth } from '../../../src/match/aussie/sound/index';
 import { MUTE_KEY, readMuted, writeMuted } from '../../../src/match/aussie/sound/mute';
-import { ceiling, SoundPlayer, type Speaker } from '../../../src/match/aussie/sound/player';
+import { ceiling, pageSpeaker, SoundPlayer, type Speaker } from '../../../src/match/aussie/sound/player';
 import { LOOPS, MIX, PRESETS, type LoopName } from '../../../src/match/aussie/sound/presets';
 import { CEILING, finish, loudness, makeLoop, makeSound, peakOf, RATE } from '../../../src/match/aussie/sound/synth';
 import { eventsTo, teams, ticksOf } from './match';
 
 const NAMES = Object.keys(PRESETS) as SoundName[];
 const LAYERS = Object.keys(LOOPS) as LoopName[];
-const SEEDS = [1, 2, 3, 44];
+const SEEDS = [1, 2, 3, 5, 44];
 
 describe('the sounds', () => {
   const made = new Map(NAMES.map((n) => [n, finish(makeSound(n, PRESETS[n]))] as const));
@@ -90,12 +90,25 @@ const heard = new Map(SEEDS.map((s) => [s, listen(ticksOf(s), eventsTo(s))] as c
 describe('what is heard', () => {
   it('puts each sound on the tick it happens', () => {
     const HOW: Partial<Record<AussieEvent['kind'], readonly SoundName[]>> = {
-      kick: ['boot', 'bomb', 'snap'], shot: ['boot', 'bomb', 'snap'], handball: ['handball'], mark: ['mark', 'chest', 'grab'], spoil: ['spoil'], drop: ['drop'], tap: ['tap'], bounce: ['slam'], goal: ['whistle'], out: ['whistle'], end: ['siren'],
+      kick: ['boot', 'bomb', 'snap'], shot: ['boot', 'bomb', 'snap'], handball: ['handball'], mark: ['mark', 'chest', 'grab'], spoil: ['spoil'], drop: ['drop'], tap: ['tap'], bounce: ['slam'], goal: ['whistle'], out: ['whistle'],
     };
     for (const seed of SEEDS) for (const e of eventsTo(seed)) {
       const names = HOW[e.kind];
       if (names) expect(heard.get(seed)!.cues.filter((c) => c.tick === e.tick && names.includes(c.name)).length, `${e.kind} at ${e.tick} on ${seed}`).toBeGreaterThan(0);
     }
+  });
+
+  it('sounds the siren once, when the time is up: with the end of it, or before a kick somebody still has', () => {
+    for (const seed of SEEDS) {
+      const sirens = heard.get(seed)!.cues.filter((c) => c.name === 'siren').map((c) => c.tick);
+      expect(sirens).toEqual([eventsTo(seed).find((e) => e.kind === 'time' || e.kind === 'end')!.tick]);
+    }
+    // One that had his kick after it.
+    const s = ticksOf(1)[50]!;
+    const past: AussieEvent[] = (['time', 'end'] as const).map((kind, i) => ({ kind, tick: 48 + i * 2, side: null, man: null, other: null, at: { x: 50, y: 38 }, ...(kind === 'end' && { score: s.score }) }));
+    const names = (from: number, to: number): SoundName[] => cuesBetween({ time: from, snap: s }, { time: to, snap: s }, past).map((c) => c.name);
+    expect(names(47, 48)).toContain('siren');
+    expect(names(49, 50)).not.toContain('siren');
   });
 
   it('gives a long kick the big boot, and more of it the longer it is', () => {
@@ -182,7 +195,8 @@ describe('the crowd', () => {
     let packs = 0;
     for (const seed of SEEDS) ticksOf(seed).forEach((s, i) => {
       const c = s.contest;
-      if (!c || c.kind !== 'mark' || c.men.length < 3 || c.lands !== s.tick + 1) return;
+      // Three of the same side in each other's way is a groan if it is anything.
+      if (!c || c.kind !== 'mark' || c.men.length < 3 || c.lands !== s.tick + 1 || new Set(c.men.map((id) => s.men[id]!.side)).size < 2) return;
       const { crowd } = heard.get(seed)!;
       packs++;
       expect(crowd[i]!.ooh).toBeGreaterThan(0.45);
@@ -198,6 +212,8 @@ describe('the crowd', () => {
       const { crowd } = heard.get(seed)!;
       let boot = e.tick;
       while (all[boot]?.shot) boot++;
+      // The siren going in the middle of it gets a gasp out of anybody.
+      if (eventsTo(seed).some((x) => x.kind === 'time' && x.tick >= e.tick && x.tick <= boot)) continue;
       if (e.side !== 'home') {
         expect(total(crowd[boot - 2]!)).toBeGreaterThan(total(crowd[e.tick]!) * 0.5);
         continue;
@@ -317,10 +333,16 @@ describe('the booth', () => {
 
   it('sounds the siren once at the end, lets the crowd go home, and then stops', () => {
     const p = new Page();
-    p.time = ticksOf(44).length - 60;
-    p.frames(200);
+    const [siren, end] = [eventsTo(44).find((e) => e.kind === 'time' || e.kind === 'end')!, eventsTo(44).find((e) => e.kind === 'end')!];
+    p.time = siren.tick - 60;
+    p.frames(end.tick - siren.tick + 200);
     expect(p.cues.filter((c) => c.name === 'siren')).toHaveLength(1);
     expect(p.on).toBe(true);
+    // A card that comes up and holds the match does not send them home early.
+    p.playing = false;
+    p.frames(60);
+    expect(p.on).toBe(true);
+    p.playing = true;
     p.frames(60 * 9);
     expect(p.on).toBe(false);
   });
@@ -476,6 +498,21 @@ describe('the player', () => {
     player.crowd({ ...quiet(), murmur: 0.5 }, 1);
     expect(ctx.live).toHaveLength(2);
   });
+
+  it('is one player for a page of many matches: the next has every sound already, and the tap still counts', async () => {
+    const { ctx, player, opened } = make();
+    const hand = pageSpeaker(() => player);
+    const [one, two] = [hand(() => {}), hand(() => {})];
+    while (one.warm(20));
+    await one.resume();
+    one.crowd({ ...quiet(), murmur: 0.5 }, 1);
+    one.close();
+    ctx.currentTime += MIX.hush + 0.02;
+    expect(ctx.live).toHaveLength(0);
+    expect([two.running, two.warm(1), opened(), ctx.closed]).toEqual([true, false, 1, false]);
+    two.play(cue('mark'));
+    expect(ctx.live).toHaveLength(1);
+  }, 20_000);
 
   it('says when the browser puts it to sleep, rests, and closes behind itself', async () => {
     vi.useFakeTimers();

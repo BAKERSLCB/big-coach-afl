@@ -58,7 +58,7 @@ export const SOUND = {
   far: 0.35,
   crowd: {
     murmur: 0.6,
-    /** Between passages they look for the pie van. */
+    /** While it is dead they look for the pie van. */
     slack: 0.5,
     /** The ball `from` metres up the ground to `to`: they get louder. How loud for the home side, how loud for theirs, and with nobody in control. */
     near: { from: 54, to: 82, home: 0.62, away: 0.34, loose: 0.8 },
@@ -73,8 +73,8 @@ export const SOUND = {
     /** The last of it with a goal in it. */
     tense: 0.14,
     late: 60,
-    /** After the siren, seconds. */
-    end: { hold: 3.5, fade: 4, away: 0.3 },
+    /** After the siren, seconds: as long as they are out there, and then to the car. */
+    end: { hold: 4.5, fade: 4, away: 0.3 },
   },
 } as const;
 
@@ -162,7 +162,6 @@ function eventCues(history: readonly AussieEvent[], k: number, s: AussieSnapshot
     case 'run-bounce': return add('runBounce');
     // He got it away, or they both go down.
     case 'tackle': return e.away ? undefined : add('fall');
-    case 'free': case 'time': return add('whistle');
     case 'out':
       if (e.side === 'home' && triedForGoal(history, k)) add('groan', 0.85);
       return add('whistle');
@@ -177,9 +176,10 @@ function eventCues(history: readonly AussieEvent[], k: number, s: AussieSnapshot
       }
       add('groan', 1, { delay: 0.12 });
       return horns(`${town}:${e.tick}`, SOUND.horns.away, SOUND.horns.soft, add);
-    case 'quarter-start': case 'quarter-end': return add('siren');
+    // It goes once: on the clock when somebody still has his kick, and with the end of it when nobody has.
+    case 'quarter-start': case 'quarter-end': case 'time': return add('siren');
     case 'end':
-      add('siren');
+      if (!history.some((x) => x.kind === 'time' && x.tick <= e.tick)) add('siren');
       // Both ends of the ground, over the top of it.
       return e.score && points(e.score.home) > points(e.score.away) ? horns(`${town}:end`, SOUND.horns.cars, 1, add, 1.4) : undefined;
     default:
@@ -254,6 +254,9 @@ function birds(now: Heard, history: readonly AussieEvent[], due: (tick: number) 
   if (chance(`${town}:pair:${slot}`) < 0.6) add('magpieMate', 0.8, { pan: -pan, delay: mate });
 }
 
+/** The match is over, on the siren: there is only the noise of it to come. */
+export const sirenGone = (s: AussieSnapshot): boolean => s.finished || (s.clock !== null && s.phase === 'dead' && s.reason === 'time');
+
 /** Whether a sound is still worth making with the match at `speed`. */
 export const audibleAt = (name: SoundName, speed: number): boolean => name === 'siren' || (speed <= SOUND.most && speed < (SOUND.skim[name] ?? Infinity));
 
@@ -288,7 +291,8 @@ function reaction(e: AussieEvent, late: boolean): readonly Shape[] | null {
     case 'rebound': return home ? [noise('urge', 0.42, 0.5, 0.6, 1.6), noise('clap', 0.3, 0.4, 0.6, 1.4, 0.2)] : null;
     case 'run-bounce': return home ? [noise('urge', 0.4, 0.3, 0.8, 1.4)] : null;
     case 'bounce': return [noise('urge', 0.24, 0.3, 0.8, 1.8)];
-    case 'time': return [noise('ooh', 0.3, 0.2, 0.3, 1.2)];
+    // The siren, and he still has his kick.
+    case 'time': return [noise('ooh', 0.6, 0.2, 0.6, 1.6), noise('urge', 0.4, 0.3, 0.8, 1.6)];
     default: return null;
   }
 }
@@ -302,14 +306,14 @@ const shaped = (x: Shape, age: number): number => {
 
 /** The last of it, with a kick in it. */
 function tight(m: AussieSnapshot): boolean {
-  if (m.finished || Math.abs(points(m.score.home) - points(m.score.away)) > 6) return false;
-  return m.clock ? m.clock.quarter >= m.clock.quarters && m.clock.left < SOUND.crowd.late : m.passage !== null && m.passage.n >= m.passage.of;
+  if (m.finished || !m.clock || Math.abs(points(m.score.home) - points(m.score.away)) > 6) return false;
+  return m.clock.quarter >= m.clock.quarters && m.clock.left < SOUND.crowd.late;
 }
 
 /** What the crowd is up to at `time` ticks. */
 export function crowdAt(m: AussieSnapshot, history: readonly AussieEvent[], time: number, out: Crowd = quiet()): Crowd {
   const c = SOUND.crowd;
-  const live = m.phase === 'play' || m.phase === 'bounce' || m.phase === 'throw-in' || m.phase === 'ball-up' || m.phase === 'kick-in';
+  const live = m.phase === 'play' || m.phase === 'bounce' || m.phase === 'throw-in' || m.phase === 'ball-up' || m.phase === 'kick-in' || m.phase === 'free';
   out.murmur = live ? c.murmur : c.slack;
   out.urge = out.ooh = out.roar = out.clap = 0;
   const late = tight(m);
@@ -350,7 +354,8 @@ function watching(m: AussieSnapshot, b: Extract<BallView, { kind: 'air' }>, hist
   const hushed = b.side === 'home' && history.some((e) => e.kind === 'set-shot' && e.man === b.by && e.tick < b.t0 && (b.t0 - e.tick) * TICK_S < 12);
   out.murmur = murmur * (hushed ? hush.murmur + (1 - hush.murmur) * k : 1);
   out.urge = Math.max(rise.urge * k * size, hushed ? 0 : excitement(m, time) * (1 - 0.5 * k));
-  out.ooh = rise.ooh * k * size;
+  // One dropping short has men under it, and they go up for it like any other.
+  out.ooh = Math.max(flying(m, time), rise.ooh * k * size);
 }
 
 /** How far up the ground it is, and who it is good for. */

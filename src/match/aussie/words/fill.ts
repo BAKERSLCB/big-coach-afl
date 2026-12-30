@@ -29,7 +29,7 @@ export interface Fill {
   score?: string | undefined;
   /** A count in words. */
   n?: string | undefined;
-  /** "forty-five", "fifty": metres as people say them. */
+  /** "forty-five", "fifty-two": metres in words. */
   dist?: string | undefined;
   /** "full forward". */
   spot?: string | undefined;
@@ -56,8 +56,8 @@ export function hashText(text: string): number {
 }
 /** Joined the way people talk: "a goal, two marks and a spoil". */
 export const list = (parts: readonly string[]): string => (parts.length < 2 ? parts[0] ?? '' : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]!}`);
-/** Metres as a caller says them: to the nearest five, and the arc is the fifty. */
-export const distWords = (metres: number): string => countWord(Math.max(5, saidMetres(metres, 5)));
+/** Metres as the card beside him has them, so the two never argue. */
+export const distWords = (metres: number): string => countWord(Math.max(1, saidMetres(metres)));
 
 /** How far off straight in front a place is: 0 in the corridor, 1 on the goal line. */
 export const wideness = (at: Vec, metres: number): number => (metres > 0 ? Math.min(1, Math.abs(at.y - CENTRE.y) / metres) : 0);

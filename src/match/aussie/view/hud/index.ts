@@ -9,7 +9,7 @@ import type { AussieLayout } from '../layout';
 import { BannerStrip } from './banners';
 import { BoardButton } from './boardButton';
 import { facesOf } from './faces';
-import { onAir } from './host';
+import { isOver, onAir } from './host';
 import './hud.css';
 import { MagnetBoard } from './magnetBoard';
 import { ManCard } from './manCard';
@@ -60,6 +60,7 @@ export class Hud {
     if (e.key !== 'Escape') return;
     if (this.board?.open) this.board.escape();
     else if (this.man.man !== null) this.man.close();
+    else if (this.final.open) this.final.close();
     else return;
     e.stopPropagation();
   };
@@ -102,17 +103,19 @@ export class Hud {
     this.log = log;
     const busy = this.busy;
     this.score.sync(s);
-    this.ticker.sync(f.calls, r.speed, f.time);
+    this.ticker.sync(s, log, f, r.speed);
     this.map.sync(s, f);
     this.offer?.sync(s, log, f.time, busy);
     this.shot.sync(s);
     const asking = this.offer?.open ?? false;
-    this.root.toggleAttribute('data-asking', asking);
-    const over = s.finished;
+    // Until the card he took has gone, too: the corners would come back up through it.
+    this.root.toggleAttribute('data-asking', this.offer?.shown ?? false);
+    const over = isOver(s);
+    this.root.toggleAttribute('data-over', over && this.final.away);
     this.banner.sync(log, f.time, r.speed, asking || over);
     this.slip?.sync(log, f.time, r.speed, asking || over || s.shot !== null);
     const up = this.words.sync(log, f, r.speed);
-    this.tags.sync(s, f, busy || (up !== null && up.size !== 'tag'), up?.size === 'tag' ? up.man : null);
+    this.tags.sync(s, f, busy || (up !== null && up.size !== 'tag'));
     this.button?.sync(this.host.pending(), over && this.final.away);
     this.man.sync(s, log);
     this.final.sync(s, log);
@@ -122,7 +125,8 @@ export class Hud {
   /** The event log, with the moves made before the first bounce on the front of it. */
   private logOf(history: readonly AussieEvent[]): readonly AussieEvent[] {
     const early = this.host.inputs().filter((i) => i.tick === 0);
-    if (!early.length) return history;
+    // A sim that puts them in its own log has said it already.
+    if (!early.length || history.some((e) => e.kind === 'swap' && e.tick === 0)) return history;
     const last = history[history.length - 1];
     if (this.early.n !== early.length || this.early.k !== history.length || this.early.last !== last) this.early = { n: early.length, k: history.length, last, log: [...firstBoard(early, this.host.teams), ...history] };
     return this.early.log;
@@ -130,6 +134,7 @@ export class Hud {
 
   private relayout(l: AussieLayout): void {
     this.layout = l;
+    this.root.toggleAttribute('data-upright', l.orientation === 'portrait');
     for (const p of [this.score, this.ticker, this.map, this.words, this.tags, this.banner, this.shot, this.button, this.slip, this.offer, this.board, this.man, this.final]) p?.relayout(l);
   }
   /** What has the screen, for the stylesheet to clear the rest out of its way. */
@@ -140,11 +145,13 @@ export class Hud {
   /** A tap on a man (his ManView id), or on nobody. `right`: he is on the right half of the screen. */
   tap(man: number | null, right: boolean): void {
     if (this.board?.open || this.final.open) return;
+    // The siren has gone: he has seen enough of them shaking hands.
+    if (this.final.coming) return this.final.reopen();
     if (man === null || man === this.man.man || !this.seen.men[man]) this.man.close();
     else this.man.open(man, right);
   }
   openBoard(pick?: number): void {
-    if (!this.board || this.seen.finished) return;
+    if (!this.board || isOver(this.seen)) return;
     this.man.close();
     this.board.show(this.seen, this.log, pick);
   }

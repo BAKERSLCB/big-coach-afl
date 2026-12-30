@@ -6,7 +6,7 @@ import { otherSide, upfield } from '../ground';
 import type { AussieEvent } from '../snapshot';
 import { BOOK, doneBy, metresToGoal, zoneOf, type Moved, type Swap, type Tally } from './book';
 import { countWord, list, some, wideness, type Fill } from './fill';
-import { CALLER, menFill, sideFill, swapStory, type Scene } from './moments';
+import { CALLER, leftAt, menFill, sideFill, swapStory, type Scene } from './moments';
 import { SIDES, footballer, sideOf } from './names';
 
 export interface Remark {
@@ -29,10 +29,12 @@ export const EXPERT = {
   holdBy: 2,
   /** Behinds that make a side wasteful, and how many more of them than goals. */
   behinds: 4,
-  /** Goals on the trot; bounces without a score; times the ball changes hands in a scrap. */
+  /** Goals on the trot; minutes of play without a score; times the ball changes hands in a scrap. */
   run: 3,
-  drought: 4,
+  drought: 3,
   scrap: 7,
+  /** Seconds of play after theirs that a goal is still an answer to it. */
+  answer: 60,
   /** Centimetres between a man and his new opponent worth a word. */
   tall: 4,
   /** A shot he ought to kick: this close, this straight. */
@@ -41,8 +43,11 @@ export const EXPERT = {
   /** Kicking on the team sheet. */
   goodKick: 64,
   poorKick: 55,
-  /** Bounces since the swap before she adds it up. */
-  ledger: 1,
+  /** Seconds of play since the swap before she adds it up, and before nothing much is worth saying. */
+  ledger: 25,
+  quiet: 75,
+  /** She talks about the finish with this much of the clock left, seconds. */
+  finish: 150,
 } as const;
 
 const step = (n: number, [from, by]: readonly [number, number]): number => (n < from ? 0 : 1 + Math.floor((n - from) / by));
@@ -73,7 +78,7 @@ export function swapNews(e: AussieEvent, s: Scene): Remark | null {
     const fill = { ...sideFill(s, coach), ...menFill(teams, e.man, e.other) };
     if (zoneOf(me.now) === 'forward' && zoneOf(me.was) !== 'forward') {
       if (e.kind === 'goal') return { keys: ['paid:goal'], worth: 10, fill, topic: `paid:goal:${me.own.goals}`, once: true };
-      if (e.kind === 'mark' && metresToGoal(coach, e.at) <= 31) return { keys: ['paid:mark'], worth: 8, fill, topic: 'paid:mark' };
+      if (e.kind === 'mark' && metresToGoal(coach, e.at) <= CALLER.fifty) return { keys: ['paid:mark'], worth: 8, fill, topic: 'paid:mark' };
     }
     if (zoneOf(me.now) === 'back' && zoneOf(me.was) !== 'back' && (e.kind === 'spoil' || e.intercept) && upfield(coach, e.at) < 40) return { keys: ['paid:back'], worth: 8, fill, topic: 'paid:back' };
     return null;
@@ -84,7 +89,7 @@ export function swapNews(e: AussieEvent, s: Scene): Remark | null {
   if (!moved || moved.swap.start || zoneOf(moved.me.now) !== 'back' || zoneOf(moved.me.was) === 'back') return null;
   const fill = { ...sideFill(s, otherSide(coach)), ...menFill(teams, e.man, on, moved.mate.man) };
   if (e.kind === 'goal') return { keys: ['hole:goal'], worth: 10, fill, topic: `hole:goal:${doneBy(moved.me, e.man).goals}`, once: true };
-  return metresToGoal(sideOf(e.man), e.at) <= 31 ? { keys: ['hole:mark'], worth: 8, fill, topic: 'hole:mark' } : null;
+  return metresToGoal(sideOf(e.man), e.at) <= CALLER.fifty ? { keys: ['hole:mark'], worth: 8, fill, topic: 'hole:mark' } : null;
 }
 
 /** What she makes of a swap as the magnets go up. */
@@ -143,16 +148,16 @@ export function whyRemarks(e: AussieEvent, s: Scene): Remark[] {
     if (n >= EXPERT.goals[0]) add('tally:goals', 8, { ...fill, n: countWord(n) }, `goals:${e.man}:${n}`, true);
     if (book.run.goals >= EXPERT.run) add('run', 8, { ...fill, n: countWord(book.run.goals) }, `run:${side}:${book.run.goals}`, true);
     if (book.behind[side] >= CALLER.comeback && got.now[them] - got.now[side] <= 3 && got.now[side] - got.now[them] <= 6) add('comeback', 8, { ...fill, n: countWord(book.behind[side]) }, `comeback:${side}`, true);
-    if (got.was[side] <= got.was[them] && got.now[side] > got.now[them] && book.scores.length > 2) add('lead', 6, fill);
+    if (got.was[side] <= got.was[them] && got.now[side] > got.now[them] && book.scores.length > 2) add(side === s.coach ? 'lead' : 'lead:theirs', 6, fill);
     if (got.now[side] === got.now[them]) add('level', 7, fill);
     if (book.margin >= CALLER.hiding) add('hiding', 7, sideFill(s, side));
-    if (prior && prior.side === them && prior.passage === book.passage.n - 1) add('answer', 6, fill);
+    if (prior && prior.side === them && got.at - prior.at <= EXPERT.answer) add('answer', 6, fill);
     if (!shot) return out;
     // How they came by it, then how he kicked it.
     const { chain } = book;
     const own = chain?.side === side ? chain : null;
     const mark = shot.how === 'set' && book.mark?.man === shot.man ? book.mark : null;
-    const crumbed = shot.how !== 'set' && book.hands && shot.tick - book.hands.tick <= BOOK.crumb * 30 && upfield(side, book.hands.at) > 65;
+    const crumbed = shot.how !== 'set' && book.hands && shot.tick - book.hands.tick <= BOOK.crumb && upfield(side, book.hands.at) > 65;
     if (own && own.from <= BOOK.coastFrom) add('goal:coast', 7, fill);
     if (own?.switched) add('goal:switch', 7, fill);
     if (own?.turnover) add('goal:turnover', 6, fill);
@@ -172,21 +177,23 @@ export function whyRemarks(e: AussieEvent, s: Scene): Remark[] {
     if (line.behinds >= EXPERT.behinds && line.behinds >= line.goals + 2) add('wasteful', 7, { ...fill, n: countWord(line.behinds) }, `wasteful:${side}`);
     if (e.man !== null && shot) add(wide >= CALLER.wide ? 'miss:wide' : metres >= CALLER.long ? 'miss:long' : shot.how !== 'set' ? 'miss:play' : metres <= EXPERT.easy && wide <= EXPERT.straight ? 'miss:easy' : 'miss', 5, fill);
   }
-  if (e.kind === 'out' && (shot || before.last?.kind === 'kick')) add('full', 5);
-  if (e.kind === 'time') add('scrap', 5);
-  if (book.passage.turnovers >= EXPERT.scrap) add('scrap', 5);
+  if (e.full) add('full', 5);
+  if (book.spell.turnovers >= EXPERT.scrap) add('scrap', 5);
   return out;
 }
 
-/** Before the next bounce: how the match is going, and the best of what has just gone. */
-export function stockTake(s: Scene): Remark[] {
-  const { teams, book, coach, of } = s;
+/** The ball is dead: how the match is going, and the best of what has just gone. */
+export function stockTake(s: Scene, tick: number): Remark[] {
+  const { teams, book, coach } = s;
   const out: Remark[] = [];
   const add = (keys: string | string[], worth: number, fill: Fill, topic: string, once = false): void => void out.push({ keys: typeof keys === 'string' ? [keys] : keys, worth, fill, topic, ...(once && { once }) });
-  const { n } = book.passage;
+  // Asked as the whistle goes it is the one just over; asked as the ball goes back to the middle, the one before.
+  const { grab, tackle, spoil, drop } = book.spell.over ? book.spell : book.previous;
+  const now = book.playedAt(tick);
+  const left = leftAt(s, tick);
 
   const swap = [...book.swaps].reverse().find((x) => x.side === coach && !x.closed && !x.home);
-  if (swap) out.push(...ledgerOf(swap, s));
+  if (swap) out.push(...ledgerOf(swap, s, now - swap.at));
 
   for (const [id, d] of book.days) {
     const side = sideOf(id);
@@ -203,7 +210,6 @@ export function stockTake(s: Scene): Remark[] {
     ] as const) if (step(count, steps)) add(`tally:${key}`, worth, { ...fill, n: countWord(count) }, `${key}:${id}:${step(count, steps)}`, true);
   }
 
-  const { grab, tackle, spoil, drop } = book.previous;
   const two = (e: AussieEvent): Fill => menFill(teams, e.man, e.other);
   if (grab) add('grab', 5, two(grab), `grab:${grab.tick}`, true);
   if (tackle) add('tackled', 3, two(tackle), 'tackled');
@@ -211,29 +217,27 @@ export function stockTake(s: Scene): Remark[] {
   if (drop && drop.other === null) add('dropped', 4, two(drop), 'dropped');
 
   const fill = sideFill(s, coach);
-  const late = of !== null && n > of * 0.6;
-  if (of !== null && n >= of) add(book.margin <= 6 ? 'last:close' : book.margin > 12 ? 'last:over' : 'tight', book.margin > 6 && book.margin <= 12 ? 0 : 7, fill, 'last');
-  else if (late && book.margin > 0 && book.margin <= 6) add('tight', 4, fill, 'tight');
+  if (left <= BOOK.late) add(book.margin <= CALLER.close ? 'last:close' : 'last:over', book.margin > CALLER.close && book.margin <= CALLER.done ? 0 : 7, fill, 'last');
+  else if (left <= EXPERT.finish && book.margin > 0 && book.margin <= 6) add('tight', 4, fill, 'tight');
   if (book.margin >= CALLER.hiding) add('hiding', 4, fill, 'hiding');
   for (const side of SIDES) {
     const last = [...book.scores].reverse().find((x) => x.side === side);
-    const dry = n - 1 - (last?.passage ?? 0);
+    const dry = Math.floor((now - (last?.at ?? 0)) / 60);
     if (dry >= EXPERT.drought) add('drought', 4, { ...sideFill(s, side), n: countWord(dry) }, `drought:${side}`);
   }
   return out.filter((r) => r.worth > 0);
 }
 
 /** Both ends of the coach's last swap, added up: hers is the only place on the ground that does it. Each end is read out again only once it has changed. */
-function ledgerOf(swap: Swap, s: Scene): Remark[] {
+function ledgerOf(swap: Swap, s: Scene, since: number): Remark[] {
   const { teams, book } = s;
-  const bounces = book.passage.n - book.passageAt(swap.tick);
-  if (bounces < EXPERT.ledger) return [];
+  if (since < EXPERT.ledger) return [];
   const { up, down } = endsOf(swap);
   const foe = down && book.opponentOf(down.man);
   const got = up && doneWords(up.own);
   const lost = down && doneWords({ ...doneBy(down, foe!), spoils: 0 });
-  const upKey = !up ? null : got ? (swap.start ? 'ledger:start' : 'ledger:up') : bounces >= 2 && !swap.start ? 'ledger:up-quiet' : null;
-  const downKey = !down ? null : lost ? (swap.start ? 'ledger:start-down' : 'ledger:down') : bounces >= 2 ? 'ledger:down-clean' : null;
+  const upKey = !up ? null : got ? (swap.start ? 'ledger:start' : 'ledger:up') : since >= EXPERT.quiet && !swap.start ? 'ledger:up-quiet' : null;
+  const downKey = !down ? null : lost ? (swap.start ? 'ledger:start-down' : 'ledger:down') : since >= EXPERT.quiet ? 'ledger:down-clean' : null;
   const front: Remark | null = upKey && { keys: [upKey], worth: 9, fill: { ...menFill(teams, up!.man), done: got ?? undefined }, topic: `up:${swap.tick}:${got}`, once: true };
   const back: Remark | null = downKey && { keys: [downKey], worth: 8.5, fill: { ...menFill(teams, foe, down!.man), done: lost ?? undefined }, topic: `down:${swap.tick}:${lost}`, once: true };
   return [...(front ? [{ ...front, ...(back && { then: back }) }] : []), ...(back ? [back] : [])];

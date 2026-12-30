@@ -1,5 +1,6 @@
 // src/match/aussie/view/hud/shotCard.ts — while he walks back: how far out, what sort of angle, and the
-// chance of a goal, with the angle chalked up beside it. Gone the moment it leaves his boot.
+// chance of a goal, with the angle chalked up beside it. It sits in the corner away from him and from the
+// goals, and is gone the moment it leaves his boot.
 import { el } from '../../../../ui/dom';
 import type { Vec } from '../../../core/vec';
 import { ARC, CENTRE, HALF_GOAL, HALF_MOUTH, LENGTH, saidMetres } from '../../ground';
@@ -45,20 +46,36 @@ function angleChalk(from: Vec): string {
 export class ShotCard {
   private readonly root = el('div', { class: 'ah-shot', attrs: { role: 'status' } });
   private last = '';
+  private l: AussieLayout | null = null;
+  private high = false;
 
   constructor(parent: HTMLElement, private readonly teams: Teams) {
     this.root.hidden = true;
     parent.append(this.root);
   }
   relayout(l: AussieLayout): void {
-    const left = l.map.x + l.map.w;
-    this.root.style.left = `${(left + l.boardButton.x) / 2}px`;
-    this.root.style.maxWidth = `${l.boardButton.x - left - 16}px`;
-    this.root.style.bottom = `${l.vp.h - l.boardButton.y - l.boardButton.h}px`;
+    this.l = l;
+    if (!this.root.hidden) this.seat();
+  }
+  /** The end he is kicking to is at the foot of the picture on the right, or the top of it on the left, and he is out from it the other way: that leaves one side of the top, or of the foot. */
+  private seat(): void {
+    const l = this.l;
+    if (!l) return;
+    const s = this.root.style;
+    const high = this.high;
+    // Upright there is no room beside the corners, only over or under them.
+    const up = l.orientation === 'portrait';
+    const left = up ? l.map.x : l.map.x + l.map.w + 8;
+    const right = up ? l.vp.w - l.map.x : high ? l.dock.x : l.boardButton.x;
+    s.top = high ? `${up ? l.dock.y + l.dock.h + 8 : l.ticker.y + l.ticker.h + 5}px` : '';
+    s.right = high ? `${l.vp.w - right + 8}px` : '';
+    s.bottom = high ? '' : `${l.vp.h - (up ? l.map.y - 8 : l.boardButton.y + l.boardButton.h)}px`;
+    s.left = high ? '' : `${left}px`;
+    s.maxWidth = `${right - 8 - (high ? l.clear.x + 8 : left)}px`;
   }
   /** CSS px of the foot of the ground it covers. */
   get height(): number {
-    return this.root.hidden ? 0 : this.root.offsetHeight + 8;
+    return this.root.hidden || this.high ? 0 : this.root.offsetHeight + 8 + (this.l?.orientation === 'portrait' ? this.l.map.h : 0);
   }
   sync(s: AussieSnapshot): void {
     const m = shotModel(s, this.teams);
@@ -67,6 +84,8 @@ export class ShotCard {
     this.last = key;
     this.root.hidden = !m;
     if (!m) return;
+    this.high = s.attack[m.side] > 0;
+    this.seat();
     const kit = this.teams[m.side].kit;
     const meter = el('i', { class: 'ah-meter' }, el('i'));
     (meter.firstElementChild as HTMLElement).style.width = `${m.chance}%`;

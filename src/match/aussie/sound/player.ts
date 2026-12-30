@@ -25,6 +25,25 @@ export interface Speaker {
   readonly running: boolean;
 }
 
+/**
+ * One player for a page that has many matches: each booth is handed it in turn, and one that leaves only
+ * hushes it. What has been made stays made, the tap that woke it still counts, and a phone lets a page
+ * open only so many.
+ */
+export function pageSpeaker(make: (asleep: () => void) => Speaker = (asleep) => new SoundPlayer(asleep)): (asleep: () => void) => Speaker {
+  let tell = (): void => {};
+  let one: Speaker | null = null;
+  return (asleep) => {
+    tell = asleep;
+    const p = (one ??= make(() => tell()));
+    return {
+      play: (cue) => p.play(cue), crowd: (levels, pace) => p.crowd(levels, pace), hush: () => p.hush(), warm: (ms) => p.warm(ms),
+      resume: () => p.resume(), rest: () => p.rest(), close: () => p.hush(),
+      get running() { return p.running; },
+    };
+  };
+}
+
 const LAYERS = Object.keys(LOOPS) as LoopName[];
 type Key = SoundName | `loop:${LoopName}`;
 /** What is wanted first is made first: the crowd, the boot, hands. Then the rest as they come. */

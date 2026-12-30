@@ -1,8 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { dist } from '../../../src/match/core/vec';
+import { ARC, goalOf } from '../../../src/match/aussie/ground';
 import { AussieLab } from '../../../src/match/aussie/lab/controller';
-import type { AussieSnapshot } from '../../../src/match/aussie/snapshot';
+import { AUSSIE } from '../../../src/match/aussie/knobs';
+import { points, type AussieSnapshot } from '../../../src/match/aussie/snapshot';
 import { bannerAt } from '../../../src/match/aussie/view/hud/banners';
-import { benchSwap, candidates, gain, matchUps, netOf, troubleAt, verdict } from '../../../src/match/aussie/view/hud/coach';
+import { candidates, gain, matchUps, netOf, ruckLoss, swapKey, verdict, type Bench, type Trouble } from '../../../src/match/aussie/view/hud/coach';
+import { isOver } from '../../../src/match/aussie/view/hud/host';
 import { dotsAt, mapScale } from '../../../src/match/aussie/view/hud/minimap';
 import { askPace, offerFor } from '../../../src/match/aussie/view/hud/offer';
 import { popupAt, popupsIn } from '../../../src/match/aussie/view/hud/popups';
@@ -11,7 +15,7 @@ import { boardModel } from '../../../src/match/aussie/view/hud/scoreboard';
 import { angleWords, shotModel } from '../../../src/match/aussie/view/hud/shotCard';
 import { summaryModel } from '../../../src/match/aussie/view/hud/summary';
 import { tagsFor } from '../../../src/match/aussie/view/hud/tags';
-import { daysOf, firstBoard, movesOf, teamDays } from '../../../src/match/aussie/view/hud/tally';
+import { daysOf, firstBoard, movesOf, teamDays, told } from '../../../src/match/aussie/view/hud/tally';
 import { tickerModel } from '../../../src/match/aussie/view/hud/ticker';
 import { eventsTo, teams, ticksOf } from './match';
 
@@ -23,7 +27,7 @@ const last = (seed: number): AussieSnapshot => ticksOf(seed)[ticksOf(seed).lengt
 beforeAll(() => SEEDS.forEach((seed) => ticksOf(seed)), 30_000);
 
 describe('what goes up over the play', () => {
-  it('is at most twenty-five words in ten passages, with none for a plain mark, tackle or kick', () => {
+  it('is at most twenty-five words in a match, with none for a plain mark, tackle or kick', () => {
     for (const seed of SEEDS) {
       const events = eventsTo(seed);
       const up = popupsIn(events, Infinity, teams, 'home');
@@ -66,10 +70,25 @@ describe('what goes up over the play', () => {
 });
 
 describe('the scoreboard', () => {
-  it('counts bounces until there is a clock, and tells the time once there is', () => {
-    const s = ticksOf(1)[0]!;
-    expect(boardModel(s, teams, 'home')).toMatchObject({ period: 'Bounce', time: `1 of ${s.passage!.of}`, chip: { text: 'Centre bounce' } });
-    expect(boardModel({ ...s, passage: null, clock: { quarter: 3, quarters: 4, left: 83 } } as AussieSnapshot, teams, 'home')).toMatchObject({ period: 'Q3', time: '1:23' });
+  const at = (clock: Partial<AussieSnapshot['clock']>, s = ticksOf(1)[0]!): ReturnType<typeof boardModel> => boardModel({ ...s, clock: { quarter: 1, quarters: 1, left: 252, running: true, ...clock } }, teams, 'home');
+  it('has the clock alone in a match of one quarter, and names the quarter in one of four', () => {
+    expect(at({})).toMatchObject({ period: '', time: '4:12', chip: { text: 'Centre bounce' } });
+    expect(at({ left: 8.4 }).time).toBe('8.4');
+    expect(at({ quarter: 3, quarters: 4, left: 83 })).toMatchObject({ period: 'Q3', time: '1:23' });
+  });
+
+  it('says the siren has gone while somebody still has his kick, and full time once nobody has', () => {
+    const s = ticksOf(1).find((x) => x.shot)!;
+    expect(at({ left: 0, running: false }, s)).toMatchObject({ period: 'Siren', time: '', chip: { text: 'Set shot' } });
+    expect(at({ left: 0, running: false }, { ...s, shot: null, phase: 'dead', reason: 'time' })).toMatchObject({ period: 'Full time', time: '', chip: { text: '' } });
+    for (const seed of SEEDS) {
+      const whole = ticksOf(seed);
+      const end = whole.find((x) => x.events.some((e) => e.kind === 'end'))!;
+      expect(isOver(whole[end.tick - 1]!)).toBe(false);
+      // Said on the siren, and still said while they shake hands.
+      for (const x of whole.slice(end.tick)) expect(boardModel(x, teams, 'home').period).toBe('Full time');
+      expect(last(seed).tick - end.tick).toBeGreaterThan(60);
+    }
   });
 
   it('adds up, and says how far out a set shot is the same way the card does', () => {
@@ -91,7 +110,7 @@ describe('the magnet board', () => {
   it('owns up to both ends of every swap', () => {
     const host = lab(1);
     for (let p = 0; p < 12; p++) for (const c of candidates(host, p)) {
-      const n = netOf(c.preview.ends);
+      const n = netOf(c.preview);
       const { text, tone } = verdict(n);
       // One end alone is never the whole of it.
       expect(text).toMatch(/both ends|as it is|So do they|Costs you a target|Locks up/);
@@ -115,34 +134,67 @@ describe('the magnet board', () => {
 });
 
 describe('the bench', () => {
-  it('speaks at dead balls, a few times a match at most, and only when it has something better', () => {
+  /** A match with the bench listened to, or not: what it put to him, and what he won by. */
+  const coached = (seed: number, take: boolean): { put: { swap: Bench; s: AussieSnapshot; trouble: Trouble | null }[]; margin: number } => {
+    const host = lab(seed);
+    const { runner } = host;
+    const put: { swap: Bench; s: AussieSnapshot; trouble: Trouble | null }[] = [];
+    const said: string[] = [];
+    while (!runner.finished) {
+      runner.step();
+      const s = runner.cur;
+      if (s.phase !== 'dead' || s.phaseAt === put[put.length - 1]?.s.phaseAt) continue;
+      const o = offerFor(host, s, runner.history, s.tick, said);
+      if (!o) continue;
+      // Nothing said while the goal is still going up.
+      expect(offerFor(host, s, runner.history, s.phaseAt, said)).toBeNull();
+      said.push(swapKey(o.swap.ours, o.swap.place));
+      put.push({ swap: o.swap, s, trouble: o.trouble });
+      if (take) host.swap(o.swap.ours, o.swap.place);
+    }
+    return { put, margin: points(runner.cur.score.home) - points(runner.cur.score.away) };
+  };
+
+  it('speaks at dead balls, a few times a match at most, with a reason and a fair swap, and never says it twice', () => {
     let asked = 0;
     for (const seed of SEEDS) {
-      const host = lab(seed);
-      const { runner } = host;
-      let n = 0;
-      let was = -1;
-      while (!runner.finished) {
-        runner.step();
-        const s = runner.cur;
-        if (s.phase !== 'dead' || s.phaseAt === was || !troubleAt(s, runner.history, 'home')) continue;
-        was = s.phaseAt;
-        const t = troubleAt(s, runner.history, 'home')!;
-        expect(t.marks >= 3 || t.goals >= 2).toBe(true);
-        expect(s.men[t.rival]!.opponent).toBe(t.ours);
-        const b = benchSwap(host, s, t);
-        if (!b) continue;
-        n++;
-        if (b.how === 'on') expect(b.net.theirs).toBeLessThanOrEqual(-2);
-        else expect(gain(b.net)).toBeGreaterThan(2);
-        // Nothing said while the goal is still going up.
-        expect(offerFor(host, s, runner.history, s.phaseAt)).toBeNull();
+      const { put } = coached(seed, false);
+      for (const { swap, s, trouble } of put) {
+        const down = points(s.score.away) - points(s.score.home);
+        if (trouble) {
+          expect(trouble.marks >= 3 || trouble.goals >= 2).toBe(true);
+          expect(s.men[trouble.rival]!.opponent).toBe(trouble.ours);
+        } else {
+          expect(down).toBeGreaterThan(6);
+          expect(s.clock!.left).toBeLessThanOrEqual(AUSSIE.match.length / 2);
+        }
+        // It does something about whatever it is for, costs next to nothing over the two ends, and leaves the ruck alone.
+        const { yours, theirs } = swap.net;
+        expect(swap.how === 'back' && down > 0 ? yours : -theirs!).toBeGreaterThanOrEqual(2);
+        expect(gain(swap.net)).toBeGreaterThanOrEqual(-3);
+        expect(ruckLoss(swap.preview)).toBe(0);
+        expect(s.clock!.left).toBeGreaterThanOrEqual(25);
       }
-      expect(n, `seed ${seed}`).toBeLessThanOrEqual(4);
-      asked += n;
+      expect(put.length, `seed ${seed}`).toBeLessThanOrEqual(4);
+      expect(new Set(put.map((x) => swapKey(x.swap.ours, x.swap.place))).size).toBe(put.length);
+      asked += put.length;
     }
     expect(asked).toBeGreaterThan(0);
   }, 20_000);
+
+  // Sixteen matches only catch advice that throws games away. Over 507 (seeds 500 up, every offer taken) it
+  // cost 1.4 points a match, give or take 1.3: a small price, and not nothing.
+  it('does not throw matches away for him', () => {
+    const changes: number[] = [];
+    for (let seed = 1; seed <= 16; seed++) {
+      const heard = coached(seed, true);
+      if (heard.put.length) changes.push(heard.margin - coached(seed, false).margin);
+    }
+    expect(changes.length).toBeGreaterThan(3);
+    const mean = changes.reduce((a, c) => a + c, 0) / changes.length;
+    const spread = Math.sqrt(changes.reduce((a, c) => a + (c - mean) ** 2, 0) / (changes.length - 1));
+    expect(mean).toBeGreaterThan(-1.96 * spread / Math.sqrt(changes.length));
+  }, 30_000);
 
   it('gives the coach his seconds before the ball goes up', () => {
     // 30 ticks are 1.5 s of match: slowed to a quarter, they take the six.
@@ -157,13 +209,18 @@ describe('what a move has done', () => {
     const host = lab(5);
     host.swap(0, 11);
     while (!host.runner.finished) host.runner.step();
-    // Made before the first bounce, so the match's own log never saw it.
-    const log = [...firstBoard(host.inputs(), host.teams), ...host.runner.history];
+    const past = host.runner.history;
+    // Made before the first bounce: it is in the log if the sim put it there, and on the front of it if not.
+    const log = past.some((e) => e.kind === 'swap' && e.tick === 0) ? past : [...firstBoard(host.inputs(), host.teams), ...past];
     expect(movesOf(log, host.teams, 'home')).toHaveLength(1);
     const early = Array.from({ length: 800 }, (_, t) => receiptAt(log, t, host.teams, 'home')).filter(Boolean);
     expect(early).toHaveLength(0);
-    const bounce = log.find((e) => e.kind === 'passage' && e.tick >= 800)!;
-    const slip = receiptAt(log, bounce.tick + 20, host.teams, 'home')!;
+    const up = Array.from({ length: host.runner.cur.tick }, (_, t) => receiptAt(log, t, host.teams, 'home')).filter((r) => r !== null);
+    expect(new Set(up.map((r) => r.tick)).size).toBe(1);
+    const slip = up[0]!;
+    // Something had come of it, or it had been given two stops to.
+    const [m] = movesOf(log, host.teams, 'home');
+    if (!told(m!, log, host.teams, slip.tick)) expect(log.filter((e) => (e.kind === 'passage' || e.kind === 'behind' || (e.kind === 'out' && !e.full)) && e.tick >= 800 && e.tick <= slip.tick)).toHaveLength(3);
     expect(slip.title).toBe('Walsh forward, Hogan back');
     expect(slip.yours).toContain('Walsh');
     expect(slip.theirs).toMatch(/Stamatis.* on Hogan/);
@@ -184,6 +241,8 @@ describe('what a move has done', () => {
       expect(side.disposals).toBe(men.reduce((n, d) => n + d.kicks + d.handballs, 0));
       expect(side.marks).toBe(men.reduce((n, d) => n + d.marks, 0));
       expect(side.tackles).toBe(men.reduce((n, d) => n + d.tackles, 0));
+      // A man who marks it in range has marked it inside 50, whoever kicked it.
+      for (const k of ['home', 'away'] as const) expect(teamDays(eventsTo(seed))[k].marksInside).toBe(eventsTo(seed).filter((e) => e.kind === 'mark' && e.side === k && dist(e.at, goalOf(k)) <= ARC).length);
     }
   });
 });
