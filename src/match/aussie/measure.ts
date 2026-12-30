@@ -5,6 +5,8 @@ import { MAX_MATCH_TICKS, TICK_S } from '../core/engine';
 import { dist, type Vec } from '../core/vec';
 import { otherSide, upfield, type Side } from './ground';
 import { ballSpot, opponentOf, space } from './jobs';
+import { bigTarget, extraBack } from './calls';
+import { AUSSIE } from './knobs';
 import { AussieSim } from './sim';
 import type { SwapInput } from './inputs';
 import type { TeamSheet } from './sheets';
@@ -228,6 +230,41 @@ export function compareSwap(home: TeamSheet, away: TeamSheet, seeds: readonly nu
     return { before, after, change, within: 1.96 * Math.sqrt(spread / n) };
   };
   return { for: col(0), against: col(1), margin: col(2), marksInside: col(3), marksConceded: col(4), deepTargets: col(5), deepMarks: col(6), deepMarksConceded: col(7) };
+}
+
+/**
+ * What `previewCall` promises, counted on the ground: of the home side's kicks into the 50 meant for its key
+ * forward with the most on his man, how many he marks, %, with `call` on all match or without one. For
+ * 'extra' it is the other side's forward, and `there` is how often the man sent back is in the pack with him.
+ */
+export function readEntries(home: TeamSheet, away: TeamSheet, seeds: readonly number[], of: Side, call: CallKind | null): { kicks: number; marked: number; there: number } {
+  let kicks = 0;
+  let marked = 0;
+  let there = 0;
+  for (const seed of seeds) {
+    const inputs: SwapInput[] = [];
+    const sim = new AussieSim(home, away, seed, inputs);
+    const st = sim.state;
+    let up: { man: number; lands: number } | null = null;
+    while (!sim.finished) {
+      if (call && !st.calls.home && st.overAt === null) inputs.push({ tick: st.tick, side: 'home', a: 0, b: 0, call });
+      const best = bigTarget(st, of).id;
+      sim.step();
+      for (const e of st.events) {
+        if (e.kind === 'mark' && e.man === up?.man) marked++;
+        if (e.kind === 'mark' || e.kind === 'gather' || e.kind === 'out') up = null;
+        if (e.kind !== 'kick') continue;
+        up = e.inside50 && e.side === of && e.other === best && st.ball.kind === 'flight' ? { man: best, lands: st.ball.t0 + st.ball.ticks } : null;
+        if (up) kicks++;
+      }
+      const back = extraBack(st, 'home');
+      if (up && back !== null && st.tick === up.lands - 1) {
+        const [him, drop] = [st.men[back]!, st.ball.kind === 'flight' ? st.ball.to : null];
+        if (st.contest?.men.includes(back) || (drop && dist(him.body.pos, drop) <= AUSSIE.call.front)) there++;
+      }
+    }
+  }
+  return { kicks, marked: (100 * marked) / Math.max(1, kicks), there: (100 * there) / Math.max(1, kicks) };
 }
 
 /** When a coach would make a call: his lead between the two, and no more than this long to go, seconds. */

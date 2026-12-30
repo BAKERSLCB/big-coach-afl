@@ -7,10 +7,10 @@ import { dist, norm, type Vec } from '../core/vec';
 import { AUSSIE } from './knobs';
 import { attackDir, goalOf, inside, keepIn, otherSide, type Side } from './ground';
 import { SPOTS } from './sheets';
-import { extraBack, slowing } from './calls';
+import { bigTarget, extraBack, goingLong, isLoose, keeping } from './calls';
 import { bootLine, moveWrap } from './carry';
 import { fallIn, keepOff } from './restarts';
-import { guard, keepPlace, inFront, maybeLead, outletFor, readOf, runPast, spareOf, support, sweep } from './shape';
+import { guard, inFront, inTheSquare, keepPlace, maybeLead, outletFor, readOf, runPast, spareOf, support, sweep } from './shape';
 import type { AussieState, Ball, Contest, Man, Pack } from './state';
 
 type Flight = Extract<Ball, { kind: 'flight' }>;
@@ -72,9 +72,12 @@ export function packFor(st: AussieState, b: Flight): Pack {
   const them = up.find((m) => m.side !== b.side)!;
   // His own man is beaten to it: the next one across has to come. Otherwise it is whoever has a run at it, the spare man first.
   const rest = men.filter((m) => !up.includes(m) && gets(m) && (gets(them) || m.side !== b.side));
+  // Extra back: the man in front of him has nothing else to watch. So has the one he left, in front of ours.
+  const wall = b.target === null || b.side === null || st.men[b.target] !== bigTarget(st, b.side) ? undefined : men.find((m) => m.side !== b.side && isLoose(st, m) && !up.includes(m) && off(m) <= m.body.maxSpeed * (secs - AUSSIE.call.jump));
   const eager = (m: Man): number => off(m) - (st.spare[m.side]?.man === m.id || extraBack(st, m.side) === m.id ? 6 : 0) - (isTall(m) ? 3 : 0);
   const [extra] = rest.sort((a, z) => eager(a) - eager(z) || a.id - z.id);
-  if (extra && up.length < p.up) up.push(extra);
+  if (wall) up.push(wall);
+  else if (extra && up.length < p.up) up.push(extra);
   const crumbs: Pack['crumbs'] = [];
   if (up.some((m) => m.side === 'home' && gets(m)) && up.some((m) => m.side === 'away' && gets(m))) {
     const small = (m: Man): number => off(m) + (isTall(m) ? 7 : 0);
@@ -150,7 +153,7 @@ function underIt(st: AussieState, b: Flight, busy: Set<number>): void {
   if (st.pack?.t0 !== b.t0) st.pack = packFor(st, b);
   const left = Math.max(1, b.t0 + b.ticks - st.tick) * TICK_S;
   // Until he reads the kick a defender is still minding his man.
-  const read = (m: Man): boolean => m.side === b.side || st.tick - b.t0 >= ticks(s.react + readOf(m));
+  const read = (m: Man): boolean => m.side === b.side || st.tick - b.t0 >= ticks(isLoose(st, m) ? AUSSIE.call.jump : s.react + readOf(m));
   for (const id of st.pack.up) {
     const m = st.men[id]!;
     if (busy.has(id) || !read(m)) continue;
@@ -380,9 +383,13 @@ export function moveOthers(st: AussieState): void {
     if (m.id === extraBack(st, m.side)) {
       m.lead = null;
       place = inFront(st, m, ball);
-    } else if (m.side === attacking && slowing(st, m.side) && SPOTS[m.spot]!.x <= AUSSIE.call.home) {
+    } else if (m.side === attacking && keeping(st, m.side, ball) && SPOTS[m.spot]!.x <= AUSSIE.call.home) {
       m.lead = null;
       place = guard(st, m, ball);
+    } else if (goingLong(st, m.side) && m === bigTarget(st, m.side) && (m.side !== attacking || (!m.lead && dist(m.body.pos, inTheSquare(m).to) > AUSSIE.call.square))) {
+      // To the square first, whoever has it. Once he is there he may lead from it.
+      m.lead = null;
+      place = inTheSquare(m);
     } else if (m.side === attacking) {
       if (kicker && m !== kicker && !st.carry?.setShot && (m.lead || leading < s.leaders)) {
         const on = m.lead !== null;
@@ -396,7 +403,7 @@ export function moveOthers(st: AussieState): void {
         if (dist(m.body.pos, m.lead.to) < 1.5) m.lead.until = st.tick;
         continue;
       }
-      place = support(st, m, ball);
+      place = goingLong(st, m.side) && m === bigTarget(st, m.side) ? inTheSquare(m) : support(st, m, ball);
     } else {
       m.lead = null;
       place = opponentOf(st, m).id === extraBack(st, otherSide(m.side)) ? inFront(st, m, ball) : m === spare ? sweep(m, ball) : guard(st, m, ball);

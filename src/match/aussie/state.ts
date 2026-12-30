@@ -110,6 +110,8 @@ export interface Contest {
   contested: boolean;
   /** Taken from behind with a run-up. */
   grab: boolean;
+  /** Nobody was under it: he only just gets there, at full stretch. */
+  late?: boolean;
   /** Ruck only: tapped to him, or null when it spills. */
   tapTo: number | null;
 }

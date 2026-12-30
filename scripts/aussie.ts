@@ -3,13 +3,15 @@
 //   npm run aussie                         even sides, 400 runs
 //   npm run aussie -- --home local --away mallee --seeds 400
 //   npm run aussie -- --home local --away mallee --swap 0,11    paired: with and without
-//   npm run aussie -- --call slow                          paired: a call on all match (long, slow or extra)
+//   npm run aussie -- --call slow                          paired: a call on all match (long, slow or extra), and what its button promises
 //   npm run aussie -- --call slow --lead 1,12 --left 120   ... or made late with a lead like that
 //   npm run aussie -- --knobs kick.long:55,mark.attacker:34
 //   npm run aussie -- --from 1001 --seeds 100     another block of seeds, to run in parallel
 //   npm run aussie -- --list               every knob and its value
 import { applyAussie, listAussie } from '../src/match/aussie/knobs';
-import { compareCall, compareSwap, looks, measure } from '../src/match/aussie/measure';
+import { compareCall, compareSwap, looks, measure, readEntries } from '../src/match/aussie/measure';
+import { previewCall } from '../src/match/aussie/board';
+import { AussieSim } from '../src/match/aussie/sim';
 import { ALL_IDS, club, isClub } from '../src/match/aussie/lab/clubs';
 import { CALLS } from '../src/match/aussie/inputs';
 import { parseKnobs } from '../src/match/lab/runControl';
@@ -74,4 +76,10 @@ if (call) {
   const s = compareCall(home, away, seeds, call, when);
   console.log(`\nCall "${call}" ${when ? `${when.left} s or less to go and between ${least} and ${most} up` : 'all match'}, ${s.runs} matches, same seeds:`);
   for (const [label, r] of [['points for', s.for], ['points against', s.against], ['margin', s.margin], ['won, %', s.won]] as const) console.log(`  ${label.padEnd(30)} ${f(r.before)} to ${f(r.after)}  (${r.change >= 0 ? '+' : ''}${f(r.change)} ± ${f(r.within)})`);
+  if (!when && call !== 'slow') {
+    const of = call === 'long' ? 'home' : 'away';
+    const [was, now] = [readEntries(home, away, seeds, of, null), readEntries(home, away, seeds, of, call)];
+    const says = previewCall(call, 'home', { home, away }, new AussieSim(home, away, from).snapshot()).end!;
+    console.log(`  ${says.forward} marks, of kicks to him  ${f(was.marked, 0)}% to ${f(now.marked, 0)}%, ${was.kicks} and ${now.kicks} of them; the button says ${says.before}% to ${says.after}%${call === 'extra' ? `; the extra man is there for ${f(now.there, 0)}%` : ''}`);
+  }
 }

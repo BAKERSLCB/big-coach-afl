@@ -3,14 +3,16 @@
 // tuning reference.
 import { describe, expect, it, vi } from 'vitest';
 import { Runner } from '../../../src/match/core/engine';
-import { callSuits } from '../../../src/match/aussie/board';
+import { callSuits, previewCall, type CallMoment } from '../../../src/match/aussie/board';
+import { bigTarget } from '../../../src/match/aussie/calls';
 import { upfield, type Side } from '../../../src/match/aussie/ground';
 import { addInput, parseSwaps, swapsText, type SwapInput } from '../../../src/match/aussie/inputs';
 import { ballSpot } from '../../../src/match/aussie/jobs';
+import { AUSSIE } from '../../../src/match/aussie/knobs';
 import { playOut } from '../../../src/match/aussie/measure';
 import { SPOTS, TEAMS } from '../../../src/match/aussie/sheets';
 import { AussieSim } from '../../../src/match/aussie/sim';
-import type { CallKind } from '../../../src/match/aussie/snapshot';
+import type { AussieEvent, CallKind } from '../../../src/match/aussie/snapshot';
 
 const { local, mallee, even, even2 } = TEAMS as Record<string, (typeof TEAMS)[string]>;
 const call = (tick: number, kind: CallKind | 'drop', side: Side = 'home'): SwapInput => ({ tick, side, a: 0, b: 0, call: kind });
@@ -105,6 +107,25 @@ describe('what they do to the ground', () => {
     expect(late / n).toBeLessThan(0.12);
   });
 
+  it('Go long: the target is off to the goal square on the spot, flat out, whoever has it', () => {
+    for (const seed of seeds(8)) {
+      const sim = new AussieSim(even!, even2!, seed, [call(700, 'long')]);
+      while (sim.tick < 700) sim.step();
+      const him = bigTarget(sim.state, 'home');
+      const off = (): number => Math.hypot(100 - AUSSIE.call.square - him.body.pos.x, 38 - him.body.pos.y);
+      let [from, on] = [off(), 0];
+      const left = from;
+      for (let i = 0; i < 140 && off() > 2; i++) {
+        sim.step();
+        // Something to do about the ball, or a whistle, comes first.
+        if (him.job !== 'hold') break;
+        on++;
+      }
+      from = off();
+      if (on > 30) expect(left - from, `seed ${seed}`).toBeGreaterThan(Math.min(left - 2.1, on * 0.05 * him.body.maxSpeed * 0.7));
+    }
+  });
+
   it('Slow it down: more of the clock with the ball, more of the kicks marked, fewer metres and fewer shots at both ends', () => {
     const read = (kind: CallKind | null) => {
       const r = { held: 0, kicks: 0, marks: 0, metres: 0, shots: 0 };
@@ -128,9 +149,28 @@ describe('what they do to the ground', () => {
 });
 
 describe('when to make one', () => {
+  const even: CallMoment = { lead: 0, left: 400, ours: 0, theirs: 0, marks: 0, run: 0 };
+  const lit = (kind: CallKind, m: Partial<CallMoment>) => callSuits(kind, { ...even, ...m });
+
   it('lights up for the right moment and not the wrong one', () => {
-    expect([callSuits('extra', 9, 100, 0), callSuits('extra', 9, 300, 0), callSuits('extra', -9, 100, 0), callSuits('extra', 40, 100, 0)]).toEqual([true, false, false, false]);
-    expect([callSuits('slow', 3, 60, 0), callSuits('slow', -3, 60, 0)]).toEqual([true, false]);
-    expect([callSuits('long', -12, 200, 0), callSuits('long', 0, 200, 20), callSuits('long', 9, 200, 0)]).toEqual([true, true, false]);
+    expect([lit('extra', { lead: 9, left: 280 }), lit('extra', { lead: 9 }), lit('extra', { lead: -9, left: 280 }), lit('extra', { lead: 40, left: 280 })]).toEqual(['lead', null, null, null]);
+    // Only one can be on, so only one is ever lit for a lead.
+    for (let left = 1; left <= 400; left++) expect([lit('extra', { lead: 9, left }), lit('slow', { lead: 9, left })].filter(Boolean).length, `${left} s`).toBe(left <= 300 ? 1 : 0);
+    expect([lit('slow', { lead: 3, left: 60 }), lit('slow', { lead: -3, left: 60 }), lit('slow', { lead: 3 })]).toEqual(['lead', null, null]);
+    expect([lit('long', { ours: 20 }), lit('long', { ours: 20, lead: 9 }), lit('long', {}), lit('long', { ours: -9 })]).toEqual(['mismatch', 'mismatch', null, null]);
+  });
+
+  it('lights up in the middle of a match on what is happening in it', () => {
+    expect([lit('extra', { theirs: 23, marks: 1 }), lit('extra', { theirs: 23, run: 2 }), lit('extra', { theirs: 23 }), lit('extra', { theirs: -10, marks: 1, run: 3 })]).toEqual(['tall', 'run', null, null]);
+    // Late on, a man back is for a lead.
+    expect([lit('extra', { theirs: 23, marks: 1, left: 200 }), lit('extra', { theirs: 23, marks: 1, lead: -9, left: 200 })]).toEqual([null, null]);
+    const teams = { home: local!, away: mallee! };
+    const { sim } = playOut(local!, mallee!, 3);
+    const s = { ...sim.snapshot(), tick: 3000, clock: { quarter: 1, quarters: 1, left: 350, running: true }, score: { home: { goals: 1, behinds: 0 }, away: { goals: 1, behinds: 0 } } };
+    const pest = bigTarget(sim.state, 'away');
+    const mark = (tick: number, x: number): AussieEvent => ({ kind: 'mark', tick, side: 'away', man: pest.id, other: null, at: { x, y: 38 } });
+    const why = (events: AussieEvent[]) => previewCall('extra', 'home', teams, s, events).why;
+    expect([why([]), why([mark(2900, 15)]), why([mark(100, 15)]), why([mark(2900, 60)])]).toEqual([null, 'tall', null, null]);
+    expect(previewCall('extra', 'home', teams, s, [mark(2900, 15)]).suits).toBe(true);
   });
 });

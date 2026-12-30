@@ -177,6 +177,8 @@ export interface AussieEvent {
   post?: boolean;
   /** mark: he had led for it. */
   led?: boolean;
+  /** drop: nobody was under it, and he only just got there at full stretch. */
+  late?: boolean;
   /** out: on the full, so it is the other side's ball. */
   full?: boolean;
   /** The board spot a kick was meant for. */

@@ -81,6 +81,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `mark.front` | 4 | Points for the front spot | A1 |
 | `mark.runUp` | 3 | Points for a run at it | A1 |
 | `mark.runUpFrom` | 4.5 | Metres a second that count as a run | A1 |
+| `mark.known` | 20 | Percentage points of spoils that become marks to the other side when everybody knows who it is for and he is no better than his man (`call.tell`). **What makes Go long cost without a mismatch** | §7 |
 | `mark.extraDefender` | 9 | Points off for each extra defender | §5.2 |
 | `mark.extraAttacker` | 6 | Points on for each extra attacker | §5.2 |
 | `mark.spoilLeast` | 2.5 | Shortest a spoil travels, metres | A1 |
@@ -251,19 +252,40 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `call.target` | 3.6 | Points a kick in there gains for the key forward with the most on his man … | §7 |
 | `call.second` | 0.8 | … and for the other one | §7 |
 | `call.others` | 1.6 | … and loses for anybody else | §7 |
-| `call.deep` | 3 | Metres nearer goal the first of them stands for it | §7 |
-| `call.tell` | 3 | Times over what he has on his man counts, `mark.most` included, when everybody knows it is coming to him. **What makes it pay with a mismatch and cost without one** | §7 |
-| `call.known` | 1.2 | … and how many more men that is worth to the other side in the pack, in `mark.extraDefender`, whoever he is. Left on all match it cost 1.4 ± 1.3 points a match over 1000 even pairs | §7 |
-| `call.look` | 11 | **Slow it down**: longest he stands there with a mark and nobody he is sure of, seconds | §7 |
-| `call.sure` | 78 | % on target that is sure | §7 |
-| `call.steady` | 30 | Delivery a man with a mark gains from taking his time | §7 |
+| `call.direct` | 0.5 | … and gains for every ten metres of ground made on the way there | §7 |
+| `call.reach` | 8 | Metres past `kick.longTo` they will have a go at finding him from. The first one goes in sooner for it | §7 |
+| `call.square` | 9 | Metres from goal he stands for it. He runs there flat out as soon as it is called, and may lead once he is there | §7 |
+| `call.tell` | 4 | Times over what he has on his man counts, `mark.most` included, when everybody knows it is coming to him. **What makes it pay with a mismatch** | §7 |
+| `call.known` | 1.2 | … and how many more men that is worth to the other side in the pack, in `mark.extraDefender`, whoever he is | §7 |
+| `call.hold` | 9 | **Slow it down**: seconds he stands there with a mark before he moves it on … | §7 |
+| `call.look` | 14 | … and the longest when there is nobody he is sure of | §7 |
+| `call.sure` | 86 | % on target that is sure | §7 |
+| `call.steady` | 40 | Delivery a man with a mark gains from taking his time | §7 |
 | `call.safe` | 1 | Points a kick he is sure of gains | §7 |
+| `call.rash` | 0.5 | … and any other one loses, unless it is going into the 50 | §7 |
 | `call.noLine` | 0.6 | … and one long down the line loses | §7 |
-| `call.care` | 1.2 | Times over he minds losing it | §7 |
 | `call.handy` | 3 | Metres shorter a lead is run | §7 |
+| `call.until` | 50 | Metres from goal they stop being choosy and have a go | §7 |
+| `call.tight` | 0.2 | Share of the usual slack (`shape.sag`, `shape.fold`) the other side gets off the ball | §7 |
 | `call.home` | 30 | Men whose spot is this far from their own goal or nearer stay on their man instead of running on | §7 |
-| `call.front` | 3.5 | **Extra back**: metres in front of their tall forward he plants himself | §7 |
-| `call.wall` | 2 | How many more men he is worth in a pack, in `mark.extraDefender`. The man he left does the same to us at the other end, which is the price | §7 |
+| `call.front` | 3 | **Extra back**: metres in front of their best tall he plants himself | §7 |
+| `call.jump` | 0.1 | Seconds before he is off after a kick to that man | §7 |
+| `call.wall` | 2 | How many more men he is worth in a pack, in `mark.extraDefender`. The man he left does the same to us at the other end and is worth one, which is the price | §7 |
+| `suits.lead` | 24 | **The light on a call button** (`board.ts`; the sim never reads these). Points up at most for Extra back and Slow it down | §7 |
+| `suits.extra` | 300 | Seconds to go that Extra back is lit from, with a lead, until `suits.slow` | §7 |
+| `suits.slow` | 240 | … and Slow it down | §7 |
+| `suits.edge` | 12 | Aerial our best tall must have over his man for Go long | §7 |
+| `suits.tall` | 10 | Aerial theirs must have over ours for Extra back before that … | §7 |
+| `suits.marks` | 1 | … and marks he has taken inside the 50 in the last `suits.since` seconds | §7 |
+| `suits.since` | 90 | Seconds back that counts | §7 |
+| `suits.run` | 2 | … or goals in a row they have kicked | §7 |
+| `entry.alone` | 21 | **What the buttons quote** (`entryMarks`; the sim never reads these). Of the kicks into the 50 meant for a tall, % he marks on his own … | count |
+| `entry.missed` | 45 | … and % that are never a contest. The rest go by the marking table | count |
+| `entry.longAlone` | 27 | The first of those with Go long on | count |
+| `entry.longMissed` | 58 | The second | count |
+| `entry.wallAlone` | 6 | The first with Extra back on | count |
+| `entry.wallMissed` | 35 | The second | count |
+| `entry.there` | 60 | % of them the extra man is in the pack for | count |
 
 ## Readings, 30 December 2026
 
@@ -299,20 +321,20 @@ out, 2.1 of them on the full. Each side scores 21.5 points. The longest wait for
 
 ### The swing
 
-Walsh, the star key defender, swaps with Hogan, the full forward, before the first bounce. 450 matches,
-each played with and without the swap on the same seed (three blocks of 150, from 1, 1001 and 2001):
+Walsh, the star key defender, swaps with Hogan, the full forward, before the first bounce, Coolibah Flat against Mallee Towers. 450
+matches, each played with and without the swap on the same seed (three blocks of 150, from 1, 1001 and 2001):
 
 | A match | Without | With | Change (95%) |
 |---|---|---|---|
-| Our kicks into the 50 meant for the full forward | 3.96 | 5.22 | +1.26 ± 0.23 |
-| … and marked by us | 1.27 | 2.36 | +1.09 ± 0.16 |
-| Their kicks to their full forward, marked by them | 1.14 | 2.52 | +1.38 ± 0.16 |
-| Points for | 21.2 | 25.1 | +3.9 ± 1.4 |
-| Points against | 20.5 | 25.2 | +4.7 ± 1.4 |
-| Margin | +0.7 | −0.1 | −0.8 ± 2.2 |
+| Our kicks into the 50 meant for the full forward | 4.81 | 5.81 | +1.00 ± 0.25 |
+| … and marked by us | 1.44 | 2.37 | +0.92 ± 0.16 |
+| Their kicks to their full forward, marked by them | 0.75 | 1.24 | +0.49 ± 0.12 |
+| Points for | 22.0 | 25.9 | +3.9 ± 1.4 |
+| Points against | 18.5 | 21.2 | +2.8 ± 1.4 |
+| Margin | +3.5 | +4.7 | +1.2 ± 2.1 |
 
-Points for and points against each rise by more than the noise in all three blocks. The margin is −3.6, −1.6 and +2.8
-in the three, give or take 3.6 to 4.2: close to even. So it is a gamble for a side that needs goals, not a free upgrade.
+Points for and points against each rise in all three blocks. The margin is +0.7, +2.1 and +0.6 in the three: a gamble for a side that
+needs goals, not a free upgrade.
 
 Two things hide the price, and both will come back if they are undone:
 
@@ -320,7 +342,73 @@ Two things hide the price, and both will come back if they are undone:
 - **Every defender reading the play equally well** leaves their full forward with only the shots his mates would have had. That is what
   `shape.read` is for.
 
-**No swap is a bargain yet.** The same swing against the other two clubs, 250 matches each: +3.3 and −4.9 against Bay Sprinters (margin
-−1.6 ± 3.0), +3.0 and −4.8 against Foundry West (−1.8 ± 2.7). Trading the two centre half spots, or a ruckman for a key forward, came to between −0.5
-and −1.5, inside the noise. Every man starts where he is best, so a swap changes the kind of match more than the result. Two or three
-good ones a club would need line-ups with a man out of place on purpose. That is still to do.
+### The right magnets
+
+Every side runs out with two or three pairs of men on each other's spots, and putting them right is the bargain on the board.
+Margin a match, 95%, the pairs put right before the first bounce against the same seeds left alone:
+
+| Match | Put right | Matches | Margin |
+|---|---|---|---|
+| Coolibah Flat v Mallee Towers | two pairs | 480 | +3.8 ± 1.9 |
+| Mallee Towers v Coolibah Flat | two pairs | 220 | +6.2 ± 2.9 |
+| Bay Sprinters v Mallee Towers | two pairs | 221 | +7.3 ± 2.9 |
+| Foundry West | all three | 227 | +10.8 ± 2.4 |
+
+One pair alone is often inside the noise: Doolan and Mercer +1.4 ± 1.9, Bishop and Nolan +1.8 ± 1.9.
+
+### The three calls
+
+Same seeds with and without, home side calling, 95%. **All match** is from the first bounce and made again whenever it runs out:
+
+| Call | Match | His Aerial over his man | Matches | For | Against | Margin | Won |
+|---|---|---|---|---|---|---|---|
+| **Go long** | Mallee Towers v Coolibah Flat | 23 | 1002 | +2.8 | −0.5 | **+3.3 ± 1.4** | **+8.1 ± 4.2** |
+| | Coolibah Flat v Mallee Towers | 3 | 402 | +0.8 | +0.9 | 0.0 ± 2.2 | −1.2 ± 6.9 |
+| | Level sides | 0 | 600 | −0.9 | +0.9 | −1.8 ± 1.7 | −4.8 ± 5.4 |
+| | Bay Sprinters v Foundry West | −9 | 1002 | −1.5 | +0.8 | **−2.2 ± 1.3** | −7.5 ± 4.2 |
+| **Extra back** | Bay Sprinters v Foundry West | 18 | 1002 | −2.3 | −3.7 | +1.4 ± 1.2 | |
+| | Coolibah Flat v Mallee Towers | 23 | 402 | −2.3 | −2.9 | +0.5 ± 2.1 | +1.4 ± 6.6 |
+| | Level sides | 0 | 600 | −3.9 | −4.3 | +0.4 ± 1.7 | +1.2 ± 5.6 |
+| **Slow it down** | Level sides | | 402 | −6.7 | −6.4 | −0.3 ± 1.9 | −1.1 ± 6.7 |
+
+For Extra back the Aerial is their tall's.
+
+**With a lead or without one.** Level sides unless it says otherwise. Each moment is played out five times with the call and five without:
+
+| Call | The score | To go | Moments | Margin | Won |
+|---|---|---|---|---|---|
+| **Extra back** | 1 to 24 up | 240 s | 1101 | +0.4 ± 0.4 | **+3.7 ± 1.5** |
+| | 1 to 24 down | 240 s | 401 | +0.7 ± 0.7 | +1.8 ± 2.6 |
+| | Level to 5 down, a tall with 18 or 23 over his man | 300 s | 526 | 0.0 ± 0.6 | +0.2 ± 2.4 |
+| | 6 to 24 down, a tall with 18 | 300 s | 259 | −0.2 ± 0.9 | −3.0 ± 2.8 |
+| **Slow it down** | 1 to 24 up | 240 s | 1101 | 0.0 ± 0.4 | **+2.6 ± 1.5** |
+| | 1 to 24 down | 240 s | 401 | −0.2 ± 0.6 | **−3.5 ± 2.6** |
+| **Go long** | 6 to 24 down, a tall with 3 | 300 s | 201 | −0.1 ± 1.1 | −1.2 ± 3.9 |
+
+Slow it down took several goes, and its settings were picked on the first 281 of those moments. The other 820 alone give +2.8 ± 1.7. An earlier
+version kept to the last 90 seconds with a lead of 1 to 7 gained nothing that could be measured (+0.9 ± 3.1).
+
+What that says, and where the button lights up (`suits.*`):
+
+- **Go long is about the man.** It pays when our tall has it over his, does nothing much for a few points over and costs with nothing. It is lit from
+  12 up. Behind on the scoreboard with no such man it is worth nothing (−0.1 ± 1.1 a match), so it is not lit for that.
+- **Extra back is for a lead, and for a tall who is hurting us.** Both sides score less, theirs more so. Lit with a lead from five minutes
+  to go until Slow it down takes over at four, since only one can be on. Before that it says "he's hot" or "stop them" when a tall with 10 or more over his man has marked one in there lately, or they have kicked the last two. That second light rests
+  on the all-match reading against Foundry West alone, and a fresh count for Coolibah Flat v Mallee Towers found nothing in it (331 moments,
+  −0.6 ± 0.9 a match), so the button says what is happening and not that it suits. Late on without a lead he wins nothing back, so it goes out.
+- **Slow it down is for a lead and nothing else.** It takes as much off our score as off theirs, so what it buys is the clock. The gain with a lead
+  held up on fresh seeds (670 moments, +3.9 ± 2.0 matches won in a hundred). The cost without one did not (−0.8 ± 2.3). Lit with a lead in the last four minutes.
+
+**The buttons quote the ground.** Of the kicks into the 50 meant for that forward, how many he marks: counted over 400 matches, and what
+`entryMarks` says. `npm run aussie -- --home mallee --away local --call long` prints both.
+
+| Aerial over his man | No call | Button | Go long | Button | Extra back | Button |
+|---|---|---|---|---|---|---|
+| 23 | 42% | 42% | 49% | 51% | 24% | 20% |
+| 18 | 43% | 41% | | | 19% | 20% |
+| 3 | 34 to 40% | 37% | 36% | 37% | 17% | 15% |
+| 0 | 33 to 36% | 36% | 33% | 34% | 11% | 14% |
+| −9 | 31% | 34% | 29% | 27% | | |
+
+The man sent back is in the pack for 62 to 77% of them. The first kick into the 50 after Go long comes in 30 to 36 seconds in the middle match, against 34 to 44
+without it, and the target is on his way to the square at once.

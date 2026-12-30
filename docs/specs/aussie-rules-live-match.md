@@ -255,9 +255,9 @@ same seed with the same list is the same match.
 
 | Call | What the men do | What it buys | What it costs |
 |---|---|---|---|
-| **Go long** | The key forward with the most on his man takes the goal square, and the next three kicks into the 50 look for him first and the other tall second. Everybody knows it: what he has on his man counts for more, and the pack is thicker | Goals, when he beats his man in the air | Nobody short is free. Against a man as good as he is, the ball comes back out |
-| **Slow it down** | A man with a mark stands there until he has somebody he is sure of. Short leads, truer kicks, and the men at the back stay home | The clock, and fewer shots at our end | Shots at theirs |
-| **Extra back** | One named small forward stands in front of their most dangerous tall | Fewer marks and goals against | A target at our end. The man he left is free to do the same to us |
+| **Go long** | The key forward with the most on his man runs for the goal square at once, and the next three kicks into the 50 look for him first, from further out. Everybody knows it: what he has on his man counts for more, and the pack is thicker | Goals, when he beats his man in the air | Nobody short is free. Against a man as good as he is, they mark it and it comes back out |
+| **Slow it down** | Until it is within 50 m of goal, a man with a mark waits nine seconds or more and finds somebody he is sure of. Short leads, truer kicks, the men at the back stay home and nobody gives his man room | The clock, and fewer shots at our end | Shots at theirs |
+| **Extra back** | One named small forward stands in front of their most dangerous tall and goes up with him | Fewer marks and goals against | A target at our end. The man he left is free to do the same to us |
 
 **Quarter breaks** let the coach change the plan and say one thing to the group.
 
@@ -335,7 +335,7 @@ The stadium art assumes a rectangle, so the ground is the largest single piece o
 | Part of "done when" | Where it stands |
 |---|---|
 | Who has the ball and where it is going, bounce after bounce | **Open. Leon's to answer on a phone** |
-| The swap's benefit and its risk | Measured. Swinging the star defender forward is worth about 3.9 points a match and costs about 4.7 ([readings](aussie-rules-tuning.md#the-swing)) |
+| The swap's benefit and its risk | Measured. Swinging the star defender forward is worth about 3.9 points a match and costs about 2.8 ([readings](aussie-rules-tuning.md#the-swing)) |
 | Frame times | Measured on the first build in headless Chromium at 844 × 390 with the CPU slowed four times: drawing a frame takes 0.7 ms typically, 7.5 ms at the 95th percentile and 20 ms at worst over 25 seconds of play. The crowd, umpires and new men came after that, so take it again. **Not measured on a phone** |
 
 What A1 leaves out, on purpose:
@@ -371,7 +371,7 @@ and why, 30 December 2026. The numbers are in the [readings](aussie-rules-tuning
 | **A kick-in is a kick,** to a man in a set shape. No handball under the posts and nothing down the line | More than a third used to come back as a score for the other side. Still about a quarter, against an aim of 15 to 20% |
 | **The bounce waits for both rucks,** and up to four team-mates get round the scorer, none of them from the middle four | One ruck used to win a tap from three metres away |
 | **A forward sent back reads the play late** (`shape.read`, from Footy IQ after position fit) | Without it the rival's full forward only took shots his mates would have had, so swinging the star was nearly free |
-| **Three calls come forward from the coaching slices,** and take effect at once (`call.*`) | A swap is one decision and then a wait. The coach had nothing to do in between. Each is near even left on all match and is judged by [when it is made](aussie-rules-tuning.md#the-three-calls) |
+| **Three calls come forward from the coaching slices,** and take effect at once (`call.*`) | A swap is one decision and then a wait. The coach had nothing to do in between. Each is near even or a little costly left on all match with level sides, and is judged by [when it is made](aussie-rules-tuning.md#the-three-calls) |
 | **Every side runs out with two or three pairs of men on the wrong magnets** (`starts` on the sheet) | With everybody where he is best no swap was better than any other. Now there are at least three good ones for any two clubs, one with a star in it, and the board shows whose they are |
 | **A man beside a dropping kick always does something:** marks it, takes it on the half volley, fumbles it or waits for the crumb | Twice a match a kick came down beside a man who had not noticed |
 | **The nearest man goes for a loose ball,** and props and turns if he has overrun it | He used to run a wide circle, more than once a match |

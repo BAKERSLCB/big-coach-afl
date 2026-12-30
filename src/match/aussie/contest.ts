@@ -12,10 +12,9 @@ import { otherSide, type Side } from './ground';
 import { act, anyWay, between, launch, roam, roll, say, spill, type Flight } from './ball';
 import { manAt } from './board';
 import { take } from './carry';
-import { goingLong, isLoose } from './calls';
+import { bigTarget, extraBack, goingLong } from './calls';
 import { draw, looseChances, markTable, ruckWins } from './contests';
 import { nearest, packFor, ticks } from './jobs';
-import { SPOTS } from './sheets';
 import type { AussieState, Contest, Man } from './state';
 
 /** Seconds before it lands that this ball is settled. */
@@ -64,10 +63,10 @@ export function settleKick(st: AussieState, f: Flight): void {
   const ahead = (x: Man): number => (x.body.pos.x - at.x) * back.x + (x.body.pos.y - at.y) * back.y;
   const lead = ahead(a) - ahead(d);
   const run = (x: Man): number => (x.runUp >= m.runUpFrom ? 1 : 0);
-  const called = goingLong(st, side) && SPOTS[a.spot]!.position === 'key-forward';
+  const called = goingLong(st, side) && a === bigTarget(st, side);
   const result = draw(markTable({
     edge: a.ratings.aerial - d.ratings.aerial, front: Math.abs(lead) < 0.3 ? 0 : lead > 0 ? 1 : -1, runUp: run(a) - run(d),
-    extraAttackers: attackers.length - 1, extraDefenders: defenders.length - 1 + (defenders.some((x) => isLoose(st, x)) ? AUSSIE.call.wall : 0) + (called ? AUSSIE.call.known : 0),
+    extraAttackers: attackers.length - 1, extraDefenders: defenders.length - 1 + (defenders.some((x) => extraBack(st, x.side) === x.id) ? AUSSIE.call.wall : 0) + (called ? AUSSIE.call.known : 0),
     ...(called ? { tell: AUSSIE.call.tell } : {}),
   }), st.rng);
   const all = [...attackers, ...defenders];
@@ -103,7 +102,7 @@ function stretch(st: AussieState, f: Flight, left: number): void {
   if (!who) return;
   const held = roll(st, m.halfVolley);
   who.stunned = Math.min(who.stunned, st.tick);
-  st.contest = { kind: 'mark', at: { ...f.to }, lands, tapTo: null, men: [who.id], outcome: held ? 'gather' : 'drop', winner: held ? who.id : null, loser: held ? null : who.id, contested: false, grab: false };
+  st.contest = { kind: 'mark', at: { ...f.to }, lands, tapTo: null, men: [who.id], outcome: held ? 'gather' : 'drop', winner: held ? who.id : null, loser: held ? null : who.id, contested: false, grab: false, late: true };
   act(st, who, held ? 'receive' : 'drop', lands);
 }
 /** The last moment before it lands: anybody else who has ended up right there has his hands out too. */
@@ -142,7 +141,7 @@ export function landKick(st: AussieState, f: Flight): void {
   }
   if (c.outcome === 'drop') {
     const over = c.men.find((id) => st.men[id]!.side !== loser!.side) ?? null;
-    say(st, 'drop', loser, at, { other: over });
+    say(st, 'drop', loser, at, { other: over, ...(c.late ? { late: true } : {}) });
     return spill(st, at, 2);
   }
   const who = winner!;

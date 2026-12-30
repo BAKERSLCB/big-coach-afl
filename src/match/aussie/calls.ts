@@ -2,7 +2,8 @@
 // back. This file turns them on and off and says what each asks of a man; what he does about it is in
 // carry.ts and shape.ts, beside what he would have done anyway. A side with nothing on plays exactly as
 // it would if there were no calls.
-import { otherSide, type Side } from './ground';
+import { dist, type Vec } from '../core/vec';
+import { goalOf, otherSide, type Side } from './ground';
 import { say } from './ball';
 import { extraSpot, manAt } from './board';
 import { AUSSIE } from './knobs';
@@ -14,6 +15,8 @@ import { opponentOf } from './jobs';
 const on = (st: AussieState, side: Side, kind: CallKind): boolean => st.calls[side]?.kind === kind;
 export const goingLong = (st: AussieState, side: Side): boolean => on(st, side, 'long');
 export const slowing = (st: AussieState, side: Side): boolean => on(st, side, 'slow');
+/** Slow it down is for getting it as far as `call.until` from goal. From there they have a go. */
+export const keeping = (st: AussieState, side: Side, ball: Vec): boolean => slowing(st, side) && dist(ball, goalOf(side)) > AUSSIE.call.until;
 /** The small forward who has gone behind the ball for `side`. */
 export const extraBack = (st: AussieState, side: Side): number | null => (on(st, side, 'extra') ? st.calls[side]!.man : null);
 
