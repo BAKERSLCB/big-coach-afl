@@ -7,10 +7,10 @@ import { TICK_S } from '../../../core/engine';
 import type { Vec } from '../../../core/vec';
 import { el } from '../../../../ui/dom';
 import { saidMetres, type Side } from '../../ground';
-import type { AussieEvent } from '../../snapshot';
+import { points, type AussieEvent, type Line } from '../../snapshot';
 import type { HudFrame } from '../contracts';
-import type { AussieLayout } from '../layout';
-import { onPage, sheetOf, ticksIn, wear, type Teams } from './host';
+import { FIGURE_PX, type AussieLayout } from '../layout';
+import { onPage, sheetOf, some, ticksIn, wear, type Teams } from './host';
 
 export interface Popup {
   text: string;
@@ -65,8 +65,15 @@ export function popupFor(e: AussieEvent, was: Before, teams: Teams, mine: Side |
     }
     case 'spoil': return was.kick?.inside50 && was.kick.side !== e.side ? up('Saved it!', 'tag', HOLD.tag) : null;
     case 'quarter-end': return up('Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: 'That is the quarter', tall: 0 });
+    case 'end': return up('Siren!', 'slam', HOLD.goal, { side: null, tone: 'hot', man: null, sub: e.score ? wonBy(e.score, teams) : '', tall: 0, tick: e.tick });
     default: return null;
   }
+}
+
+/** `Mallee Towers by 11`. */
+export function wonBy(score: Readonly<Record<Side, Line>>, teams: Teams): string {
+  const by = points(score.home) - points(score.away);
+  return by === 0 ? 'All square. Nobody gets the cake' : `${teams[by > 0 ? 'home' : 'away'].name} by ${some(Math.abs(by), 'point').toLowerCase()}`;
 }
 
 /** Every word in the log up to `time`, in order. A tag is dropped if something else was only just up, so there are never more than somebody can read. */
@@ -100,6 +107,12 @@ export function popupAt(events: readonly AussieEvent[], time: number, teams: Tea
 /** CSS px. */
 const TAG_ROOM = 70;
 const GAP = 8;
+/** World px over the top of his head that his hands and the ball go. */
+const REACH = 17;
+/** A man under a big word is as bad as this many px of the posts under it. */
+const MAN_COSTS = 26;
+/** How far either side of the middle a big word goes, as a share of the ground on the screen. */
+const WORD_W = 0.3;
 
 export class PopupLayer {
   private readonly strong = el('strong');
@@ -119,7 +132,7 @@ export class PopupLayer {
     this.key = '';
   }
 
-  /** What is up now, for the name tags to keep out of the way of. */
+  /** What is up now, for whatever has to keep out of the way of it. */
   sync(events: readonly AussieEvent[], f: HudFrame, speed: number): Popup | null {
     const p = popupAt(events, f.time, this.teams, this.mine, speed);
     const key = p ? `${p.tick}:${p.text}` : '';
@@ -135,7 +148,7 @@ export class PopupLayer {
       if (at && this.l) {
         const c = this.l.clear;
         const x = Math.max(c.x + TAG_ROOM, Math.min(c.x + c.w - TAG_ROOM, at.x));
-        this.tag.style.translate = `${Math.round(x)}px ${Math.round(Math.max(this.l.ticker.y + this.l.ticker.h + 32, at.y - 4))}px`;
+        this.tag.style.translate = `${Math.round(x)}px ${Math.round(Math.max(this.l.ticker.y + this.l.ticker.h + 32, at.y - REACH * (f.layout.field.w / f.window.w)))}px`;
       }
     }
     return p;
@@ -157,14 +170,20 @@ export class PopupLayer {
     this.sub.hidden = !p.sub;
     const l = this.l;
     if (!l) return;
-    // Under the caller's line, unless that is where it is happening: then along the foot, clear of the corners.
+    // Under the caller's line or along the foot, clear of the corners. A score goes to whichever end the goals are
+    // not at; anything else to whichever has fewer men behind it.
     const h = this.big.offsetHeight;
     const high = l.ticker.y + l.ticker.h + GAP;
     const lowBand = l.clear.y + l.clear.h - h - GAP;
     const top = onPage(f, p.at, p.tall).y - GAP;
     const foot = onPage(f, p.at).y + GAP;
-    const over = (y: number): number => Math.max(0, Math.min(y + h, foot) - Math.max(y, top));
-    const y = over(high) <= over(lowBand) ? high : lowBand;
+    const men = Array.from({ length: this.teams.home.men.length * 2 }, (_, id) => f.whereIs(id)).filter((m) => m !== null);
+    const tall = FIGURE_PX * (f.layout.field.w / f.window.w);
+    const middle = l.clear.x + l.clear.w / 2;
+    const over = (y: number): number => Math.max(0, Math.min(y + h, foot) - Math.max(y, top))
+      + MAN_COSTS * men.filter((m) => Math.abs(m.x - middle) < l.clear.w * WORD_W && m.y < y + h && m.y + tall > y - GAP).length;
+    const clear = p.tall === POSTS ? (top + foot) / 2 > l.clear.y + l.clear.h / 2 : over(high) <= over(lowBand);
+    const y = clear ? high : lowBand;
     this.big.style.top = `${Math.round(y)}px`;
     this.big.style.left = `${l.clear.x}px`;
     this.big.style.width = `${l.clear.w}px`;

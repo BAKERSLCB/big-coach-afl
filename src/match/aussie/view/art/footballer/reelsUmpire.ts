@@ -1,10 +1,11 @@
 // src/match/aussie/view/art/footballer/reelsUmpire.ts — key poses for the umpires: the whistle, the
 // bounce, the ball-up, a mark paid, and the goal umpire's great moment. He looks, he thinks about it,
-// he comes to attention, and both index fingers go out from the hip; then the flags.
+// he comes to attention, and both index fingers go out from the hip; then the flags. And the one on the
+// boundary, who turns his back on the lot of them and heaves it over his head.
 import { behind, both, over, top, type Arms, type Ask } from './ask';
 import type { Hand, Key } from './rig';
 
-export type UmpireAnim = 'whistle' | 'bounceDown' | 'throwUp' | 'markSignal' | 'goalSignal' | 'behindSignal' | 'flags' | 'oneFlag';
+export type UmpireAnim = 'whistle' | 'bounceDown' | 'throwUp' | 'markSignal' | 'goalSignal' | 'behindSignal' | 'flags' | 'oneFlag' | 'throwIn' | 'fullSignal';
 
 export function umpiring(anim: UmpireAnim, q: Ask): readonly Key[] {
   const { v, w, back, from, hang, put, clear } = q;
@@ -54,6 +55,33 @@ export function umpiring(anim: UmpireAnim, q: Ask): readonly Key[] {
         { dip: 5, shift: -2, lean: 3, head: -10, near: [-24, 0, 0], far: [18, 4, -8], mouth: 'parted', ...after(-14) },
         { dip: 4, shift: -4, lean: 3, head: -9, near: [-20, 0, 0], far: [20, 0, 0], mouth: 'parted', nearArm: { to: [-13, 22], hand: 'fist', bend: [-1, 0.6], ...own }, farArm: { to: [17, 21], hand: 'fist', bend: [1, 0.6] } },
       ];
+    }
+    case 'throwIn': {
+      const grip = both(11, 4, { bends: [[-1, 0.5], [1, 0.5]], near: 40, far: 140, nearOn: back ? 'behind' : 'top', farOn: back ? 'behind' : 'over' });
+      const aloft = both(12, 6, { bends: [[-1, 0.1], [1, 0.1]], near: -60, far: -120, nearOn: 'top', farOn: 'top' });
+      const gone = (x: number, y: number, gap: number): Arms => ({
+        nearArm: { to: from(true, x - gap, y), hand: 'open', bend: [-1, 0.2], aim: -118, ...clear, ...top }, farArm: { to: from(false, x + gap, y - 1), hand: 'open', bend: [1, 0.2], aim: -96, ...top },
+      });
+      return [
+        { dip: 2, lean: 5, near: [-20, 0, 0], far: [20, 0, 0], ball: [v(14, 29, 28), 27], ballAngle: 88, ...grip },
+        put({ square: true, dip: 14, lean: v(18, 23, 17), stretch: -7, tilt: 19, head: 6, nod: 3, near: [-25, 0, 0], far: [25, 0, 0], ballAngle: 88, ...grip }, v(28, 40, 34), 30),
+        // Down between his knees with it.
+        put({ square: true, dip: 20, lean: v(21, 27, 20), stretch: -10, tilt: 26, head: 9, nod: 4, near: [-26, 0, 0], far: [26, 0, 0], mouth: 'grit', ballAngle: 88, ...grip }, v(18, 30, 24), 24),
+        { dip: 3, lean: v(4, 5, 4), stretch: 1, tilt: -2, head: -8, near: [-23, 0, 8], far: [24, 0, 6], mouth: 'grit', ball: [v(27, 41, 29), -14], ballAngle: 88, ...aloft, nearArm: { ...aloft.nearArm, ...clear } },
+        // Away over the back of his head, and he goes up on his toes after it.
+        { dip: -3, lean: v(-7, -10, -6), stretch: 3, tilt: -13, head: -17, near: [-23, 0, 22], far: [24, 0, 26], mouth: 'roar', ...gone(v(-5, -14, -3), -68, 15) },
+        { dip: 0, lean: v(-11, -15, -9), stretch: 2, tilt: -19, head: -23, near: [-26, 0, 4], far: [23, 0, 20], mouth: 'parted', ...gone(v(-20, -34, -14), -60, 16) },
+        { dip: 2, lean: v(-9, -12, -8), stretch: 1, tilt: -15, head: -20, near: [-26, 0, 0], far: [22, 0, 10], mouth: 'parted', ...gone(v(-17, -30, -12), -52, 18) },
+        { dip: 2, lean: -2, tilt: -6, head: -9, near: [-23, 0, 0], far: [21, 0, 0], nearArm: { to: [-24, -4], hand: 'open', bend: [-1, 0.6], aim: -100, ...own }, farArm: { to: [27, -6], hand: 'open', bend: [1, 0.6], aim: -80, ...own } },
+        { lean: 3, near: [-19, 0, 0], far: [19, 0, 0], ...hang },
+      ];
+    }
+    case 'fullSignal': {
+      // Both arms out level, so nobody at the back of the stand can say they missed it.
+      const wide = (y: number, k: number): Arms => ({
+        nearArm: { to: from(true, -(w + 34) * k, y), hand: 'open', bend: [0, 1], aim: 180, ...own }, farArm: { to: from(false, (w + 36) * k, y - 1), hand: 'open', bend: [0, 1], aim: 0, ...own },
+      });
+      return [{ lean: 4, ...hang }, { ...attention, eyes: 'stern', ...wide(22, 0.8) }, { ...attention, eyes: 'stern', ...wide(5, 1) }, { ...attention, eyes: 'stern', ...wide(7, 1) }];
     }
     case 'markSignal': {
       const up = (x: number, y: number, aim: number): Hand => ({ to: from(false, x, y), hand: 'open', bend: [1, 0.1], aim, ...top });

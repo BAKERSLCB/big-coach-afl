@@ -10,9 +10,9 @@ import type { AussieEvent, AussieSnapshot } from '../../snapshot';
 import type { EndPreview, MovePreview } from '../../board';
 import type { CoachHost } from '../contracts';
 import type { AussieLayout, Point } from '../layout';
-import { bestOf, candidates, matchUps, netOf, signed, verdict, worstOf, type Candidate, type Net } from './coach';
+import { candidates, FIT, judge, matchUps, signed, toneOf, trades, wantOf, worstOf, type Candidate, type Net, type Want } from './coach';
 import type { FaceOf } from './faces';
-import { hex, idOf, low, wear, type Teams } from './host';
+import { hex, idOf, listed, low, wear, type Teams } from './host';
 import { disc } from './magnets';
 import { dayOf, daySentence } from './tally';
 
@@ -22,29 +22,36 @@ export const SEATS: readonly Point[] = [
   { x: 50, y: 62 }, { x: 50, y: 37 }, { x: 50, y: 87 }, { x: 50, y: 12.5 },
   { x: 81, y: 80 }, { x: 78, y: 19 }, { x: 70, y: 53 }, { x: 89.5, y: 46 },
 ];
+/** Held upright the ground stands on its end, kicking up the glass. */
+const seatAt = (spot: number, upright: boolean): Point => {
+  const p = SEATS[spot]!;
+  return upright ? { x: p.y, y: 100 - p.x } : p;
+};
 /** CSS px a press moves before it is a drag, and how near another magnet it has to finish. */
 const DRAG_FROM = 8;
 const CATCH = 46;
 /** Slate wide enough for its words, and the magnets no smaller or bigger than this across. */
 const SLATE = { least: 228, most: 308, share: 0.35 } as const;
+/** Upright it is under the magnets, and this tall. */
+const UNDER = { least: 236, most: 292, share: 0.46 } as const;
 const DISC = { least: 34, most: 50 } as const;
 
 /** Chalked on: the boundary, both arcs, the square and the circle, and the posts. */
-const CHALK = `<svg viewBox="0 0 100 76" preserveAspectRatio="none" aria-hidden="true"><g class="ah-k-lines">
+const chalk = (upright: boolean): string => `<svg viewBox="${upright ? '0 0 76 100' : '0 0 100 76'}" preserveAspectRatio="none" aria-hidden="true"><g${upright ? ' transform="matrix(0 -1 1 0 0 100)"' : ''}><g class="ah-k-lines">
 <path class="ah-k-grass" d="M3 28C6 10 27 2.5 50 2.5S94 10 97 28V48C94 66 73 73.5 50 73.5S6 66 3 48Z"/>
 <path d="M4.6 21C22 21 31 28 31 38S22 55 4.6 55M95.4 21C78 21 69 28 69 38S78 55 95.4 55"/>
 <path d="M36 24H64V52H36Z"/><ellipse cx="50" cy="38" rx="4.5" ry="4.5"/></g>
-<g class="ah-k-posts"><path d="M3 28h-1.2M3 34.7h-2.4M3 41.3h-2.4M3 48h-1.2M97 28h1.2M97 34.7h2.4M97 41.3h2.4M97 48h1.2"/></g></svg>`;
+<g class="ah-k-posts"><path d="M3 28h-1.2M3 34.7h-2.4M3 41.3h-2.4M3 48h-1.2M97 28h1.2M97 34.7h2.4M97 41.3h2.4M97 48h1.2"/></g></g></svg>`;
 const ARROW = '<svg viewBox="0 0 54 14" aria-hidden="true"><path d="M2 8C14 5 30 9 50 7M42 2 51 7 43 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /** What a swap adds at each end, for a corner of a magnet. */
 function badge(n: Net): HTMLElement {
   const one = (v: number | null, goodUp: boolean, cls: string): HTMLElement =>
-    el('i', { class: cls, attrs: { 'data-tone': !v ? 'even' : v > 0 === goodUp ? 'good' : 'bad' } }, el('u'), v ? signed(v) : '–');
+    el('i', { class: cls, attrs: { 'data-tone': toneOf(v ?? 0, goodUp) } }, el('u'), v ? signed(v) : '–');
   return el('span', { class: 'ah-badge' }, one(n.yours, true, 'ah-g-ours'), one(n.theirs, false, 'ah-g-theirs'));
 }
 
-interface Magnet { place: number; node: HTMLButtonElement; note: HTMLElement; badge: HTMLElement }
+interface Magnet { place: number; node: HTMLButtonElement; badge: HTMLElement }
 
 export class MagnetBoard {
   private readonly green = el('div', { class: 'ah-k-green' });
@@ -61,6 +68,7 @@ export class MagnetBoard {
   private waiting = false;
   private others: Candidate[] = [];
   private flip = false;
+  private upright = false;
   private size = { w: 0, h: 0 };
   private before: Element | null = null;
   private s: AussieSnapshot | null = null;
@@ -87,16 +95,24 @@ export class MagnetBoard {
     s.paddingLeft = `${l.safe.left + 6}px`;
     s.paddingRight = `${l.safe.right + 6}px`;
     s.paddingBottom = `${Math.max(6, l.safe.bottom)}px`;
-    const wide = l.clear.w - 12;
-    const slate = Math.round(Math.max(SLATE.least, Math.min(SLATE.most, wide * SLATE.share)));
     // Less the frame's timber, both sides.
-    this.size = { w: wide - slate - 14, h: l.vp.h - l.board.y - l.board.h - 6 - Math.max(6, l.safe.bottom) - 14 };
+    const all = { w: l.clear.w - 12 - 14, h: l.vp.h - l.board.y - l.board.h - 6 - Math.max(6, l.safe.bottom) - 14 };
+    const upright = l.orientation === 'portrait';
+    const of = upright ? UNDER : SLATE;
+    const slate = Math.round(Math.max(of.least, Math.min(of.most, (upright ? all.h : all.w) * of.share)));
+    this.size = upright ? { w: all.w, h: all.h - slate } : { w: all.w - slate, h: all.h };
     const d = Math.max(DISC.least, Math.min(DISC.most, Math.min(this.size.h * 0.148, this.size.w * 0.12)));
     s.setProperty('--slate', `${slate}px`);
     s.setProperty('--d', `${Math.round(d)}px`);
-    this.root.toggleAttribute('data-short', this.size.h < 326);
-    this.root.toggleAttribute('data-low', this.size.h < 290);
-    if (this.isOpen) this.arrange();
+    const room = upright ? slate : this.size.h;
+    this.root.toggleAttribute('data-short', room < 326);
+    this.root.toggleAttribute('data-low', room < 270);
+    const turned = upright !== this.upright;
+    this.upright = upright;
+    if (this.isOpen && turned) {
+      this.build();
+      this.draw();
+    } else if (this.isOpen) this.arrange();
   }
 
   show(s: AussieSnapshot, events: readonly AussieEvent[], pick?: number): void {
@@ -139,8 +155,10 @@ export class MagnetBoard {
   // ---- The board ----
 
   private at(spot: number): Point {
-    const p = SEATS[spot]!;
-    return { x: ((this.flip ? 100 - p.x : p.x) / 100) * this.size.w, y: (p.y / 100) * this.size.h };
+    const p = seatAt(spot, this.upright);
+    const x = this.flip && !this.upright ? 100 - p.x : p.x;
+    const y = this.flip && this.upright ? 100 - p.y : p.y;
+    return { x: (x / 100) * this.size.w, y: (y / 100) * this.size.h };
   }
   private build(): void {
     const { side } = this.host;
@@ -150,16 +168,15 @@ export class MagnetBoard {
     const spots = SPOTS.map((s, i) => el('span', { class: 'ah-seat', attrs: { 'data-spot': String(i) } },
       el('i', { class: 'ah-k-name', text: s.short }), disc(foes.kit, foes.men[this.theirs[s.opponent]!]!.num, null, 'ah-disc-foe')));
     this.magnets = us.men.map((m, place) => {
-      const note = el('i', { class: 'ah-k-note' });
       const tag = el('span');
-      const node = el('button', { class: 'ah-mag', attrs: { type: 'button', 'data-who': String(place) } }, disc(us.kit, m.num, this.face(side, place)), el('span', { class: 'ah-mag-name', text: m.name }), tag, note);
-      const mag = { place, node, note, badge: tag };
+      const node = el('button', { class: 'ah-mag', attrs: { type: 'button', 'data-who': String(place) } }, disc(us.kit, m.num, this.face(side, place)), el('span', { class: 'ah-mag-name', text: m.name }), tag);
+      const mag = { place, node, badge: tag };
       this.drag(mag);
       return mag;
     });
     const way = el('span', { class: 'ah-k-way' }, el('span', { text: 'Our way' }), el('i', { html: ARROW }));
     way.toggleAttribute('data-flip', this.flip);
-    this.green.replaceChildren(el('span', { class: 'ah-k-chalk', html: CHALK }), way, this.swapLine, ...spots, ...this.magnets.map((m) => m.node));
+    this.green.replaceChildren(el('span', { class: 'ah-k-chalk', html: chalk(this.upright) }), way, this.swapLine, ...spots, ...this.magnets.map((m) => m.node));
     this.arrange();
     // The first time they are put down there is nothing to slide from.
     void this.green.offsetWidth;
@@ -210,7 +227,7 @@ export class MagnetBoard {
     const us = this.teams[this.host.side];
     const one = this.picked.length === 1 ? this.picked[0]! : null;
     this.others = one === null ? [] : candidates(this.host, one);
-    const best = new Set(bestOf(this.others, 2).map((c) => c.place));
+    const best = new Set(Object.values(trades(this.others)).map((c) => c?.place));
     this.root.dataset.picked = String(this.picked.length);
     for (const m of this.magnets) {
       const on = this.picked.includes(m.place);
@@ -220,7 +237,6 @@ export class MagnetBoard {
       m.node.setAttribute('aria-pressed', String(on));
       m.node.toggleAttribute('data-best', best.has(m.place));
       m.badge.replaceChildren(...(c ? [badge(c.net)] : []));
-      m.note.textContent = on && this.waiting ? 'waiting' : '';
       const net = c && `. ${c.net.yours === null ? 'Your end the same' : `Your end ${signed(c.net.yours)}`}, ${c.net.theirs === null ? 'their end the same' : `their end ${signed(c.net.theirs)}`}`;
       m.node.setAttribute('aria-label', `${us.men[m.place]!.name}, ${low(spot.name)}, on ${foe.name}${net ?? ''}`);
     }
@@ -342,34 +358,41 @@ export class MagnetBoard {
     const spot = SPOTS[this.ours.indexOf(place)]!;
     const foe = this.teams[side === 'home' ? 'away' : 'home'].men[this.theirs[spot.opponent]!]!;
     const r = ratingsAt(f, spot.position);
-    const best = bestOf(this.others, 2);
+    const best = trades(this.others);
+    // What the score is crying out for first.
+    const first: Want = this.s ? wantOf(this.s, side) : 'goals';
+    const offers = ([first, first === 'goals' ? 'shut' : 'goals'] as const).flatMap((want) => {
+      const c = best[want];
+      return c ? [el('h3', { text: want === 'goals' ? 'If you need goals' : 'To shut them out' }), el('button', { class: 'ah-s-row', attrs: { type: 'button' }, onClick: () => this.pick([place, c.place]) }, el('span', {}, 'Swap ', el('b', { text: this.teams[side].men[c.place]!.name }), `, ${low(SPOTS[this.ours.indexOf(c.place)]!.name)}`), badge(c.net))] : [];
+    });
     const day = daySentence(dayOf(this.events, idOf(this.teams, side, place), this.s?.tick ?? 0), 3);
     return [
       [disc(this.teams[side].kit, f.num, this.face(side, place)), el('h2', {}, f.name, el('small', { text: `${spot.name}, ${f.cm} cm` }))],
       [el('p', { class: 'ah-s-facts' }, 'On ', el('b', { text: foe.name }), `, ${foe.cm} cm. In the air `, el('b', { text: String(Math.round(r.aerial)) }), ', on the ground ', el('b', { text: String(Math.round(r.ground)) }), '.', ...(day ? [el('span', { class: 'ah-s-day', text: ` ${day}` })] : [])),
-        el('h3', { text: 'Who with?' }),
-        ...(best.length ? best.map((c) => el('button', { class: 'ah-s-row', attrs: { type: 'button' }, onClick: () => this.pick([place, c.place]) }, el('span', {}, el('b', { text: this.teams[side].men[c.place]!.name }), ` ${low(SPOTS[this.ours.indexOf(c.place)]!.name)}`), badge(c.net)))
-          : [el('p', { class: 'ah-s-how', text: 'Nobody out there leaves you better off for it. You might know something the numbers do not.' })]),
-        el('p', { class: 'ah-s-key' }, el('i', { class: 'ah-g-ours' }, el('u')), 'your end', el('i', { class: 'ah-g-theirs' }, el('u')), 'their end', el('span', { text: 'Chance of a mark, up or down.' }))],
+        ...(offers.length ? offers : [el('p', { class: 'ah-s-how', text: 'He is where he does most good. Tap another man to see what it costs to be clever.' })]),
+        el('p', { class: 'ah-s-key' }, el('i', { class: 'ah-g-ours' }, el('u')), 'your end', el('i', { class: 'ah-g-theirs' }, el('u')), 'their end', el('span', { text: 'Chance of a mark, up or down. It is always a trade.' }))],
       [],
     ];
   }
 
   private twoMen(a: number, b: number): [HTMLElement[], HTMLElement[], HTMLElement[]] {
     const p = this.host.preview(a, b);
-    const v = verdict(netOf(p.ends));
+    const v = judge(p);
     const end = (title: string, ours: boolean): HTMLElement => {
       const all = p.ends.filter((e) => e.forwardIsOurs === ours);
-      return el('div', { class: `ah-end ${ours ? 'ah-g-ours' : 'ah-g-theirs'}` }, el('h3', {}, el('u'), title), ...(all.length ? all.map(endRow) : [el('p', { class: 'ah-e-same', text: 'Stays as it is.' })]));
+      return el('div', { class: `ah-end ${ours ? 'ah-g-ours' : 'ah-g-theirs'}` }, el('h3', {}, el('u'), title, ...(all.length ? [] : [el('span', { class: 'ah-e-same', text: 'Stays as it is.' })])), ...all.map(endRow));
     };
-    const soon = this.s?.phase === 'dead' || this.s?.tick === 0;
+    const pending = this.host.pending();
+    const names = (pair: readonly number[]): string => listed(pair.map((who) => this.teams[this.host.side].men[who]!.name));
+    const other = pending && !pending.every((who) => who === a || who === b) ? pending : null;
+    const when = this.s?.tick === 0 ? 'Before the first bounce' : this.s?.phase === 'dead' ? 'Before play starts again' : 'At the next stoppage';
     const foot = this.waiting
       ? [this.button('Call it off', false, () => { this.host.cancel(); this.changed(); this.pick([]); }), this.button('Leave it on', true, () => this.close())]
       : [this.button('Put them back', false, () => this.pick([])), this.button('Send it out', true, () => this.send(a, b))];
     return [
-      [el('h2', {}, `${p.moves[0].name} and ${p.moves[1].name}`, el('small', { text: this.waiting ? 'On at the next stoppage' : soon ? 'Before the next bounce' : 'At the next stoppage' }))],
-      [end('Your end', true), end('Their end', false),
-        el('p', { class: 'ah-verdict', attrs: { 'data-tone': v.tone }, text: this.problem || v.text }),
+      [el('h2', {}, `${p.moves[0].name} and ${p.moves[1].name}`, el('small', { text: other ? `Instead of ${names(other)}` : when }))],
+      [el('p', { class: 'ah-verdict', attrs: { 'data-tone': this.problem ? 'bad' : v.tone } }, ...(this.problem ? [this.problem] : [...(v.risk ? [el('b', { text: v.risk }), ' '] : []), v.text])),
+        end('Your end', true), end('Their end', false),
         el('div', { class: 'ah-s-moves' }, el('i'), ...p.moves.map((m) => el('p', { class: 'ah-s-move', text: moveLine(m) })))],
       foot,
     ];
@@ -387,7 +410,7 @@ export class MagnetBoard {
 
 /** `Walsh on Grange` and `27% to 40%`, with the bar going from one to the other. */
 function endRow(e: EndPreview): HTMLElement {
-  const good = e.after === e.before ? 'even' : e.after > e.before === e.forwardIsOurs ? 'good' : 'bad';
+  const good = toneOf(e.after - e.before, e.forwardIsOurs);
   const bar = el('span', { class: 'ah-e-bar', attrs: { 'data-tone': good } }, el('i'), el('s'));
   bar.style.setProperty('--from', String(e.before / 60));
   bar.style.setProperty('--to', String(e.after / 60));
@@ -398,5 +421,5 @@ function endRow(e: EndPreview): HTMLElement {
 function moveLine(m: MovePreview): string {
   const h = m.opponent.heightEdge;
   const tall = h === 0 ? 'eye to eye' : h > 0 ? `${h} cm taller` : `${-h} cm shorter`;
-  return `${m.name}: ${m.fit === 100 ? 'plays there' : m.fit >= 90 ? 'knows the job' : 'out of position'}, ${tall}.`;
+  return `${m.name}: ${m.fit === 100 ? 'plays there' : m.fit >= FIT ? 'knows the job' : 'out of position'}, ${tall}.`;
 }

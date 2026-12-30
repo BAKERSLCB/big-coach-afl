@@ -220,10 +220,11 @@ export function dragged(s: Shape, view: View, frame: number, ball: boolean): Pos
   const v = (front: number, side: number, back: number): number => (view === 'front' ? front : view === 'side' ? side : back);
   const back = view === 'back';
   const q = solve(s, view, {
-    dip: 10 + 2 * bob, lean: v(17, 23, 15), stretch: -5, tilt: v(12, 18, 10) + 2 * wave, head: v(4, 7, 3), nod: 2, mouth: 'grit', eyes: 'stern',
+    // Twisting one way and then the other to get out of it.
+    dip: 11 + 3.5 * bob, lean: v(17, 23, 15) + 5 * wave, stretch: -5, tilt: v(12, 18, 10) + 8 * wave, head: v(4, 7, 3) - 7 * wave, nod: 2, mouth: 'grit', eyes: 'stern',
     ...(ball ? tuck(s, view) : { nearArm: { to: [-16, 18] as P, hand: 'fist' as const, bend: [-1, 0.6] as P, layer: back ? ('behind' as const) : ('over' as const) } }),
     // The free arm paddles for something to hold.
-    farArm: { to: [30 + 4 * wave, 6 - 6 * wave], hand: 'open', bend: [0.6, 1], ...(!back && { layer: 'over' as const }) },
+    farArm: { to: [30 + 6 * wave, 2 - 17 * wave], hand: 'open', bend: [0.6, 1], ...(!back && { layer: 'over' as const }) },
   });
   return stepping(q, s, view, HAULED, u, 1, 7);
 }
@@ -233,7 +234,7 @@ export function dragging(s: Shape, view: View, frame: number, arms: Pick<Key, 'n
   const u = frame / FRAMES.dragging;
   const { wave, bob } = beats(view, u);
   const v = (front: number, side: number, back: number): number => (view === 'front' ? front : view === 'side' ? side : back);
-  const q = solve(s, view, { dip: 23 + 2 * bob, shift: -21, lean: v(26, 30, 25), stretch: -14, tilt: 41 + wave, head: 9, mouth: 'grit', eyes: 'stern', ...arms });
+  const q = solve(s, view, { dip: 23 + 3.5 * bob, shift: -21 + 3 * wave, lean: v(26, 30, 25), stretch: -14, tilt: 41 + 5 * wave, head: 9 + 5 * wave, mouth: 'grit', eyes: 'stern', ...arms });
   // His boots are always a step behind where he'd like them.
   const at = stepping(q, s, view, HAULED, u + 0.25, 1, 7);
   const back = (l: Leg): Leg => {

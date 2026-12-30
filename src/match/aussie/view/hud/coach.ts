@@ -1,12 +1,12 @@
 // src/match/aussie/view/hud/coach.ts — the sums behind the magnet board and the bench's offers: what a swap
 // does at each end, said in a line that always owns up to both, who has got hold of whom, and the move the
 // bench would make about it. Every number comes from the host's `preview`, which is the sim's own table.
-import type { Side } from '../../ground';
+import { otherSide, type Side } from '../../ground';
 import { SPOTS } from '../../sheets';
-import type { AussieEvent, AussieSnapshot } from '../../snapshot';
+import { points, type AussieEvent, type AussieSnapshot, type EventKind } from '../../snapshot';
 import type { EndPreview, SwapPreview } from '../../board';
 import type { CoachHost } from '../contracts';
-import { some, low } from './host';
+import { listed, low, some } from './host';
 import { dayOf, endOf } from './tally';
 
 type Previewer = Pick<CoachHost, 'preview' | 'board' | 'side'>;
@@ -26,12 +26,39 @@ export const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n
 
 /** Points either way that nobody would notice. */
 const SAME = 2;
-/** The board's one line on a swap. It never says what is gained without what is given up. */
-export function verdict(n: Net): { text: string; tone: 'good' | 'bad' | 'even' } {
+export type Tone = 'good' | 'bad' | 'even';
+export const toneOf = (change: number, goodUp: boolean): Tone => (Math.abs(change) < SAME ? 'even' : change > 0 === goodUp ? 'good' : 'bad');
+
+/** Centimetres given away in the ruck that the other ruckman will thank you for. */
+const RUCK_CM = 5;
+/** Percent of himself a man has to be in a job to be said to know it. */
+export const FIT = 90;
+/** How much shorter the man in the ruck would be, when it is enough to matter: nought when it is not. */
+export function ruckLoss(p: SwapPreview): number {
+  const [a, b] = p.moves;
+  const [on, off] = a.to === RUCK ? [a, b] : [b, a];
+  return on.to === RUCK && off.cm - on.cm > RUCK_CM ? off.cm - on.cm : 0;
+}
+const RUCK = SPOTS.find((s) => s.position === 'ruck')!.name;
+/** What the two numbers leave out: a short man sent to ruck, a man in a job he does not know. '' when there is nothing. */
+export function risk(p: SwapPreview): string {
+  const short = ruckLoss(p);
+  const lost = p.moves.filter((m) => m.fit < FIT && !(short && m.to === RUCK)).map((m) => m.name);
+  return [short ? `${short} cm shorter in the ruck.` : '', lost.length ? `${listed(lost)} out of position.` : ''].filter(Boolean).join(' ');
+}
+
+/** The board's word on a swap, the catch first: a green line over a man out of his depth is a lie. */
+export function judge(p: SwapPreview): { text: string; tone: Tone; risk: string } {
+  const v = verdict(netOf(p.ends));
+  const catches = risk(p);
+  return { ...v, risk: catches, tone: catches && v.tone === 'good' ? 'even' : v.tone };
+}
+/** One line on what a swap does at the two ends. It never says what is gained without what is given up. */
+export function verdict(n: Net): { text: string; tone: Tone } {
   const way = (v: number | null): -1 | 0 | 1 => (v === null || Math.abs(v) < SAME ? 0 : v > 0 ? 1 : -1);
   const y = way(n.yours);
   const t = way(n.theirs);
-  const say = (text: string, tone: 'good' | 'bad' | 'even') => ({ text, tone });
+  const say = (text: string, tone: Tone) => ({ text, tone });
   if (y > 0 && t < 0) return say('Better at both ends. Take the credit.', 'good');
   if (y > 0 && t > 0) return say('You mark more. So do they.', 'even');
   if (y > 0) return say('More up your end. Theirs stays as it is.', 'good');
@@ -78,25 +105,35 @@ export function candidates(h: Previewer, place: number): Candidate[] {
     return { place: p, preview, net: netOf(preview.ends) };
   });
 }
-/** The best of them, best first: only ones that leave the side better off over the two ends. */
-export const bestOf = (all: readonly Candidate[], most: number): Candidate[] =>
-  all.filter((c) => gain(c.net) >= SAME).sort((a, b) => gain(b.net) - gain(a.net) || a.place - b.place).slice(0, most);
+/** What a coach wants out of a move: `goals` at his end, or theirs `shut`. */
+export type Want = 'goals' | 'shut';
+/** An end counts double when it is the one he wants something done about. */
+const worthTo = (n: Net, want: Want): number => (n.yours ?? 0) * (want === 'goals' ? 2 : 1) - (n.theirs ?? 0) * (want === 'shut' ? 2 : 1);
+const helps = (n: Net, want: Want): boolean => (want === 'goals' ? (n.yours ?? 0) : -(n.theirs ?? 0)) >= SAME;
+const bestFor = <T extends Candidate>(all: readonly T[], want: Want): T | null =>
+  all.filter((c) => helps(c.net, want) && !ruckLoss(c.preview)).reduce<T | null>((a, c) => (!a || worthTo(c.net, want) > worthTo(a.net, want) ? c : a), null);
+/** The best move with him for goals, and the best to shut them out. Either can cost something at the other end, and there may be neither. */
+export const trades = (all: readonly Candidate[]): Record<Want, Candidate | null> => ({ goals: bestFor(all, 'goals'), shut: bestFor(all, 'shut') });
+/** What the score says to want: behind, goals; in front, to hang on. */
+export const wantOf = (s: Pick<AussieSnapshot, 'score'>, side: Side): Want => (points(s.score[side]) < points(s.score[otherSide(side)]) ? 'goals' : 'shut');
 
 // ---- Somebody has got hold of somebody ----
 
 export interface Trouble { rival: number; ours: number; marks: number; goals: number }
 const HOLD = { marks: 3, goals: 2 } as const;
+const WHISTLE: ReadonlySet<EventKind> = new Set(['goal', 'behind', 'out', 'time']);
 /** How many times over he has been a problem: nought until three marks or two goals, then one, two. */
 const times = (marks: number, goals: number): number => Math.max(Math.floor(marks / HOLD.marks), Math.floor(goals / HOLD.goals));
 
 /**
  * The rival who has got hold of one of ours, at a dead ball: he reached his third mark or second goal on
- * him (or twice that) since the last one. Counted from when the two of them were last put together.
+ * him (or twice that) since the last one, so it is only said the once. Counted from when the two of them
+ * were last put together.
  */
 export function troubleAt(s: AussieSnapshot, events: readonly AussieEvent[], side: Side): Trouble | null {
   if (s.phase !== 'dead') return null;
   let before = -1;
-  for (const e of events) if (e.kind === 'passage' && e.tick < s.phaseAt) before = e.tick;
+  for (const e of events) if (WHISTLE.has(e.kind) && e.tick < s.phaseAt) before = e.tick;
   let worst: (Trouble & { size: number }) | null = null;
   for (const m of s.men) {
     // Only a forward's day is a thing the board has numbers for.
@@ -119,18 +156,20 @@ export function troubleText(t: Trouble): string {
 
 /** What the bench would do. `on`: put somebody better on him. `back`: nobody is, so get it back up the other end. */
 export interface Bench extends Candidate { ours: number; how: 'on' | 'back' }
+/** Points over the two ends a swap may cost and still be put to him: the numbers on it say so. */
+const COSTS = 1;
 /**
- * Whoever does most to his chances, less half of what it costs up the other end, because they are cross
- * with him. If the best man is on him already, the swap that does most for the side anywhere else. Null
+ * Whoever does most to his chances, if that does not cost as much up the other end. If the best man is on
+ * him already, or the side is behind and there are goals in it, the swap that suits the score anywhere else.
+ * Never one the bench has said already (`said`, as `swapKey`), and never one that gives the ruck away. Null
  * when the board is as good as it gets.
  */
-export function benchSwap(h: Previewer, s: AussieSnapshot, t: Trouble): Bench | null {
+export function benchSwap(h: Previewer, s: AussieSnapshot, t: Trouble, said: readonly string[] = []): Bench | null {
   const { place } = s.men[t.ours]!;
-  const most = (of: Bench[], score: (n: Net) => number): Bench | null => of.reduce<Bench | null>((a, c) => (!a || score(c.net) > score(a.net) ? c : a), null);
-  const on = most(candidates(h, place).filter((c) => (c.net.theirs ?? 0) <= -SAME).map((c) => ({ ...c, ours: place, how: 'on' })), (n) => (n.yours ?? 0) / 2 - (n.theirs ?? 0));
-  if (on && gain(on.net) > -SAME) return on;
-  const rest = h.board(h.side).filter((p) => p !== place);
-  const back = rest.flatMap((p) => candidates(h, p).filter((c) => c.place > p && c.place !== place).map((c): Bench => ({ ...c, ours: p, how: 'back' })));
-  const best = most(back, gain);
-  return best && gain(best.net) > SAME ? best : null;
+  const fair = (c: Bench): boolean => gain(c.net) >= -COSTS && !said.includes(swapKey(c.ours, c.place));
+  const on = bestFor(candidates(h, place).map((c): Bench => ({ ...c, ours: place, how: 'on' })).filter(fair), 'shut');
+  if (on) return on;
+  const back = h.board(h.side).flatMap((p) => candidates(h, p).filter((c) => c.place > p).map((c): Bench => ({ ...c, ours: p, how: 'back' })));
+  return bestFor(back.filter(fair), wantOf(s, h.side));
 }
+export const swapKey = (a: number, b: number): string => `${Math.min(a, b)}:${Math.max(a, b)}`;

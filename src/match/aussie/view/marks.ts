@@ -15,7 +15,7 @@ import type { Kit, TeamSheet } from '../sheets';
 import { goingTo, type AussieEvent, type AussieSnapshot } from '../snapshot';
 import { DEPTH, type Puff, type StageApi } from './contracts';
 import { chipUnit, edgeChip, paintChip, turnOf } from './edge';
-import { snapPx, type AussieLayout, type Point, type Rect } from './layout';
+import { GOAL_POST_H, snapPx, type AussieLayout, type Point, type Rect } from './layout';
 import { dirOnScreen, PX_X, toField, toWorld } from './project';
 
 const FINE = 2;
@@ -35,8 +35,10 @@ export const MARK = {
   shotFrom: 0.66,
   /** A man this near the drop is under it, metres. */
   there: 2.6,
+  /** Off the ground by this much, world px, a man has not landed. */
+  aloft: 3,
   /** How high a set shot is drawn passing between the posts, and how many dots it takes to get there. */
-  goalUp: 52, arcDots: 17,
+  goalUp: GOAL_POST_H * 0.44, arcDots: 17,
   /** How long what comes up off the grass takes to settle. */
   dust: 0.62, turf: 0.7, thump: 0.3,
 } as const;
@@ -312,7 +314,9 @@ export class Marks {
     const b = s.ball;
     if (b.kind === 'held') {
       const at = stage.bodies[b.by]!;
-      const { side } = s.men[b.by]!;
+      const { side, act } = s.men[b.by]!;
+      // Up on somebody's back, the grass under him is under the other man, who has not got it. It is marked when he is down.
+      if (act?.kind === 'grab' && at.up > MARK.aloft) return;
       // It closes on him as he gets it.
       let i = history.length - 1;
       while (i >= 0 && !GOT.has(history[i]!.kind)) i--;

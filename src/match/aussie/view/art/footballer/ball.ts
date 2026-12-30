@@ -1,5 +1,5 @@
 // src/match/aussie/view/art/footballer/ball.ts — the ball: red leather, white laces, and blunter at both
-// ends than a gridiron ball. One painter draws it in a man's hands, dropping onto his boot, end over
+// ends than you would think. One painter draws it in a man's hands, dropping onto his boot, end over
 // end through the air and bouncing, so it is the same ball everywhere. `angle` is where its nose
 // points, degrees clockwise from along the screen; `turn` is how far it has rolled about its long
 // axis, in radians, which is what brings the laces round.

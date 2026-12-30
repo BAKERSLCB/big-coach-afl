@@ -24,11 +24,11 @@ const TIMING: Readonly<Partial<Record<FootAnim, readonly number[]>>> = {
 function keys(p: FootPicture, s: Shape): readonly Key[] | undefined {
   const q = ask(s, p);
   switch (p.anim) {
-    case 'idle': case 'spent': case 'crouch': case 'gutted': case 'sight': case 'onMark': case 'cheer': case 'pump': case 'mob': case 'land': return standing(p.anim, q);
+    case 'idle': case 'spent': case 'crouch': case 'gutted': case 'sight': case 'onMark': case 'cheer': case 'pump': case 'mob': case 'land': case 'socks': return standing(p.anim, q);
     case 'dropPunt': case 'snap': case 'handball': case 'scoop': case 'receive': case 'fumble': return withBall(p.anim, q);
     case 'chestMark': case 'overheadMark': case 'specky': case 'ridden': case 'fly': case 'spoil': case 'ruck': return inTheAir(p.anim, q);
     case 'tackle': case 'tackled': case 'bringDown': case 'down': case 'getUp': return contact(p.anim, q);
-    case 'whistle': case 'bounceDown': case 'throwUp': case 'markSignal': case 'goalSignal': case 'behindSignal': case 'flags': case 'oneFlag': return umpiring(p.anim, q);
+    case 'whistle': case 'bounceDown': case 'throwUp': case 'markSignal': case 'goalSignal': case 'behindSignal': case 'flags': case 'oneFlag': case 'throwIn': case 'fullSignal': return umpiring(p.anim, q);
     default: return undefined;
   }
 }

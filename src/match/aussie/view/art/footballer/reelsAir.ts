@@ -9,7 +9,7 @@ import type { Hand, Key } from './rig';
 export type AirAnim = 'chestMark' | 'overheadMark' | 'specky' | 'ridden' | 'fly' | 'spoil' | 'ruck';
 
 export function inTheAir(anim: AirAnim, q: Ask): readonly Key[] {
-  const { v, w, back, from, hang, tucked, clear } = q;
+  const { v, w, back, from, hang, tucked, clear, push, manner } = q;
   const own = back ? behind : over;
   /** Both hands either side of a ball over his head: thumbs together, elbows out. */
   const crown = (gap: number, hand: Hand['hand'] = 'open'): Arms => ({
@@ -31,6 +31,23 @@ export function inTheAir(anim: AirAnim, q: Ask): readonly Key[] {
       const cradle = (gap: number, dy: number, hand: Hand['hand']): Arms => ({
         nearArm: { to: from(true, b[0] - gap, b[1] + dy), hand: hand!, bend: [-1, 0.6], aim: -20, ...own }, farArm: { to: from(false, b[0] + gap + 3, b[1] + dy - 4), hand: hand!, bend: [1, 0.7], aim: 198, ...own },
       });
+      if (q.reach === 'high') {
+        // Running with it and it comes over the top of him: eyes up, hands out in front like a man at a letterbox.
+        const o: P = [v(24, 40, 20), -9];
+        const under = (gap: number, dy: number, hand: Hand['hand']): Arms => ({
+          nearArm: { to: from(true, o[0] - gap, o[1] + dy), hand: hand!, bend: [-0.4, 1], aim: -34, ...(back ? behind : top) }, farArm: { to: from(false, o[0] + gap, o[1] + dy - 3), hand: hand!, bend: [0.6, 1], aim: -76, ...own },
+        });
+        return [
+          { dip: 5, lean: v(9, 13, 8), head: -9, near: [-22, 3, 34], far: [22, 2, -6], mouth: 'parted', nearArm: { to: [-8, 15], hand: 'open', bend: [-1, 0.6], ...own }, farArm: { to: [24, 6], hand: 'open', bend: [1, 0.6], ...own } },
+          { dip: 5, lean: v(9, 14, 8), head: -14, near: [-20, 8, 48], far: [23, 0, -4], mouth: 'parted', ...under(16, 10, 'open') },
+          { dip: 4, lean: v(9, 14, 8), head: -13, near: [-10, 14, 40], far: [16, 0, 4], mouth: 'parted', ...under(12, 9, 'open') },
+          // In over his shoulder and he never looked at anything else.
+          { dip: 5, lean: v(9, 14, 8), head: -8, near: [14, 10, 4], far: [-4, 0, 14], mouth: 'grit', ball: o, ballAngle: -50, ...both(9, 7, { near: -34, far: 206, bends: [[-0.4, 1], [0.6, 1]], nearOn: back ? 'behind' : 'top', farOn: back ? 'behind' : 'over' }) },
+          { dip: 7, lean: v(9, 13, 8), head: 1, near: [23, 0, -4], far: [-20, 3, 34], ...chest, ball: [v(13, 28, 24), 10] },
+          { dip: 6, lean: 7, head: 3, near: [-21, 0, 0], far: [21, 0, 0], ...chest },
+          { dip: 3, lean: 5, near: [-19, 0, 0], far: [19, 0, 0], mouth: 'smile', ...chest },
+        ];
+      }
       return [
         { dip: 5, lean: v(8, 11, 7), head: -3, near: [-20, 2, 24], far: [22, 0, 0], mouth: 'parted', nearArm: { to: [-9, 17], hand: 'open', bend: [-1, 0.5], ...own }, farArm: { to: [18, 12], hand: 'open', bend: [1, 0.6], ...own } },
         { dip: 5, lean: v(9, 12, 8), head: -2, near: [-21, 0, 16], far: [23, 0, 0], mouth: 'parted', ...cradle(17, 3, 'open') },
@@ -50,8 +67,9 @@ export function inTheAir(anim: AirAnim, q: Ask): readonly Key[] {
         { dip: -3, lean: 4, stretch: 2, head: -10, near: [-16, 3, 52], far: [14, 24, 12], farKnee: [1, -0.4], mouth: 'parted', ...up(over2[0], -64, 14) },
         // Out of the sky.
         { dip: -3, lean: 4, stretch: 2, head: -8, near: [-17, 4, 52], far: [13, 22, 14], farKnee: [1, -0.4], mouth: 'grit', ball: over2, ballAngle: -14, ...crown(13, 'palm') },
-        { dip: -1, lean: 4, stretch: 1, head: -5, near: [-17, 2, 42], far: [15, 12, 14], farKnee: [1, -0.2], ball: [over2[0], -62], ballAngle: -16, ...crown(13, 'palm') },
-        { dip: 11, lean: v(7, 10, 6), head: 1, near: [-21, 0, 10], far: [21, 0, 0], ball: [v(9, 22, 20), v(-14, -12, -14)], ballAngle: -30, ...both(9, 5, { near: -44, far: 214, bends: [[-1, 0.5], [1, 0.5]], nearOn: 'top', farOn: 'top' }) },
+        { dip: -1, lean: 4, stretch: 1, head: -5, near: [-17, 2, 42], far: [15, 12, 14], farKnee: [1, -0.2], ball: [v(27, 37, 29), -54], ballAngle: -20, ...crown(12, 'palm') },
+        // Down past his ear and onto his chest, never across his face.
+        { dip: 11, lean: v(7, 10, 6), head: 1, near: [-21, 0, 10], far: [21, 0, 0], ball: [v(24, 34, 26), 4], ballAngle: -34, ...both(9, 5, { near: -44, far: 214, bends: [[-1, 0.5], [1, 0.5]], nearOn: 'top', farOn: 'top' }) },
         { dip: 5, lean: 6, near: [-21, 0, 0], far: [21, 0, 0], mouth: 'smile', ...chest },
       ];
     case 'specky': {
@@ -69,11 +87,12 @@ export function inTheAir(anim: AirAnim, q: Ask): readonly Key[] {
         { ...ride(17), head: -10, stretch: 1, mouth: 'parted', ...up(sky[0], -64, 14) },
         // Got it.
         { ...ride(11), head: -8, stretch: 2, mouth: 'grit', ball: sky, ballAngle: -12, ...crown(13, 'palm') },
-        { ...ride(11), head: -6, stretch: 2, mouth: 'roar', ball: sky, ballAngle: -12, ...crown(13, 'palm') },
-        { ...ride(20), near: [-10, -10, 60], head: -4, stretch: 1, mouth: 'roar', ball: [sky[0], -66], ballAngle: -14, ...crown(13, 'palm') },
+        { ...ride(11), head: -6, stretch: 2, mouth: 'roar', near: [-9, -10, 66], far: [16, -14, 50], ball: [v(18, 28, 19), -62], ballAngle: -20, ...crown(12, 'palm') },
+        // Hauled in while he is still up there.
+        { ...ride(20), near: [-12, -6, 58], far: [15, -8, 44], head: 0, stretch: -1, mouth: 'roar', ball: [v(29, 42, 30), -36], ballAngle: -30, ...crown(11, 'palm') },
         // Down the other side of him, boots looking for the ground.
-        { sat: 36, lean: 8, head: 0, near: [-14, 0, 48], far: [15, 5, 26], farKnee: [1, -0.2], ball: [v(10, 20, 14), -56], ballAngle: -20, ...crown(13, 'palm') },
-        { dip: 1, lean: 8, near: [-15, 1, 30], far: [16, 4, 14], ball: [v(9, 22, 22), v(-10, -8, -8)], ballAngle: -34, ...both(9, 5, { near: -44, far: 214, bends: [[-1, 0.5], [1, 0.5]], nearOn: 'top', farOn: 'top' }) },
+        { sat: 36, lean: 8, head: 0, near: [-14, 0, 48], far: [15, 5, 26], farKnee: [1, -0.2], ball: [v(26, 36, 28), 0], ballAngle: -34, ...both(9, 5, { near: -44, far: 214, bends: [[-1, 0.5], [1, 0.5]], nearOn: 'top', farOn: 'top' }) },
+        { dip: 1, lean: 8, near: [-15, 1, 30], far: [16, 4, 14], ball: [v(20, 28, 24), 8], ballAngle: -40, ...both(9, 5, { near: -44, far: 214, bends: [[-1, 0.5], [1, 0.5]], nearOn: 'top', farOn: 'top' }) },
         { dip: 16, lean: v(12, 16, 11), stretch: -4, tilt: 8, near: [-24, 0, 12], far: [23, 0, 0], ...chest },
         { dip: 6, lean: 6, near: [-20, 0, 0], far: [20, 0, 0], mouth: 'smile', eyes: 'beam', ...chest },
       ];
@@ -88,10 +107,11 @@ export function inTheAir(anim: AirAnim, q: Ask): readonly Key[] {
         { dip: 6, lean: 5, head: -9, near: [-20, 0, 0], far: [21, 0, 0], mouth: 'parted', nearArm: { to: from(true, v(-w - 8, -20, -w - 8), -8), hand: 'open', bend: [-1, 0.5], ...(back ? behind : top) }, farArm: { to: from(false, v(w + 12, 44, w + 12), -12), hand: 'open', bend: [1, 0.5], ...(back ? behind : top) } },
         { dip: 6, lean: 5, stretch: 1, head: -10, near: [-20, 0, 6], far: [21, 0, 4], mouth: 'parted', ...up(v(8, 16, 9), -44, 17) },
         under(9, 9, 7, 2, { eyes: 'worry', nearArm: { to: [-24, 4], hand: 'open', bend: [-1, 0.5], ...own }, farArm: { to: [30, 0], hand: 'open', bend: [1, 0.5], ...own } }),
-        under(14, 14, 14, 5),
-        under(18, 18, 19, 7),
-        under(16, 17, 17, 6),
-        { square: true, dip: 14, lean: v(16, 22, 15), stretch: -5, tilt: 14, head: 6, near: [-24, 0, 8], far: [25, 0, 0], mouth: 'frown', nearArm: { to: [-12, 24], hand: 'open', bend: [-1, 0.4], ...own }, farArm: { to: [24, 20], hand: 'open', bend: [1, 0.5] } },
+        under(16, 14, 15, 5),
+        // Two knees in the back of the neck: his own go.
+        under(26, 19, 23, 8, { near: [-25, 1, 34] }),
+        under(30, 21, 26, 9, { near: [-26, 2, 48], nearArm: { to: [-10, 24], hand: 'open', bend: [-1, 0.5], ...own }, farArm: { to: [27, 22], hand: 'open', bend: [1, 0.5], ...own } }),
+        { square: true, dip: 18, lean: v(17, 23, 16), stretch: -6, tilt: 17, head: 7, near: [-24, 0, 16], far: [25, 0, 0], mouth: 'frown', nearArm: { to: [-12, 24], hand: 'open', bend: [-1, 0.4], ...own }, farArm: { to: [24, 20], hand: 'open', bend: [1, 0.5] } },
         { dip: 5, lean: 7, head: 3, nod: 3, near: [-20, 0, 0], far: [21, 0, 0], mouth: 'frown', nearArm: { to: from(true, v(-16, 8, -w - 6), 27), hand: 'palm', bend: [-1, 0.6], aim: -20, ...own }, farArm: { to: [14, 27], hand: 'fist', bend: [1, 0.6] } },
       ];
     }
@@ -123,17 +143,30 @@ export function inTheAir(anim: AirAnim, q: Ask): readonly Key[] {
     case 'ruck': {
       const palm = (x: number, y: number, aim: number, hand: Hand['hand'] = 'open'): Hand => ({ to: from(false, x, y), hand: hand!, bend: [1, 0.1], aim, ...top });
       const fend = (x: number, y: number): Hand => ({ to: [x, y], hand: 'fist', bend: [-1, 0.6], ...own });
+      // No two big men get up there the same way: a knee first, off the other leg with a hip in, or straight up with a forearm out.
+      const legs = (f: 0 | 1 | 2 | 3 | 4): Partial<Key> => {
+        const rise = [1, 3, 4, 5, 4][f]!;
+        const knee: readonly (readonly [number, number, number])[] = manner === 1 ? [[-6, 20, 8], [-3, 30, 12], [-2, 32, 14], [-4, 29, 18], [-9, 20, 18]] : [[17, 22, 6], [15, 30, 10], [14, 31, 14], [13, 28, 18], [14, 20, 18]];
+        if (manner === 1) return { near: knee[f]!, nearKnee: [1, -0.5], far: [18, rise, 40 + 5 * f] };
+        if (manner === 2) return { near: [-15, 4 + 3 * f, 44 + 6 * f], far: [7, 5 + 3 * f, 40 + 6 * f] };
+        return { near: [-14 - f, rise, [46, 54, 58, 60, 52][f]!], far: knee[f]!, farKnee: [1, f === 4 ? -0.4 : -0.5] };
+      };
+      const bend = manner === 1 ? -6 : manner === 2 ? 4 : 0;
+      const guard = (x: number, y: number): Hand => (manner === 2 ? { to: from(true, v(20, 32, 16), 2), hand: 'fist', bend: [-0.6, 1], aim: -30, ...own } : fend(x, y));
+      // The one who gets there has it over his own head; the other is a hand short of it.
+      const hand = (f: 0 | 1 | 2, x: number, y: number): readonly [number, number] => (push > 0 ? ([[21, -58], [21, -77], [25, -77]] as const)[f] : push < 0 ? ([[34, -30], [37, -43], [41, -46]] as const)[f] : [x, y]);
+      const reach = (f: 0 | 1 | 2, x: number, y: number, aim: number): Hand => palm(...hand(f, x, y), push < 0 ? aim + 26 : aim);
       return [
         { square: true, dip: 8, lean: v(8, 12, 7), head: -7, near: [-22, 0, 0], far: [22, 0, 0], ...hang, nearArm: fend(-12, 20), farArm: { to: [18, 16], hand: 'open', bend: [1, 0.6] } },
         { dip: 7, lean: v(9, 13, 8), head: -8, near: [-24, 4, 40], far: [20, 0, 0], nearArm: fend(-18, 18), farArm: { to: [v(20, 10, 22), 20], hand: 'open', bend: [1, 0.5] } },
         { dip: 14, lean: v(10, 14, 9), stretch: -3, head: -9, near: [21, 0, 0], far: [-19, 3, 40], mouth: 'parted', nearArm: fend(v(4, 14, -14), 20), farArm: { to: [v(18, -4, 24), 24], hand: 'open', bend: [1, 0.3], ...behind } },
         // Off one leg, the knee up to say hello.
-        { dip: 1, lean: 7, head: -10, near: [-14, 1, 46], far: [17, 22, 6], farKnee: [1, -0.5], mouth: 'parted', nearArm: fend(-20, 14), farArm: palm(w + 12, -22, -80) },
-        { dip: -3, lean: 5, stretch: 2, tilt: -4, head: -11, near: [-15, 3, 54], far: [15, 30, 10], farKnee: [1, -0.5], mouth: 'parted', nearArm: fend(-23, 11), farArm: palm(v(24, 26, 26), -56, -86) },
-        { dip: -4, lean: 5, stretch: 3, tilt: -7, head: -11, near: [-16, 4, 58], far: [14, 31, 14], farKnee: [1, -0.5], mouth: 'grit', nearArm: fend(-24, 11), farArm: palm(v(26, 30, 28), -74, -84) },
+        { dip: 1, lean: 7, head: -10, ...legs(0), mouth: 'parted', nearArm: guard(-20, 14), farArm: palm(w + 12, -22, -80) },
+        { dip: -3, lean: 5, stretch: 2, tilt: -4 + bend, head: -11, ...legs(1), mouth: 'parted', nearArm: guard(-23, 11), farArm: reach(0, v(24, 26, 26), -56, -86) },
+        { dip: -4, lean: 5, stretch: 3, tilt: -7 + bend, head: -11, ...legs(2), mouth: 'grit', nearArm: guard(-24, 11), farArm: reach(1, v(26, 30, 28), -74, -84) },
         // As high as a big man goes.
-        { dip: -5, lean: 6, stretch: 4, tilt: -6, head: -9, near: [-17, 5, 60], far: [13, 28, 18], farKnee: [1, -0.5], mouth: 'grit', nearArm: fend(-24, 12), farArm: palm(v(33, 40, 34), -73, -60) },
-        { dip: -3, lean: 7, stretch: 2, tilt: 2, head: -4, near: [-18, 4, 52], far: [14, 20, 18], farKnee: [1, -0.4], mouth: 'grit', nearArm: fend(-22, 14), farArm: palm(v(48, 54, 48), -44, 4) },
+        { dip: -5, lean: 6, stretch: 4, tilt: -6 + bend, head: -9, ...legs(3), mouth: push > 0 ? 'roar' : 'grit', nearArm: guard(-24, 12), farArm: reach(2, v(33, 40, 34), -73, -60) },
+        { dip: -3, lean: 7, stretch: 2, tilt: 2, head: -4, ...legs(4), mouth: 'grit', nearArm: fend(-22, 14), farArm: palm(v(48, 54, 48), push < 0 ? -30 : -44, 4) },
         { dip: 1, lean: 9, tilt: 5, near: [-18, 2, 34], far: [17, 7, 10], nearArm: fend(-19, 17), farArm: palm(v(48, 54, 48), -16, 34) },
         { dip: 12, lean: v(10, 14, 9), near: [-22, 0, 0], far: [22, 0, 0], nearArm: fend(-15, 20), farArm: { to: [23, 15], hand: 'open', bend: [1, 0.6] } },
       ];

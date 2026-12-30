@@ -21,6 +21,7 @@ export interface Ask {
   ball: boolean;
   reach: NonNullable<FootPicture['reach']>;
   push: -1 | 0 | 1;
+  manner: 0 | 1 | 2;
   flat: boolean;
   /** Shoulder width, and how high his hips stand. */
   w: number;
@@ -58,7 +59,7 @@ export function ask(s: Shape, p: FootPicture): Ask {
   const tucked = tuck(s, view);
   const own = back ? behind : over;
   return {
-    s, view, back, v, tall, from, tucked, clear: view === 'side' ? { slack: 0.59 } : {}, w: s.shoulder, ball: p.ball, reach: p.reach ?? 'chest', push: p.push ?? 0, flat: !!p.flat,
+    s, view, back, v, tall, from, tucked, clear: view === 'side' ? { slack: 0.59 } : {}, w: s.shoulder, ball: p.ball, reach: p.reach ?? 'chest', push: p.push ?? 0, manner: p.manner ?? 0, flat: !!p.flat,
     hang: { nearArm: { to: [-out, 31], hand: 'fist', half: 16.6 }, farArm: { to: [out + 3, 32], hand: 'fist', layer: 'behind', half: 17 } },
     fists: (near, far) => ({ nearArm: { to: near, hand: 'fist', ...own }, farArm: { to: far, hand: 'fist' } }),
     palms: (x, y, gap = 9) => ({

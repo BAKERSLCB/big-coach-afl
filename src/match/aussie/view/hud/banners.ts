@@ -76,11 +76,12 @@ export class BannerStrip {
     parent.append(this.root);
   }
   relayout(l: AussieLayout): void {
-    // Along the foot, between the map and the board's button.
+    // Along the foot, between the map and the board's button; upright there is no between, so over the pair of them.
     const left = l.map.x + l.map.w + 8;
-    this.root.style.left = `${left}px`;
-    this.root.style.bottom = `${l.vp.h - l.map.y - l.map.h}px`;
-    this.root.style.maxWidth = `${l.boardButton.x - 8 - left}px`;
+    const up = l.orientation === 'portrait';
+    this.root.style.left = `${up ? l.map.x : left}px`;
+    this.root.style.bottom = `${l.vp.h - l.map.y - (up ? -8 : l.map.h)}px`;
+    this.root.style.maxWidth = `${up ? l.clear.w - 16 : l.boardButton.x - 8 - left}px`;
   }
   /** `busy`: there is something else over the foot of the ground. */
   sync(events: readonly AussieEvent[], time: number, speed: number, busy: boolean): void {

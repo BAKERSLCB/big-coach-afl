@@ -4,8 +4,8 @@
 // Frames between keys turn the limbs round their joints, so nothing shrinks half way.
 //
 // Units are drawing texels, four to a world pixel; y down; he faces right. Hips stand about 48 up, the
-// collar 41 above them and the middle of the skull 25 above that. The gridiron lab's rig, with longer
-// legs for a two-metre ruck, bent ones for a crumber, and flags for the men in white coats.
+// collar 41 above them and the middle of the skull 25 above that. Legs are long
+// for a two-metre ruck and bent for a crumber, and a hand can hold a flag for the men in white coats.
 import type { MatchMouth, ReactionEyes } from '../../../../../labs/art/chibi/emotion';
 import { sum, type P } from '../../../../../labs/art/chibi/ink';
 import type { Leg } from '../../../../../labs/art/chibi/limbs';

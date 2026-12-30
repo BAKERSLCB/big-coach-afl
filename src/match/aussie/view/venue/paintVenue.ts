@@ -4,7 +4,7 @@
 // page still answering. The clubs and the weather are all it is told: the same fixture is the same picture.
 import { PixelBuffer } from '../../../../art/pixel';
 import type { Chunk, PaintedVenue, VenueOptions } from '../contracts';
-import { GROUND, type Rect } from '../layout';
+import { BEHIND_POST_H, GOAL_POST_H, GROUND, type Rect } from '../layout';
 import { VenueCanvas } from './canvas';
 import { carShade, paintCar } from './cars';
 import { paintFence } from './fence';
@@ -90,7 +90,7 @@ export function* venueJobs(o: VenueOptions): Generator<void, PaintedVenue> {
 
   // Where the sun does not get.
   const mask = new ShadeMask(GROUND, lookOf(weather).sun);
-  for (const p of POSTS) mask.pole(p.x, p.y, p.tall ? 118 : 76, 3);
+  for (const p of POSTS) mask.pole(p.x, p.y, p.tall ? GOAL_POST_H : BEHIND_POST_H, 3);
   standShade(mask); roomsShade(mask); fixtureShade(mask); boardShade(mask);
   for (const c of [...far, ...near, ...road]) carShade(mask, c);
   for (const p of people) if (p.legs === 'stand') { if (lookOf(weather).sun) mask.pole(p.at.x, p.at.y, 34, 5); else mask.blob(p.at.x, p.at.y, 7, 3); }

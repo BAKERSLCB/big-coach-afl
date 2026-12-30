@@ -3,8 +3,9 @@
 // man can run round behind one and in front of the next. Two texels to a world pixel, like the men. Pure.
 import { mix, PixelBuffer, shade } from '../../../../art/pixel';
 import type { Chunk, ClubPaint } from '../contracts';
+import { BEHIND_POST_H, GOAL_POST_H } from '../layout';
 import { depthOf, toWorld } from '../project';
-import { BEHIND_POST_H, GOAL_POST_H, POSTS } from './plan';
+import { POSTS } from './plan';
 
 /** Texels to a world pixel. */
 export const FINE = 2;

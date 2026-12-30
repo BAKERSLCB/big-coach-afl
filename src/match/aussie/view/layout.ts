@@ -28,6 +28,9 @@ export const SET_VIEW = { w: 520, h: 240 } as const;
 /** A man standing, soles to crown, and half the room he takes sideways, world px. */
 export const FIGURE_PX = 37;
 export const FIGURE_HALF = 13;
+/** The posts, soles to top, world px: the big pair and the ones outside them. */
+export const GOAL_POST_H = 118;
+export const BEHIND_POST_H = 76;
 /** The world the venue paints and the camera may show, world px. The oval is x -521 to 762, y 119 to 761. */
 export const GROUND: Rect = { x: -800, y: -40, w: 1840, h: 920 };
 

@@ -1,7 +1,8 @@
 // src/match/aussie/view/art/footballer/picture.ts — what one drawn frame of a footballer (or an umpire)
 // shows: his action, the frame of it, which way he is turned and whether the ball is in his hands. The
 // stage chooses it from the snapshot (anim.ts), the store keys on it and the pose is built from it.
-// Every field that changes a pixel is in `pictureKey` (frames.ts). The lead owns this file.
+// Every field that changes a pixel is in `pictureKey` (frames.ts). A picture is painted on 256 by 240
+// texels and shown at half that, 128 by 120 (FRAME_W, FRAME_H). The lead owns this file.
 
 /** Toward the camera (three-quarter), in profile, and away from it (three-quarter). */
 export type View = 'front' | 'side' | 'back';
@@ -27,7 +28,11 @@ export type FootAnim =
   // The good bit.
   | 'cheer' | 'plane' | 'pump' | 'mob'
   // Umpires.
-  | 'whistle' | 'bounceDown' | 'throwUp' | 'markSignal' | 'goalSignal' | 'behindSignal' | 'flags' | 'oneFlag';
+  | 'whistle' | 'bounceDown' | 'throwUp' | 'markSignal' | 'goalSignal' | 'behindSignal' | 'flags' | 'oneFlag'
+  // The boundary umpire, back to the play, swinging it up and over his head; and both arms out level for one out on the full.
+  | 'throwIn' | 'fullSignal'
+  // A man with a set shot, the ball under his arm, pulling his socks up.
+  | 'socks';
 
 export interface FootPicture {
   anim: FootAnim;
@@ -42,8 +47,10 @@ export interface FootPicture {
   tired: 0 | 1;
   /** Where the ball meets him on `receive` and `fumble`. */
   reach?: 'high' | 'chest' | 'low';
-  /** `bodyUp`: winning the shove, level, or losing it. */
+  /** `bodyUp`: winning the shove, level, or losing it. `ruck`: 1 he gets there, -1 he is beaten to it. */
   push?: -1 | 0 | 1;
+  /** A man's own way of doing it: `ruck` only. */
+  manner?: 0 | 1 | 2;
   blink?: boolean;
   /** `down` and `getUp` from flat on his back. Left out, from his front. */
   flat?: true;
@@ -61,6 +68,7 @@ export const FRAMES: Readonly<Record<FootAnim, number>> = {
   onMark: 4,
   cheer: 8, plane: 12, pump: 8, mob: 8,
   whistle: 3, bounceDown: 8, throwUp: 6, markSignal: 4, goalSignal: 6, behindSignal: 4, flags: 8, oneFlag: 8,
+  throwIn: 9, fullSignal: 4, socks: 8,
 };
 export const LOOPS: ReadonlySet<FootAnim> = new Set<FootAnim>([
   'idle', 'spent', 'crouch', 'run', 'jog', 'walk', 'carry', 'runUp', 'backpedal', 'lookBack', 'sight', 'bodyUp', 'dragging', 'dragged', 'onMark', 'cheer', 'plane', 'mob', 'flags', 'oneFlag',
@@ -72,14 +80,14 @@ export const LOOPS: ReadonlySet<FootAnim> = new Set<FootAnim>([
  */
 export const MOMENT: Readonly<Partial<Record<FootAnim, number>>> = {
   dropPunt: 5, snap: 4, handball: 3, scoop: 3, receive: 3, chestMark: 3, overheadMark: 4, specky: 5, fumble: 2,
-  ridden: 3, fly: 3, spoil: 3, ruck: 6, tackle: 3, tackled: 3, bringDown: 3, bounceDown: 4, throwUp: 3,
+  ridden: 3, fly: 3, spoil: 3, ruck: 6, tackle: 3, tackled: 3, bringDown: 3, bounceDown: 4, throwUp: 3, throwIn: 4,
 };
 /**
  * The first frame with the ball gone from his picture (none: he keeps it). A drop punt leaves the
  * hands at frame 3 and is still painted here, falling, until the boot meets it: there is only ever
  * one ball on screen.
  */
-export const RELEASED: Readonly<Partial<Record<FootAnim, number>>> = { dropPunt: 5, snap: 4, handball: 3, fumble: 2, tackled: 3, bounceDown: 4, throwUp: 3 };
+export const RELEASED: Readonly<Partial<Record<FootAnim, number>>> = { dropPunt: 5, snap: 4, handball: 3, fumble: 2, tackled: 3, bounceDown: 4, throwUp: 3, throwIn: 4 };
 /** The first frame with the ball in his picture. */
 export const GATHERED: Readonly<Partial<Record<FootAnim, number>>> = { scoop: 3, receive: 3, chestMark: 3, overheadMark: 4, specky: 5 };
 
