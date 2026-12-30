@@ -7,18 +7,18 @@ const sum = (t: Record<string, number>): number => Object.values(t).reduce((n, v
 const at = (metres: number, wide = 0) => ({ x: 100 - metres, y: 38 + wide });
 
 describe('contest tables', () => {
-  it('is the tuning reference for an even mark once A3 turns the free kick row on', () => {
-    const undo = applyAussie({ 'mark.free': 7 });
-    try {
-      const t = markTable({ edge: 0 });
-      for (const [k, v] of Object.entries({ attacker: 26, defender: 13, spoil: 45, drop: 9, free: 7 })) expect(t[k as keyof typeof t]).toBeCloseTo(v, 9);
-    } finally { undo(); }
+  it('is the tuning reference for an even mark, free kick row and all', () => {
+    const t = markTable({ edge: 0 });
+    for (const [k, v] of Object.entries({ attacker: 26, defender: 13, spoil: 45, drop: 9, free: 7 })) expect(t[k as keyof typeof t]).toBeCloseTo(v, 9);
   });
 
-  it('shares the missing free kick row out in proportion until then', () => {
-    const t = markTable({ edge: 0 });
-    expect(sum(t)).toBeCloseTo(100, 9);
-    expect(t.attacker / t.defender).toBeCloseTo(26 / 13, 9);
+  it('shares a row that is turned off out in proportion', () => {
+    const undo = applyAussie({ 'mark.free': 0 });
+    try {
+      const t = markTable({ edge: 0 });
+      expect([sum(t), t.free]).toEqual([expect.closeTo(100, 9), 0]);
+      expect(t.attacker / t.defender).toBeCloseTo(26 / 13, 9);
+    } finally { undo(); }
   });
 
   it('moves one point for two of Aerial, stops at ten, and takes it from the other man', () => {
@@ -52,7 +52,6 @@ describe('contest tables', () => {
     const n = { attacker: 0, defender: 0, spoil: 0, drop: 0, free: 0 };
     for (let i = 0; i < 20000; i++) n[draw(t, rng)]++;
     for (const k of Object.keys(n) as (keyof typeof n)[]) expect(Math.abs(n[k] / 200 - t[k])).toBeLessThan(1.2);
-    expect(n.free).toBe(0);
   });
 });
 
@@ -85,9 +84,9 @@ describe('kicks, taps and shots', () => {
     expect([8, 15, 28].map((m) => kickOnTarget(m, 60, false))).toEqual([90, 76, 60]);
     expect(kickOnTarget(15, 70, true)).toBeCloseTo(76 - 15 + 4, 9);
     expect(handballReaches(5, 60, false)).toBe(92);
-    expect(handballReaches(9, 60, true)).toBe(63);
+    expect(handballReaches(9, 60, true)).toBe(67);
     expect([ruckWins(0), ruckWins(20), ruckWins(200), ruckWins(-200)]).toEqual([50, 60, 75, 25]);
-    expect([8, 15, 25, 35].map((m) => shotChance(at(m), 'home', 60, 'set', 1))).toEqual([92, 87, 73, 42]);
+    expect([8, 15, 25, 35].map((m) => shotChance(at(m), 'home', 60, 'set', 1))).toEqual([92, 87, 77, 47]);
   });
   it('takes off up to twenty-four for angle, seven on the run and fourteen for a snap', () => {
     expect(shotChance(at(0, 18), 'home', 60, 'set', 1)).toBeCloseTo(87 - 24, 9);

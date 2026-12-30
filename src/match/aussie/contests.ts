@@ -122,10 +122,20 @@ export function shotChance(at: Vec, side: Side, kicking: number, kind: ShotKind,
   return pct(base - wide * s.angle - (kind === 'run' ? s.onRun : kind === 'snap' ? s.snap : 0) + (kicking - AUSSIE.stat.baseline) * s.perKicking);
 }
 
-/** §5.4: he has not got it away. How often it is locked up under them and has to be thrown up, %, with `others` right there on top of it. */
-export const lockedUp = (others: number): number => pct(AUSSIE.tackle.trap + others * AUSSIE.tackle.trapEach);
-/** §5.4's first two rows, %: he gets it away before he is wrapped up. */
-export function getsItAway(ground: number, pressure: number): number {
+export type TackleResult = 'away' | 'spill' | 'holding' | 'ballUp' | 'broken';
+export interface TackleContest {
+  /** Ground ball of the man with it, less Pressure of the man on him. */
+  edge: number;
+  /** He has had a clear chance to be rid of it. */
+  prior: boolean;
+  /** He ran with it and has been caught from behind. */
+  runDown?: boolean;
+}
+/** §5.4. The skill moves how often he gets it away and the rest make room for it. With no chance to be rid of it nobody can be holding it: that share is a ball-up. */
+export function tackleTable(c: TackleContest): Table<TackleResult> {
   const t = AUSSIE.tackle;
-  return pct((t.away / (t.away + t.spill)) * 100 + capped((ground - pressure) * t.perPoint, t.most));
+  const even = normal<TackleResult>({ away: t.away, spill: t.spill, holding: t.holding, ballUp: t.ballUp, broken: t.miss });
+  const skilled = shift<TackleResult>(even, 'away', capped(c.edge * t.perPoint, t.most));
+  if (!c.prior) return transfer<TackleResult>(skilled, 'holding', 'ballUp', skilled.holding);
+  return c.runDown ? shift<TackleResult>(skilled, 'holding', t.runDown) : skilled;
 }

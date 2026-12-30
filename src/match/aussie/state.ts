@@ -7,7 +7,7 @@ import type { Vec } from '../core/vec';
 import type { ShotKind } from './contests';
 import type { Ends, Side } from './ground';
 import type { Ratings, TeamSheet } from './sheets';
-import type { Act, AussieEvent, CallView, DeadReason, FlightKind, Line } from './snapshot';
+import type { Act, AussieEvent, CallView, DeadReason, FlightKind, Foul, Line } from './snapshot';
 
 export interface Man {
   id: number;
@@ -45,6 +45,8 @@ export type Ball =
       result: 'goal' | 'behind' | 'short' | 'wide' | null;
       /** He had led for it. */
       led?: boolean;
+      /** Put over his own line on purpose: with a man on him, or with nobody near enough to excuse it. */
+      rushed?: 'forced' | 'deliberate';
     }
   | { kind: 'loose'; at: Vec };
 
@@ -64,18 +66,19 @@ export type Phase =
  * How the ball comes back once it is dead. `throw-in`: over the umpire's head from `from` to the rucks at
  * `at`, `way` being straight in from the line. `ball-up`: thrown up between them where it was locked up, `way`
  * being toward the middle of the ground. `kick-in`: by `by`, from `at` in his own goal square; and
- * `free`, the same from the line, when it was kicked out on the full.
+ * `free`, the same from wherever a free kick was paid.
  */
 export type Restart =
   | { kind: 'bounce' }
   | ThrownUp
   | GivenTo<'kick-in'>
-  | GivenTo<'free'>;
+  | FreeKick;
 
+export type FreeKick = GivenTo<'free'>;
 /** Between the two rucks, wherever it is; or to one man. */
 interface Between<K> { kind: K; from: Vec; at: Vec; way: Vec }
 export type ThrownUp = Between<'throw-in'> | Between<'ball-up'>;
-interface GivenTo<K> { kind: K; side: Side; by: number; from: Vec; at: Vec; /** Who kicked it out. */ off: number | null }
+interface GivenTo<K> { kind: K; side: Side; by: number; from: Vec; at: Vec; /** Who gave it away. */ off: number | null; /** What for. */ foul?: Foul }
 
 /** Who has what to do with a ball in the air, named as it is kicked: no more than three go up and two wait at their feet. */
 export interface Pack { t0: number; up: number[]; crumbs: { man: number; front: boolean }[] }
@@ -95,14 +98,18 @@ export interface Carry {
   windup: Windup | null;
   /** Metres carried when he last bounced it. */
   bounced: number;
+  /** He has run far enough to have to bounce it, and whether he is going to; null until then. */
+  hugs: boolean | null;
   /** No tackling him before this tick. */
   safe: number;
+  /** From this tick on he has had his chance to be rid of it: prior opportunity. */
+  chance: number;
   /** The man running past for the handball, and which side of him he goes. */
   outlet: number | null;
   side: 1 | -1;
 }
 /** `at`: a kick to a place, for him to get to. */
-export interface Windup { kind: 'kick' | 'snap' | 'handball'; release: number; target: number | null; at: Vec | null; shot: ShotKind | null; pressured: boolean }
+export interface Windup { kind: 'kick' | 'snap' | 'handball'; release: number; target: number | null; at: Vec | null; shot: ShotKind | null; pressured: boolean; /** Over his own line with it (O5). */ rushed?: 'forced' | 'deliberate' }
 
 /**
  * A ball coming down with men under it, settled `contest.lead` seconds before it lands. The men in it
@@ -113,7 +120,9 @@ export interface Contest {
   at: Vec;
   lands: number;
   men: number[];
-  outcome: 'mark' | 'gather' | 'spoil' | 'drop' | 'tap';
+  outcome: 'mark' | 'gather' | 'spoil' | 'drop' | 'tap' | 'foul';
+  /** `foul`: what for. The winner is whose free it is. */
+  foul?: Foul;
   winner: number | null;
   loser: number | null;
   contested: boolean;
@@ -128,7 +137,7 @@ export interface Contest {
 /** He is going for him, and gets there at `hit`. `from`: when he started. */
 export interface Lunge { carrier: number; tackler: number; from: number; hit: number }
 /** Two men in a tackle: how it ends was settled when he got hold of him, and shows at `until`. */
-export interface Wrap { carrier: number; tackler: number; until: number; to: number | null; /** It is locked up under them and is not coming out: the umpire will want it back. */ trapped: boolean }
+export interface Wrap { carrier: number; tackler: number; until: number; to: number | null; /** It is locked up under them and is not coming out: the umpire will want it back. */ trapped: boolean; /** A free kick is what comes of it: against him for holding the ball, or his. */ foul: Foul | null; ranDown: boolean }
 
 export interface AussieState {
   tick: number;
@@ -171,6 +180,8 @@ export interface AussieState {
   left: number;
   running: boolean;
   siren: boolean;
+  /** It went between the whistle for a free kick and the man getting the ball: he still has his kick to come. */
+  owed: boolean;
   /** The tick the match was all over, for the few seconds before they go in. */
   overAt: number | null;
   pending: Record<Side, readonly [number, number] | null>;

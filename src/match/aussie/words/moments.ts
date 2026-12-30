@@ -179,7 +179,7 @@ function behindOf(e: AussieEvent, s: Scene, base: Fill): Moment {
   const them = otherSide(side);
   if (got.was[side] === got.was[them] && s.book.scores.length > 1) return say('behind:lead', 3, base);
   if (got.now[side] === got.now[them]) return say('behind:level', 3, base);
-  if (e.man === null) return say('behind:rushed', 2, base);
+  if (e.man === null) return say(e.rushed ? 'behind:conceded' : 'behind:rushed', 2, base);
   if (e.post) return say('behind:post', 3, base);
   const miss = missOf(e.at);
   return miss === 'plain' ? say('behind', 3, base) : say([`behind:${miss}`], 3, base);
@@ -273,7 +273,8 @@ export function callOf(e: AussieEvent, s: Scene): Moment | null {
     case 'spoil': return say('spoil', 2, base);
     case 'drop': return say(e.other !== null ? 'drop' : e.late ? 'drop:late' : 'drop:alone', 2, base);
     // Got away: the handball on the same tick says so.
-    case 'tackle': return e.away ? null : say(e.trapped ? 'tackle:held' : 'tackle:spill', 2, base);
+    // … and for holding the ball, so does the whistle.
+    case 'tackle': return e.away || e.foul ? null : say(e.trapped ? 'tackle:held' : 'tackle:spill', 2, base);
     case 'rebound': return say('rebound', 2, base, { keep: 1.6 });
     case 'set-shot': return lineUp(e, s, base);
     case 'shot': {
@@ -297,6 +298,7 @@ export function callOf(e: AussieEvent, s: Scene): Moment | null {
     case 'quarter-end': return say(!book.leader ? 'quarter-end:level' : BREAKS[breakName(book.quarter, AUSSIE.match.quarters)] ?? 'quarter-end', 3, { ...base, ...sideFill(s, null) });
     case 'throw-in': case 'ball-up': return say(e.kind, 1, base);
     case 'kick-in': return say('kick-in', 1, base);
+    case 'foul': return say(some(`foul:${e.foul!}`, e.ranDown && 'foul:run-down'), 3, base);
     case 'free': return say(last?.kind === 'out' ? 'free:full' : 'free', 1, base);
   }
 }

@@ -1,5 +1,5 @@
 // src/match/aussie/view/hud/popups.ts — the words over the ground. A goal, a point and a big grab get the
-// full treatment; a ball cut off, a goal saved and a mark taken in traffic near goal get a tag over the man;
+// full treatment, and a free kick is named as it is paid; a ball cut off, a goal saved and a mark taken in traffic near goal get a tag over the man;
 // everything else is on the grass for anybody to see. Pure: the event log and the time the picture has
 // reached, in; what is up, out. So a seek, a pause and a replay show the same words, and nothing is said
 // before the picture gets there.
@@ -7,13 +7,14 @@ import { TICK_S } from '../../../core/engine';
 import type { Vec } from '../../../core/vec';
 import { el } from '../../../../ui/dom';
 import { breakName } from '../../clock';
+import { FOUL_NAME } from '../../fouls';
 import { saidMetres, type Side } from '../../ground';
 import { AUSSIE } from '../../knobs';
 import { points, type AussieEvent, type Line, type ManView } from '../../snapshot';
 import type { HudFrame } from '../contracts';
 import { FIGURE_HALF, FIGURE_PX, type AussieLayout, type Rect } from '../layout';
 import { LOOK } from '../shotSeat';
-import { onPage, put, sheetOf, some, ticksIn, wear, type Teams } from './host';
+import { nameOf, onPage, put, sheetOf, some, ticksIn, wear, type Teams } from './host';
 
 export interface Popup {
   text: string;
@@ -40,7 +41,7 @@ export interface Popup {
 
 /** Ticks after a catch before anybody says so. */
 const BEAT = 3;
-const HOLD = { goal: 1.95, grab: 1.7, word: 1.3, tag: 1.4 } as const;
+const HOLD = { goal: 1.95, grab: 1.7, foul: 1.7, word: 1.3, tag: 1.4 } as const;
 /** A tag waits its turn: seconds since the last of anything. */
 const TAG_GAP_S = 15;
 /** Metres: the goal posts, and a man with another on his shoulders. */
@@ -63,7 +64,9 @@ export function popupFor(e: AussieEvent, was: Before, teams: Teams, mine: Side |
       const how = !s ? '' : s.how === 'set' ? `, set shot from ${from}` : s.how === 'snap' ? `, snap from ${from}` : `, on the run from ${from}`;
       return up('Goal!', 'slam', HOLD.goal, { sub: who ? who + how : e.side ? teams[e.side].name : '', tall: POSTS, tick: e.tick + 1, ...(e.man !== null && { star: s?.at ?? e.at }) });
     }
-    case 'behind': return up(e.post ? 'Hit the post!' : 'Behind', 'word', HOLD.word, { sub: who ? `${p!.name}, one point` : 'Rushed through', tall: POSTS, tick: e.tick + 1 });
+    // Whose it is comes with what for: that is the whole of what anybody wants to know.
+    case 'foul': return up(`${FOUL_NAME[e.foul!]}!`, 'word', HOLD.foul, { sub: who ? `Free kick, ${who}` : 'Free kick', tick: e.tick + 1 });
+    case 'behind': return e.rushed ? up('Rushed behind', 'word', HOLD.word, { sub: `${nameOf(teams, e.other)} gives up the point`, tall: POSTS, tick: e.tick + 1 }) : up(e.post ? 'Hit the post!' : 'Behind', 'word', HOLD.word, { sub: who ? `${p!.name}, one point` : 'Rushed through', tall: POSTS, tick: e.tick + 1 });
     case 'mark': {
       const forward = was.kick?.inside50 === true && was.kick.side === e.side;
       if (e.grab) return up('Big grab!', 'slam', HOLD.grab, { sub: who });

@@ -9,6 +9,7 @@ import { boardOf, previewCall, previewSwap, type CallPreview, type SwapPreview }
 import { breakOver, lastSiren } from '../clock';
 import type { Side } from '../ground';
 import { addInput, parseSwaps, swapProblem, swapsText, type SwapInput } from '../inputs';
+import { RETIRED } from '../knobs';
 import { DEFAULT_AWAY, DEFAULT_HOME, type TeamSheet } from '../sheets';
 import { AussieSim } from '../sim';
 import type { AussieSnapshot, CallKind } from '../snapshot';
@@ -36,7 +37,9 @@ export const FIRST_MATCH = 583;
 
 type Extras = Pick<AussieLabParams, 'swaps' | 'knobs' | 'sky'>;
 function extras(swaps: string | null, knobs: string | null, sky: string | null): Extras {
-  const k = parseKnobs(knobs);
+  // A link from before the tackle was one table has names in it that are gone. The rest of it still opens.
+  const live = Object.entries(parseKnobs(knobs) ?? {}).filter(([name]) => !RETIRED.has(name));
+  const k = live.length ? Object.fromEntries(live) : undefined;
   const w = SKIES.find((x) => x === sky && x !== 'fine');
   return { swaps: parseSwaps(swaps), ...(k && { knobs: k }), ...(w && { sky: w }) };
 }

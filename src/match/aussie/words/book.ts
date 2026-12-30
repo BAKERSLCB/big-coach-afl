@@ -418,7 +418,7 @@ export const lengthOf = ({ clock }: AussieSnapshot): number | null => (clock ? m
 /** The ball is on its way back in. */
 const RESTARTS: ReadonlySet<string> = new Set(['passage', 'throw-in', 'ball-up', 'kick-in', 'free', 'quarter-start']);
 /** The ball is dead. */
-export const DEAD: ReadonlySet<string> = new Set(['goal', 'behind', 'out', 'end', 'quarter-end']);
+export const DEAD: ReadonlySet<string> = new Set(['goal', 'behind', 'out', 'foul', 'end', 'quarter-end']);
 
 /** How a behind missed, from where it crossed the line. */
 export function missOf(at: Vec): 'close' | 'wide' | 'plain' {

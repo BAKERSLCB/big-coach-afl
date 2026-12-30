@@ -57,6 +57,8 @@ const JUMPS: Readonly<Record<string, readonly [when: (s: AussieSnapshot) => bool
   'Next bounce': [said('bounce'), 20],
   'Throw-in': [said('throw-in'), 50],
   'Kick-in': [said('kick-in'), 30],
+  'Free kick': [said('foul'), 40],
+  'Holding the ball': [said('foul', (e) => e.foul === 'holding'), 40],
   'On the full': [said('out', (e) => e.full === true), 40],
   'Set shot': [said('set-shot'), 6],
   'Big grab': [said('mark', (e) => e.grab === true), 44],

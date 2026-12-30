@@ -45,7 +45,7 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
       restart: { kind: 'bounce' }, ready: 0, rucks: { home: 4, away: 16 }, spare: { home: null, away: null }, possession: null, reboundFor: null,
       score: { home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } },
       quarter: 1, ends, byQuarter: [{ home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } }],
-      passage: 0, left: ticks(AUSSIE.match.quarter), running: false, siren: false, overAt: null, pending: { home: null, away: null }, calls: { home: null, away: null }, events: [], finished: false,
+      passage: 0, left: ticks(AUSSIE.match.quarter), running: false, siren: false, owed: false, overAt: null, pending: { home: null, away: null }, calls: { home: null, away: null }, events: [], finished: false,
     };
     // Swaps made before the first bounce are the starting board, one after another.
     for (const s of swaps) if (s.tick === 0 && !s.call) {

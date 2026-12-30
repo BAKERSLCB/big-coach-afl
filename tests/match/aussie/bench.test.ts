@@ -46,7 +46,7 @@ describe('the bench', () => {
           expect(chasing(s, 'home')).toBe(true);
           expect(swap.net.yours).toBeGreaterThanOrEqual(2);
           expect(worth(swap.net)).toBeGreaterThanOrEqual(-3);
-        } else expect(worth(swap.net)).toBeGreaterThan(WORTH);
+        } else expect(worth(swap.net)).toBeGreaterThanOrEqual(swap.how === 'set' ? WORTH : WORTH + 1);
         expect(ruckLoss(swap.preview)).toBe(0);
         expect(toGo(s.clock!)).toBeGreaterThanOrEqual(25);
         // It says somebody is being beaten only when it moves him, and the one doing it is worse off for it.

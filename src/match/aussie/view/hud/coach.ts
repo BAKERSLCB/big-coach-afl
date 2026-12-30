@@ -202,9 +202,10 @@ const LEVEL = 1;
 const crossedNow = (h: Previewer & Pick<CoachHost, 'teams'>, c: Bench): boolean => crossed(h.teams[h.side], h.board(h.side), c.ours, c.place);
 /** Two men on each other's magnets, before anything else; then the two who would be worth the most in each other's places, and of two as good, the one the score is asking for. Null when the board is as good as it gets. */
 export function settleSwap(h: Previewer & Pick<CoachHost, 'teams'>, want: Want, said: readonly string[] = []): Bench | null {
-  const every = pairs(h, 'better').filter((c) => fresh(c, said) && worth(c.net) > WORTH);
-  const wrong = every.filter((c) => crossedNow(h, c)).map((c): Bench => ({ ...c, how: 'set' }));
-  const all = wrong.length ? wrong : every;
+  const open = pairs(h, 'better').filter((c) => fresh(c, said));
+  // Two men in each other's jobs is worth saying for a point less: anybody can see it.
+  const wrong = open.filter((c) => worth(c.net) >= WORTH && crossedNow(h, c)).map((c): Bench => ({ ...c, how: 'set' }));
+  const all = wrong.length ? wrong : open.filter((c) => worth(c.net) > WORTH);
   const most = Math.max(...all.map((c) => worth(c.net)));
   return all.filter((c) => worth(c.net) >= most - LEVEL).reduce<Bench | null>((a, c) => (!a || worthTo(c.net, want) > worthTo(a.net, want) ? c : a), null);
 }

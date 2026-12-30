@@ -39,6 +39,8 @@ describe('the picture the sim hands out', () => {
         const at = c.men.filter((id) => far(s.men[id]!.at, c.at) > 2);
         if (at.length) late++;
         const said = s.events.map((e) => e.kind);
+        // The siren has been and gone, and this was the last kick of the quarter coming down short.
+        if (said.includes('quarter-end') || said.includes('end')) continue;
         if (said.length) expect(said, `${c.stageOnly.outcome} at ${s.tick} on ${seed}`).toContain(c.stageOnly.outcome);
         else late++;
       }

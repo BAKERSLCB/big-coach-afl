@@ -59,6 +59,7 @@ export function chipFor(s: AussieSnapshot, teams: Teams, mine: Side | null): Chi
         case 'goal': return chip('Goal', '', { big: true });
         case 'behind': return chip('Behind');
         case 'held': return chip('Ball-up');
+        case 'foul': return chip('Free kick');
         case 'out': return chip(s.restart?.kind === 'free' ? 'Out on the full' : 'Out of bounds');
         default: return chip('');
       }

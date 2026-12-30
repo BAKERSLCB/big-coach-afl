@@ -166,6 +166,8 @@ function eventCues(history: readonly AussieEvent[], k: number, s: AussieSnapshot
     case 'tackle':
       if (e.trapped) add('whistle', 0.9, { delay: whistle.plain });
       return e.away ? undefined : add('fall');
+    // The long one: everybody has to stop for it.
+    case 'foul': return add('whistle', 1);
     case 'out':
       if (e.side === 'home' && triedForGoal(history, k)) add('groan', 0.85);
       return add('whistle');
@@ -298,6 +300,8 @@ function reaction(e: AussieEvent, late: boolean): readonly Shape[] | null {
     case 'spoil': return home ? [noise('roar', 0.36, 0.1, 0.25, 1.1), noise('clap', 0.26, 0.25, 0.5, 1.1, 0.2)] : [noise('ooh', 0.3, 0.08, 0.15, 0.7)];
     case 'drop': return [noise('ooh', home ? 0.45 : 0.25, 0.08, 0.2, 0.8)];
     case 'tackle': return home ? (e.away ? [noise('urge', 0.4, 0.1, 0.2, 0.9)] : [noise('roar', 0.5, 0.12, 0.5, 1.5), noise('clap', 0.3, 0.3, 0.5, 1.2, 0.3)]) : null;
+    // Theirs is a disgrace, and so is anybody who thinks otherwise.
+    case 'foul': return home ? [noise('roar', 0.55, 0.1, 0.5, 1.6), noise('clap', 0.4, 0.4, 0.8, 1.6, 0.3)] : [noise('ooh', 0.5, 0.1, 0.35, 0.9)];
     case 'rebound': return home ? [noise('urge', 0.42, 0.5, 0.6, 1.6), noise('clap', 0.3, 0.4, 0.6, 1.4, 0.2)] : null;
     case 'run-bounce': return home ? [noise('urge', 0.4, 0.3, 0.8, 1.4)] : null;
     case 'bounce': return [noise('urge', 0.24, 0.3, 0.8, 1.8)];

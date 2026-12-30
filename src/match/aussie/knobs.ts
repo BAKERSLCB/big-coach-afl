@@ -19,7 +19,7 @@ export const AUSSIE = {
     /** A break: seconds before they start for the other end, and seconds in all until they are set there. */
     pullUp: 2.4, change: 17 },
   /** From one bounce in the middle to the next goal, and the stops on the way. */
-  passage: { deadPause: 1.8, goalPause: 3.8,
+  passage: { deadPause: 1.3, goalPause: 3.8,
     /** Seconds the scorer's mates are round him before they head back, how many of them, and from how far, metres. */
     party: 3.4, mob: 4, mobFrom: 25,
     /** Metres the other side keeps from the man they are round. */
@@ -47,10 +47,12 @@ export const AUSSIE = {
     switchAcross: 18, switchGain: 14,
   },
   /** §5.1 A handball. */
-  handball: { free: 92, guarded: 78, freeTo: 6, most: 12, pressure: 15, perHandling: 0.4, speed: 13 },
-  /** §5.2 The marking contest. The free kick row is 0 until A3 and its share goes back to the rest. */
+  handball: { free: 92, guarded: 78, freeTo: 6, most: 12, pressure: 11, perHandling: 0.4, speed: 13 },
+  /** §5.2 The marking contest. */
   mark: {
-    attacker: 26, defender: 13, spoil: 45, drop: 9, free: 0,
+    attacker: 26, defender: 13, spoil: 45, drop: 9, free: 7,
+    /** Whose free it is, %: the man in front's. And of those, how many are a push in the back; the rest are his arms, as it always is for the man behind. */
+    freeFront: 70, freeBack: 60,
     reach: 2.2,
     /** Nobody under it, but a man this few metres short: he takes it on the half volley this often, %. */
     stretch: 1.6, halfVolley: 60,
@@ -61,7 +63,7 @@ export const AUSSIE = {
     known: 20,
     extraDefender: 9, extraAttacker: 6,
     spoilLeast: 2.5, spoilMost: 6,
-    setBack: 1.7, playOn: 1.2, playOnClear: 5,
+    setBack: 1.4, playOn: 1.2, playOnClear: 5,
     /** Metres from the kicker the man on the mark stands it. The laws say fifteen in from a full-size ground. */
     stand: 5,
   },
@@ -71,21 +73,29 @@ export const AUSSIE = {
   wind: { kick: 0.3, snap: 0.2, handball: 0.15, /** Share of his running pace while he does it. */ pace: 0.75 },
   /** §5.3 The loose ball. */
   loose: { perMetre: 10, perPoint: 0.5, most: 15, reach: 2, grab: 0.9, extraAttacker: 5, rollMost: 5, /** How much harder a man turns back for a ball he has run past than he starts. */ prop: 1.7 },
-  /** §5.4 Four of the five rows until A3: away in time, spilled, locked up, or broken. */
-  tackle: { away: 40, spill: 22, miss: 12, reach: 1.3,
+  /** §5.4 The five rows, as shares: away in time, spilled, holding the ball, locked up under them, or broken (`miss`). */
+  tackle: { away: 40, spill: 22, holding: 14, ballUp: 12, miss: 12, reach: 1.3,
     /** Seconds from going for him to having him, and how long a man who gets nothing is out of it. */
     notice: 0.2, lunge: 0.9,
-     perPoint: 0.5, most: 15, stun: 0.7, prior: 0.3, safe: 0.3,
+    perPoint: 0.3, most: 10, stun: 0.7, prior: 0.3, safe: 0.4,
+    /** Prior opportunity: this long with it once he can be tackled, seconds. Before that the holding row is a ball-up. */
+    clear: 0.2,
+    /** Points on holding the ball for a man who has carried it this far, metres, and is caught from behind. */
+    runDown: 20, ranFrom: 5,
+    /** How square behind him that is, 0 abreast to 1 dead behind. */
+    behind: 0.3,
+    /** The tackler's own free kicks, %: over the shoulder, and in the back for one who comes from behind. */
+    high: 1.5, back: 3,
     /** Seconds he is held before it comes out, how fast he drags the other man meanwhile, and how long he is down after. */
     holdLeast: 0.5, holdMost: 0.9, drag: 1.4, down: 1.1,
-    /** Not got away, % that is locked up under them and thrown up; more for each other man within `trapNear` metres; and seconds he is held before the umpire has seen enough. */
-    trap: 10, trapEach: 12, trapNear: 3, trapHold: 1.2 },
+    /** Seconds he is held, locked up or with nowhere to go, before the umpire has seen enough. */
+    trapHold: 1.2 },
   /** §5.5 The ruck. */
   ruck: { perPoint: 0.5, most: 25, toHand: 60, up: 1.3, peak: 5, /** Further from the drop than this as it comes down, metres, and he does not get a hand to it. */ late: 1.8 },
   /** §5.6 The shot, % goal straight in front from a set kick. */
   shot: {
-    close: 92, near: 87, far: 73, beyond: 42,
-    closeTo: 12, nearTo: 20, farTo: 31, most: 38,
+    close: 92, near: 87, far: 77, beyond: 47,
+    closeTo: 12, nearTo: 20, farTo: 31, most: 40,
     angle: 24, onRun: 7, snap: 14, perKicking: 0.5,
     behind: 75,
     /** A miss this close outside the post, metres, hit it. */
@@ -138,18 +148,22 @@ export const AUSSIE = {
     tall: 10, marks: 1, since: 90, run: 2,
   },
   /** What the call buttons say (`entryMarks`): of the kicks into the 50 meant for a tall, how many he marks with nobody near him and how many are never a contest, %, as counted on the ground without a call, with Go long and with Extra back; and how often the extra man is in the pack. The sim never reads these. */
-  entry: { alone: 21, missed: 45, longAlone: 27, longMissed: 58, wallAlone: 6, wallMissed: 35, there: 60 },
+  entry: { alone: 19, missed: 45, longAlone: 24, longMissed: 58, wallAlone: 8, wallMissed: 35, there: 57 },
   /** Choosing what to do with the ball. Values are points a possession is worth. */
   choose: {
     think: 1.2, rushed: 0.7, again: 0.5,
+    /** With a man on him nobody is a metronome: this much sooner or later, seconds. */
+    rushedBy: 0.1,
     carryMost: 18, bounceEvery: 9, pressureAt: 3,
-    worthBack: 0.4, worthFront: 5.4,
-    turnover: 0.65, free: 0.8, noise: 0.7,
+    /** He has to have bounced it by here, metres. How often he does not, %: in space, and with a man on him. */
+    bounceBy: 10, forgets: 10, hugs: 50,
+    worthBack: 0.4, worthFront: 6,
+    turnover: 0.55, free: 0.8, noise: 0.7,
     kickLeast: 10.5,
     /** Points off a kick to a man who is covered, outside the 50, and off one that goes backward (twice over inside his own 40 m). */
     pack: 1.6, back: 0.8,
     /** … and off a handball with nobody on him this near his own goals, metres: that is a kick to anybody watching. */
-    homeHand: 1.5, home: 30,
+    homeHand: 0.8, home: 30,
     /** Seconds after a kick lands before it can go back to the man who kicked it. */
     giveBack: 4,
     /** Handballs in a row that have gained less than `chainGain` metres before he has to do something else, and what one more costs, points. */
@@ -159,11 +173,11 @@ export const AUSSIE = {
     /** A kick goes nowhere near an opponent this far in front of his boot, metres, and this far either side of the line. */
     bootClear: 1.9, bootWide: 0.75,
     /** Long down the line when nobody is on: how far, how near the boundary, and what it is worth. */
-    line: 28, lineIn: 9, lineWorth: 0.6,
+    line: 28, lineIn: 9, lineWorth: 0.55,
     /** Points a kick inside 50 gains for each point of Aerial a key forward has over his man. */
     target: 0.08,
     /** What a handball gives up against a kick, in points: it gains no ground. Less with a man on him. */
-    handball: 0.6, handballRushed: 0.45,
+    handball: 0.45, handballRushed: 0.3,
   },
   /** Off the ball (shape.ts). */
   shape: {
@@ -222,12 +236,19 @@ export const AUSSIE = {
   /** Out of bounds: thrown back in over the boundary umpire's head. */
   throwIn: { far: 9, up: 1.3, peak: 5.5, least: 1.4, most: 4, ruckFrom: 26, clear: 9 },
   /** Locked up in a tackle: the umpire throws it up between the two rucks, no nearer than this to the line, metres. */
-  ballUp: { inFrom: 5, up: 1.3, peak: 4.6, least: 1.6, most: 4 },
-  /** Out on the full: taken this far in from the line, metres. */
+  ballUp: { inFrom: 5, /** Seconds from the whistle to the umpire having it back. */ pause: 1, up: 1.3, peak: 4.6, least: 1.2, most: 4 },
+  /** Any free kick, out on the full too: taken no nearer the line than this, metres, and the seconds from the whistle to the ball coming back. */
   freeKick: { inFrom: 1.5, pause: 1.3 },
+  /** O5. A defender this near his own goal line, between the posts, with a man on him: what putting it over himself is worth to him, points. */
+  rush: { within: 8, worth: 0.4,
+    /** With nobody that close but somebody this close, metres, how often he does it anyway, %; and how far out in front the free for it is taken. */
+    nervous: 6, panic: 10, from: 5 },
   /** After a behind. `zone`: metres the other side stands off in front of the man they mind, and `pocket`: off the two short ones. `kick`: the shortest one worth having. */
   kickIn: { kick: 15, steady: 35, wait: 5, out: 3.5, least: 0.6, most: 5, toss: 0.7, look: 1.5, stand: 8, zone: 6, pocket: 20 },
 };
+
+/** Names a link from an earlier slice may still have in it. They do nothing now, and are no reason to leave the rest of its knobs alone. */
+export const RETIRED: ReadonlySet<string> = new Set(['tackle.trap', 'tackle.trapEach', 'tackle.trapNear']);
 
 const registry = knobRegistry(AUSSIE, { hint: 'docs/specs/aussie-rules-tuning.md lists them' });
 export const checkAussie = (over: Overrides): string[] => registry.check(over);

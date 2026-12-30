@@ -40,11 +40,12 @@ const last = (seed: number): AussieSnapshot => ticksOf(seed)[ticksOf(seed).lengt
 beforeAll(() => SEEDS.forEach((seed) => ticksOf(seed)), 30_000);
 
 describe('what goes up over the play', () => {
-  it('is at most forty words in four quarters, with none for a plain mark, tackle or kick', () => {
+  // Forty until A3. A free kick is always named, and there are four or five a match besides the ones out on the full.
+  it('is at most fifty words in four quarters, with none for a plain mark, tackle or kick', () => {
     for (const seed of SEEDS) {
       const events = eventsTo(seed);
       const up = popupsIn(events, Infinity, teams, 'home');
-      expect(up.length, `seed ${seed}`).toBeLessThanOrEqual(40);
+      expect(up.length, `seed ${seed}`).toBeLessThanOrEqual(50);
       for (const p of up) expect(p.text).not.toMatch(/^(mark|tackle|kick|handball)/i);
       expect(up.filter((p) => p.text === 'Goal!')).toHaveLength(events.filter((e) => e.kind === 'goal').length);
     }
@@ -196,7 +197,9 @@ describe('the three calls', () => {
     for (const kind of ['long', 'extra'] as const) {
       const real = lab(1).previewCall(kind);
       const slip = priceOf(real, name);
-      if (real.end) for (const n of [real.end.before, real.end.after]) if (kind === 'long' || real.end.after < real.end.before) expect(`${slip.buys} ${slip.costs}`).toContain(`${n}%`);
+      // A point either way is no change, and it says the one number.
+      const said = real.end && (Math.abs(real.end.before - real.end.after) <= 1 ? [real.end.after] : [real.end.before, real.end.after]);
+      if (real.end) for (const n of said!) if (kind === 'long' || real.end.after < real.end.before) expect(`${slip.buys} ${slip.costs}`).toContain(`${n}%`);
     }
   });
 
