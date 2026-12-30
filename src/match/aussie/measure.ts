@@ -6,6 +6,7 @@ import { dist, type Vec } from '../core/vec';
 import { otherSide, upfield, type Side } from './ground';
 import { ballSpot, opponentOf, space } from './jobs';
 import { bigTarget, extraBack } from './calls';
+import { toGo } from './clock';
 import { AUSSIE } from './knobs';
 import { AussieSim } from './sim';
 import type { SwapInput } from './inputs';
@@ -288,7 +289,7 @@ export function readEntries(home: TeamSheet, away: TeamSheet, seeds: readonly nu
       sim.step();
       for (const e of st.events) {
         if (e.kind === 'mark' && e.man === up?.man) marked++;
-        if (e.kind === 'mark' || e.kind === 'gather' || e.kind === 'out') up = null;
+        if (e.kind === 'mark' || e.kind === 'gather' || e.kind === 'out' || e.kind === 'quarter-end') up = null;
         if (e.kind !== 'kick') continue;
         up = e.inside50 && e.side === of && e.other === best && st.ball.kind === 'flight' ? { man: best, lands: st.ball.t0 + st.ball.ticks } : null;
         if (up) kicks++;
@@ -303,7 +304,7 @@ export function readEntries(home: TeamSheet, away: TeamSheet, seeds: readonly nu
   return { kicks, marked: (100 * marked) / Math.max(1, kicks), there: (100 * there) / Math.max(1, kicks) };
 }
 
-/** When a coach would make a call: his lead between the two, and no more than this long to go, seconds. */
+/** When a coach would make a call: his lead between the two, and no more than this long to the last siren, seconds. */
 export interface Moment { least: number; most: number; left: number }
 /**
  * A call against none on the same seeds, in points and in matches won (a draw is half of one), %. With no
@@ -319,7 +320,7 @@ export function compareCall(home: TeamSheet, away: TeamSheet, seeds: readonly nu
     let came = false;
     while (!sim.finished) {
       const lead = score()[0] - score()[1];
-      const now = !when || (st.phase.kind === 'play' && st.left * TICK_S <= when.left && lead >= when.least && lead <= when.most);
+      const now = !when || (st.phase.kind === 'play' && toGo({ quarter: st.quarter, quarters: AUSSIE.match.quarters, left: st.left * TICK_S, running: st.running }) <= when.left && lead >= when.least && lead <= when.most);
       came ||= now;
       if (calling && now && !st.calls.home && st.overAt === null) inputs.push({ tick: st.tick, side: 'home', a: 0, b: 0, call });
       sim.step();
