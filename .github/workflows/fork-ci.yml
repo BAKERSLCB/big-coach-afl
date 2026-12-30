@@ -38,3 +38,8 @@ jobs:
           npx vitest run tests/match/aussie tests/match/core tests/forkIdentity.test.ts tests/brand.test.ts
           tests/brandGuard.test.ts tests/brandRename.test.ts tests/iosProject.test.ts tests/core/storageKeys.test.ts
           tests/qa/sportBoundary.test.ts tests/qa/sportNeutral.test.ts
+      # The one-file page in the runner's own Chrome, so there is no browser to fetch.
+      - name: Play the Aussie rules lab in a browser
+        run: npm run smoke:aussie
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome

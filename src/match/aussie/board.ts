@@ -2,19 +2,17 @@
 // to the siren"): swap two men's spots, see what it gains and what it leaves, and have it
 // happen at the next stoppage. The rival is never told of a swap before it happens: the
 // sim's movement and choices read only `spot`, which changes on the commit.
-import { markTable, normal } from './contests';
-import { otherSide, type Side } from './ground';
+import { markTable, normal, ruckWins } from './contests';
+import { TICK_S } from '../core/engine';
+import { dist } from '../core/vec';
+import { ARC, goalOf, otherSide, type Side } from './ground';
+import { AUSSIE } from './knobs';
 import { ON_GROUND, POSITION_NAME, SPOTS, fitAt, ratingsAt, type Footballer, type TeamSheet } from './sheets';
-import type { AussieState, SwapInput } from './state';
+import { swapProblem, type SwapInput } from './inputs';
+import { points, type AussieEvent, type AussieSnapshot, type CallKind } from './snapshot';
+import type { AussieState } from './state';
 
 export const manAt = (st: Pick<AussieState, 'men'>, side: Side, spot: number) => st.men.find((m) => m.side === side && m.spot === spot)!;
-
-/** Why a swap cannot be made, or null when it can. */
-export function swapProblem(a: number, b: number): string | null {
-  const ok = (n: number): boolean => Number.isInteger(n) && n >= 0 && n < ON_GROUND;
-  if (!ok(a) || !ok(b)) return 'Pick two of the twelve on the ground.';
-  return a === b ? 'Pick two different players.' : null;
-}
 
 export function queueSwap(st: AussieState, input: SwapInput): void {
   if (input.cancel) st.pending[input.side] = null;
@@ -30,6 +28,9 @@ export function commitSwaps(st: AussieState): void {
     const [a, b] = pair.map((who) => st.men.find((m) => m.side === side && m.who === who)!) as [AussieState['men'][number], AussieState['men'][number]];
     [a.spot, b.spot] = [b.spot, a.spot];
     for (const m of [a, b]) m.ratings = ratingsAt(st.teams[side].men[m.who]!, SPOTS[m.spot]!.position);
+    // Extra back is a job for whoever is on that magnet.
+    const c = st.calls[side];
+    if (c && (c.man === a.id || c.man === b.id)) c.man = c.man === a.id ? b.id : a.id;
     st.events.push({ kind: 'swap', tick: st.tick, side, man: a.id, other: b.id, at: { ...a.body.pos }, spots: [a.spot, b.spot] });
   }
 }
@@ -50,7 +51,15 @@ export interface MovePreview {
 }
 /** One end of the ground: how often the forward there marks a long ball against his man. */
 export interface EndPreview { forward: string; defender: string; forwardIsOurs: boolean; before: number; after: number }
-export interface SwapPreview { moves: [MovePreview, MovePreview]; ends: EndPreview[]; /** The opponent the best marker walks away from. */ released: string | null }
+/** The middle, when the swap touches it. `taps`: how often our ruck wins the tap, %. `ground`: our three round the circle at a loose ball against theirs, in rating points a man, over (+) or under (−). */
+export interface MiddlePreview { taps: { before: number; after: number }; ground: { before: number; after: number } }
+export interface SwapPreview {
+  moves: [MovePreview, MovePreview]; ends: EndPreview[];
+  /** The opponent the best marker walks away from. */
+  released: string | null;
+  /** What it costs or gains at the bounce; null when neither man is in it. */
+  middle?: MiddlePreview | null;
+}
 
 const marks = (forward: Footballer, fSpot: number, back: Footballer, bSpot: number): number =>
   normal(markTable({ edge: ratingsAt(forward, SPOTS[fSpot]!.position).aerial - ratingsAt(back, SPOTS[bSpot]!.position).aerial })).attacker;
@@ -92,18 +101,105 @@ export function previewSwap(team: TeamSheet, spots: readonly number[], rival: Te
     const us = team.men[after[spot]!]!;
     ends.push({ forward: attack ? us.name : them.name, defender: attack ? them.name : us.name, forwardIsOurs: attack, before: chance(spots), after: chance(after) });
   }
+  const round = SPOTS.flatMap((s, i) => (s.position === 'ruck' || s.position === 'midfielder' ? [i] : []));
+  const rate = (t: TeamSheet, board: readonly number[], spot: number) => ratingsAt(t.men[board[spot]!]!, SPOTS[spot]!.position);
+  const middle = (board: readonly number[]): { taps: number; ground: number } => ({
+    taps: Math.round(ruckWins(rate(team, board, round[0]!).ruck - rate(rival, theirs, round[0]!).ruck)),
+    ground: Math.round(round.reduce((n, i) => n + rate(team, board, i).ground - rate(rival, theirs, i).ground, 0) / round.length),
+  });
+  const [now, then] = [middle(spots), middle(after)];
   const best = team.men[a]!.stats.handling + team.men[a]!.stats.strength >= team.men[b]!.stats.handling + team.men[b]!.stats.strength ? a : b;
   const left = SPOTS[spotOf(best)]!;
   return {
     moves: [move(a, spotOf(b)), move(b, spotOf(a))], ends,
     released: left.position === 'key-defender' || left.position === 'small-defender' ? rival.men[theirs[left.opponent]!]!.name : null,
+    middle: round.includes(spotOf(a)) || round.includes(spotOf(b)) ? { taps: { before: now.taps, after: then.taps }, ground: { before: now.ground, after: then.ground } } : null,
   };
 }
 
+/** Why a call is worth making now: a lead to sit on, our tall has it over his man, or theirs has it over ours and is winning his contests or they have kicked the last few. */
+export type CallWhy = 'lead' | 'mismatch' | 'tall' | 'run';
+/** What a call turns on, for the button to say before it is pressed. */
+export interface CallPreview {
+  kind: CallKind;
+  /** By team sheet place. `long`: the key forward with the most over his man, who they look for first. `extra`: the small forward who drops back. `slow`: nobody. */
+  man: number | null;
+  /** Of the kicks into the 50 meant for one forward, how many he marks, %, as counted on the ground: without the call and with it on. `long`: him. `extra`: their key forward with the most on his man. */
+  end: EndPreview | null;
+  /** The moment is right for it, and why: see `callSuits`. */
+  suits: boolean;
+  why: CallWhy | null;
+}
+/** What `callSuits` goes by. Seconds to the siren; Aerial our best tall and theirs have over the men on them; marks theirs has taken lately; and goals in a row against us. */
+export interface CallMoment { lead: number; left: number; ours: number; theirs: number; marks: number; run: number }
+/** Where each call pays (tuning reference, "The three calls"), and nowhere that it does not. */
+export function callSuits(kind: CallKind, m: CallMoment): CallWhy | null {
+  const s = AUSSIE.suits;
+  if (kind === 'long') return m.ours >= s.edge ? 'mismatch' : null;
+  const ahead = m.lead >= 1 && m.lead <= s.lead;
+  if (kind === 'slow') return ahead && m.left <= s.slow ? 'lead' : null;
+  // Late on it is a lead or nothing: level or behind, a man back wins no more matches, whoever their tall is. And once
+  // Slow it down is lit it is that one: only one can be on, and the counts cannot tell the two apart.
+  if (m.left <= s.extra) return ahead && m.left > s.slow ? 'lead' : null;
+  return m.theirs < s.tall ? null : m.marks >= s.marks ? 'tall' : m.run >= s.run ? 'run' : null;
+}
+/** Goals in a row `side` has let in, and the marks their man has taken inside the 50 in the last `AUSSIE.suits.since` seconds. */
+function lately(events: readonly AussieEvent[], side: Side, man: number, tick: number): { run: number; marks: number } {
+  let run = 0;
+  let marks = 0;
+  for (const e of events) {
+    if (e.kind === 'goal') run = e.side === side ? 0 : run + 1;
+    if (e.kind === 'mark' && e.man === man && tick - e.tick <= AUSSIE.suits.since / TICK_S && dist(e.at, goalOf(otherSide(side))) <= ARC) marks++;
+  }
+  return { run, marks };
+}
+/** `events`: the match so far. Without it only the board, the score and the clock are read. */
+export function previewCall(kind: CallKind, side: Side, teams: Readonly<Record<Side, TeamSheet>>, s: Pick<AussieSnapshot, 'men' | 'score' | 'clock' | 'tick'>, events: readonly AussieEvent[] = []): CallPreview {
+  const rival = otherSide(side);
+  const [us, them] = [teams[side], teams[rival]];
+  const [spots, theirs] = [boardOf(s.men, side), boardOf(s.men, rival)];
+  const aerial = (t: TeamSheet, board: readonly number[], spot: number): number => ratingsAt(t.men[board[spot]!]!, SPOTS[spot]!.position).aerial;
+  const talls = SPOTS.flatMap((x, i) => (x.position === 'key-forward' ? [i] : []));
+  /** The key forward of `t` with the most over the man on him. */
+  const best = (t: TeamSheet, board: readonly number[], o: TeamSheet, on: readonly number[]): { spot: number; edge: number } =>
+    talls.map((spot) => ({ spot, edge: aerial(t, board, spot) - aerial(o, on, SPOTS[spot]!.opponent) })).reduce((a, b) => (b.edge >= a.edge ? b : a));
+  const ours = best(us, spots, them, theirs);
+  const danger = best(them, theirs, us, spots);
+  const pest = s.men.find((m) => m.side === rival && m.spot === danger.spot)!.id;
+  const why = callSuits(kind, { lead: points(s.score[side]) - points(s.score[rival]), left: s.clock?.left ?? Infinity, ours: ours.edge, theirs: danger.edge, ...lately(events, side, pest, s.tick) });
+  const suits = why !== null;
+  if (kind === 'slow') return { kind, man: null, end: null, suits, why };
+  const end = (t: TeamSheet, b: readonly number[], o: TeamSheet, on: readonly number[], { spot, edge }: { spot: number; edge: number }): EndPreview =>
+    ({ forward: t.men[b[spot]!]!.name, defender: o.men[on[SPOTS[spot]!.opponent]!]!.name, forwardIsOurs: t === us, before: entryMarks(edge, null), after: entryMarks(edge, kind) });
+  return kind === 'long'
+    ? { kind, man: spots[ours.spot]!, end: end(us, spots, them, theirs, ours), suits, why }
+    : { kind, man: spots[extraSpot(us, spots)]!, end: end(them, theirs, us, spots, danger), suits, why };
+}
+/**
+ * How often a forward `edge` better in the air than his man marks a kick into the 50 meant for him, %, with a
+ * call on or without. Some of them find him on his own, or miss; the rest are the contest the sim rolls for.
+ */
+export function entryMarks(edge: number, call: Exclude<CallKind, 'slow'> | null): number {
+  const { call: c, entry: n } = AUSSIE;
+  const pack = (extraDefenders: number, tell?: number): number => normal(markTable({ edge, extraDefenders, ...(tell && { tell }) })).attacker;
+  if (call === null) return Math.round(n.alone + (1 - n.missed / 100) * pack(0));
+  if (call === 'long') return Math.round(n.longAlone + (1 - n.longMissed / 100) * pack(c.known, c.tell));
+  // The extra man is not in every one of them.
+  const there = n.there / 100;
+  return Math.round(n.wallAlone + (1 - n.wallMissed / 100) * (there * pack(1 + c.wall) + (1 - there) * pack(0)));
+}
+/** The spot whose man goes back for Extra back: whichever small forward defends better. */
+export function extraSpot(t: TeamSheet, board: readonly number[]): number {
+  const worth = (spot: number): number => {
+    const r = ratingsAt(t.men[board[spot]!]!, 'small-defender');
+    return r.aerial + r.ground;
+  };
+  return SPOTS.flatMap((x, i) => (x.position === 'small-forward' ? [i] : [])).reduce((a, b) => (worth(b) > worth(a) ? b : a));
+}
+
 /** The board as it stands: the man (team sheet place) on each spot. */
-export function boardOf(men: readonly { side: Side; who: number; spot: number }[], side: Side): number[] {
+export function boardOf(men: readonly { side: Side; place: number; spot: number }[], side: Side): number[] {
   const out = new Array<number>(ON_GROUND).fill(0);
-  for (const m of men) if (m.side === side) out[m.spot] = m.who;
+  for (const m of men) if (m.side === side) out[m.spot] = m.place;
   return out;
 }
-export { otherSide };

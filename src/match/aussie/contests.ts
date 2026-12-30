@@ -75,13 +75,19 @@ export interface MarkContest {
   runUp?: number;
   extraAttackers?: number;
   extraDefenders?: number;
+  /** Go long: how many times over what he has on his man counts, when everybody knows it is coming to him. Leave it out for any other kick. */
+  tell?: number;
 }
 /** §5.2. The two competitors trade with each other; bodies in the pack move the attacker's own row. */
 export function markTable(c: MarkContest): Table<MarkResult> {
   const m = AUSSIE.mark;
   let t = normal<MarkResult>({ attacker: m.attacker, defender: m.defender, spoil: m.spoil, drop: m.drop, free: m.free });
   t = shift<MarkResult>(t, 'attacker', (c.extraAttackers ?? 0) * m.extraAttacker - (c.extraDefenders ?? 0) * m.extraDefender);
-  const by = (c.front ?? 0) * m.front + (c.runUp ?? 0) * m.runUp + capped(c.edge * m.perPoint, m.most);
+  const edge = capped(c.edge * m.perPoint, m.most);
+  // The defender has only so many of his own to give up: a man picked out for it takes the rest from what would have spilled.
+  // Picked out for it against a better man, he is read like a book, and what would have spilled is marked by the other side.
+  if (c.tell !== undefined) t = transfer<MarkResult>(shift<MarkResult>(t, 'attacker', edge * (c.tell - 1)), 'spoil', 'defender', Math.max(0, m.known - edge * (c.tell - 1)));
+  const by = (c.front ?? 0) * m.front + (c.runUp ?? 0) * m.runUp + edge;
   return transfer<MarkResult>(t, 'defender', 'attacker', by);
 }
 

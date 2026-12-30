@@ -1,248 +1,237 @@
-// src/match/aussie/lab/boot.ts — `/#aussielab`: ten passages to watch and coach. The address
-// carries the teams, seed, moment and every swap, so a copied link is the same match.
+// src/match/aussie/lab/boot.ts — `/#aussielab` (or the page of its own, page.ts): straight into a match,
+// past the title and the club game. This is where the pieces meet. The runner plays, the scene draws it,
+// and after every frame the HUD, the sound and the lab's buttons are shown the moment the scene has just
+// drawn. main.ts loads it in a chunk of its own, so a player's first load never fetches it.
 import Phaser from 'phaser';
-import { bus } from '../../../core/events';
-import { button, el, ensureStyles, getRoot } from '../../../ui/dom';
-import { guardGameLoop } from '../../../ui/gameLoop';
-import { initLandscapeGuard } from '../../../ui/orientation';
-import { initToasts } from '../../../ui/toasts';
+import { getRoot } from '../../../ui/dom';
 import { densityScaleConfig, trackDensity } from '../../../world/density';
-import { knobsText } from '../../lab/runControl';
-import type { RunSpeed } from '../../core/engine';
-import { AUSSIE, applyAussie, checkAussie } from '../knobs';
-import { TEAMS } from '../sheets';
-import type { Side } from '../ground';
-import { points } from '../state';
-import { Minimap } from '../view/minimap';
-import { Overlay } from '../view/overlay';
-import { AussieScene, SCENE_KEY, type AussieSceneData } from '../view/scene';
-import { lineFor, reportOf, scoreText, stateLine } from '../view/words';
-import { openBoard } from './boardSheet';
+import { applyAussie, checkAussie } from '../knobs';
+import type { AussieSceneApi, AussieSceneData, Called } from '../view/contracts';
+import { Booth, pageSpeaker, warmUp } from '../sound';
+import { holding } from '../view/art/footballer';
+import { Hud } from '../view/hud';
+import { isOver } from '../view/hud/host';
+import { AUSSIE_SCENE_KEY, AussieScene } from '../view/scene';
+import { Commentary, matchReport } from '../words';
+import { FirstDay, metBefore, Sideways } from './cards';
 import { AussieLab, parseAussieHash, type AussieLabParams } from './controller';
-import { ensureAussieStyles } from './styles';
+import { Curtain } from './curtain';
+import { anySeed, Panel, speedAfter, type LabStats } from './panel';
+import { portrait } from './portrait';
 
-const SPEEDS: readonly RunSpeed[] = [0.5, 1, 2];
+/** An arrow key goes this far, ticks. */
+const HOP = 100;
+/** Behind the ground's edge, if anybody ever sees it. */
+const OUTSIDE = '#1c2a1e';
 
-/** `standalone`: the page is only the lab, somewhere its address cannot carry a match (npm run lab:page). */
-export function bootAussieLab(standalone = false): void {
-  const address = (hash: string): void => {
-    if (!standalone) history.replaceState(null, '', hash);
-  };
-  ensureStyles();
-  ensureAussieStyles();
-  document.title = 'Aussie rules lab';
+/** One match on the page, and everything that belongs to it. */
+interface Now {
+  lab: AussieLab;
+  scene: AussieSceneApi;
+  hud: Hud;
+  panel: Panel;
+  words: Commentary;
+  booth: Booth;
+  calls: readonly Called[];
+  called: number;
+}
+
+/** `alone`: a page with nothing else on it, so there is nothing to look after but the match. */
+export function bootAussieLab(alone = false): void {
+  const root = getRoot();
+  if (alone) document.title = 'Aussie rules lab';
+  const curtain = new Curtain(root);
   let game: Phaser.Game | null = null;
-  let blocked = false;
-  let syncLoop: (() => void) | undefined;
-  const block = (on: boolean) => (): void => {
-    blocked = on;
-    syncLoop?.();
-  };
-  initLandscapeGuard({ onBlock: block(true), onUnblock: block(false) });
-  initToasts(getRoot());
-  const notify = (text: string): void => bus.emit('ui:notify', { text, kind: 'info' });
+  let now: Now | null = null;
+  let first: FirstDay | null = null;
   let undoKnobs: (() => void) | null = null;
-  let speed: RunSpeed = 1;
+  /** Somebody has tapped, and browsers let sound start only inside a tap. */
+  let tapped = false;
+  /** One for the page: a match that ends does not take the sound with it. */
+  const speaker = pageSpeaker();
+  const warm = warmUp(speaker);
+  let speed = 1;
+  let fps = 60;
+  /** Stopped for a card, and to go on when it is put away. */
+  let held = false;
+  /** Nobody has said hello yet. */
+  let stranger = !metBefore();
 
-  const start = (params: AussieLabParams, playing: boolean): void => {
+  const sideways = new Sideways(root, () => {
+    // The canvas can have measured the page while it was still turning.
+    requestAnimationFrame(() => game?.scale.refresh());
+  });
+
+  const start = (params: AussieLabParams): void => {
+    const drawerOpen = now?.panel.drawerOpen ?? false;
+    if (now) speed = now.lab.runner.speed;
+    finish();
     undoKnobs?.();
     undoKnobs = null;
-    if (params.knobs) {
-      const bad = checkAussie(params.knobs);
-      if (bad.length) notify(`Knobs ignored: ${bad.join('; ')}`);
-      else undoKnobs = applyAussie(params.knobs);
-    }
-    const lab = new AussieLab(params);
-    const { home, away } = lab.sheets;
-    getRoot().querySelector('.aus-lab')?.remove();
-
-    // The score, the line under it and the map.
-    const cell = (side: Side) => {
-      const t = lab.sheets[side];
-      const goals = el('span');
-      const total = el('b');
-      const swatch = el('i', { class: 'aus-swatch', attrs: { style: `background:${t.colours[0]}` } });
-      const node = el('span', { attrs: { 'aria-label': t.name } }, ...(side === 'home' ? [swatch, t.short, goals, total, '▶'] : ['◀', swatch, t.short, goals, total]));
-      return { node, goals, total };
-    };
-    const cells = { home: cell('home'), away: cell('away') };
-    const of = el('span', { class: 'aus-of' });
-    const line = el('div', { class: 'aus-line' });
-    const map = new Minimap({ home: home.colours[0], away: away.colours[0] });
-    const overlay = new Overlay(lab);
-
-    // The controls.
-    const play = button('Pause', () => {
-      lab.toggle();
-      sync();
+    const bad = params.knobs ? checkAussie(params.knobs) : [];
+    if (params.knobs && !bad.length) undoKnobs = applyAussie(params.knobs);
+    // Not played, so not in the address or a Flag either.
+    const { knobs, ...plain } = params;
+    // From the first bounce even when the address has a tick in it: the picture gets there by having seen all of it, as it would have if it had been watched.
+    const lab = new AussieLab({ ...(bad.length ? plain : params), tick: 0 }, (r) => {
+      // Every tick, on a seek too: what the picture remembers it has to have seen.
+      if (now?.lab.runner === r) now.scene.see();
     });
-    const speeds = SPEEDS.map((s) => button(s === 0.5 ? '½×' : `${s}×`, () => {
-      speed = s;
-      lab.setSpeed(s);
-      sync();
-    }));
-    const waitText = el('span');
-    const wait = el('div', { class: 'aus-wait' }, waitText, button('Cancel', () => {
-      lab.cancel();
-      sync();
-    }));
-    const board = button('Magnet board', () => openSheet(), { class: 'nrl-btn-primary' });
-    const more = button('More', () => openMore());
-    const bar = el('div', { class: 'aus-bar' }, play, ...speeds, el('span', { class: 'aus-gap' }), wait, board, more);
-    const root = el('div', { class: 'aus-lab' }, overlay.root,
-      el('div', { class: 'aus-top' }, el('div', { class: 'aus-score' }, cells.home.node, cells.away.node, of), line), map.canvas, bar);
-    getRoot().append(root);
+    lab.runner.setSpeed(speed);
+    curtain.drop(lab.teams, params.seed);
 
-    let said = '';
-    let ended = false;
-    let cover: HTMLElement | null = null;
-    const put = (node: HTMLElement, text: string): void => {
-      if (node.textContent !== text) node.textContent = text;
-    };
-    const sync = (): void => {
-      const s = lab.snap;
-      const has = s.ball.holder !== null ? s.men[s.ball.holder]!.side : null;
-      for (const side of ['home', 'away'] as const) {
-        put(cells[side].goals, scoreText(s.score[side]));
-        put(cells[side].total, String(points(s.score[side])));
-        cells[side].node.classList.toggle('aus-has', has === side);
-      }
-      put(of, `${s.passage} of ${AUSSIE.passage.count}`);
-      put(line, said || stateLine(s, lab.sheets));
-      line.style.display = line.textContent ? '' : 'none';
-      put(play, lab.runner.playing ? 'Pause' : 'Play');
-      SPEEDS.forEach((v, i) => {
-        speeds[i]!.classList.toggle('aus-on', speed === v);
-        speeds[i]!.setAttribute('aria-pressed', String(speed === v));
-      });
-      const p = lab.pending();
-      wait.style.display = p ? '' : 'none';
-      if (p) put(waitText, `${home.men[p[0]]!.name} and ${home.men[p[1]]!.name} swap next`);
-      map.draw(s);
-    };
-    lab.runner.onEvents = (events) => {
-      if (events.some((e) => e.kind === 'passage')) said = '';
-      for (const e of events) {
-        said = lineFor(e, lab.sheets) ?? said;
-      }
-      overlay.events(events, performance.now());
-    };
-
-    /** Put something over the match: it waits underneath and goes on from where it was. */
-    const uncover = (): void => {
-      cover?.remove();
-      cover = null;
-      bar.inert = false;
-    };
-    const coverWith = (node: HTMLElement): void => {
-      uncover();
-      cover = node;
-      bar.inert = true;
-      root.append(node);
-      node.querySelector<HTMLElement>('button, input, select')?.focus({ preventScroll: true });
-    };
-    const openSheet = (): void => {
-      const was = lab.runner.playing;
-      lab.pause();
-      coverWith(openBoard(lab, () => {
-        uncover();
-        if (was) lab.play();
-        sync();
-        board.focus({ preventScroll: true });
-      }));
-      sync();
-    };
-    const again = (over: Partial<AussieLabParams>): void => start({ ...params, seed: lab.seed, tick: 0, swaps: [...lab.log], ...over }, true);
-    const openMore = (): void => {
-      const was = lab.runner.playing;
-      lab.pause();
-      const close = (): void => {
-        uncover();
-        if (was) lab.play();
-        sync();
-      };
-      const scrub = el('input', { attrs: { type: 'range', min: '0', max: String(Math.max(1, lab.runner.maxTick)), value: String(lab.tick), 'aria-label': 'Go back to a moment' } });
-      scrub.addEventListener('change', () => {
-        lab.seek(Number(scrub.value));
-        said = '';
-        overlay.clear();
-        ended = false;
-        sync();
-      });
-      const seed = el('input', { attrs: { type: 'number', min: '1', step: '1', inputmode: 'numeric', value: String(lab.seed) } });
-      const team = (side: Side): HTMLSelectElement => {
-        const s = el('select', {}, ...Object.values(TEAMS).map((t) => el('option', { text: t.name, attrs: { value: t.id } })));
-        s.value = params[side];
-        return s;
-      };
-      const h = team('home');
-      const a = team('away');
-      const card = el('div', { class: 'aus-card', attrs: { role: 'dialog', 'aria-label': 'More' } },
-        el('label', {}, 'Go back', scrub), el('label', {}, 'Your side', h), el('label', {}, 'Their side', a), el('label', {}, 'Match number', seed),
-        ...(params.knobs ? [el('p', { text: `Knobs: ${knobsText(params.knobs)}` })] : []),
-        el('div', { class: 'aus-acts' },
-          button('Close', close),
-          ...(standalone ? [] : [button('Copy link', () => {
-            const url = `${location.href.split('#')[0]}${lab.hash()}`;
-            void navigator.clipboard?.writeText(url).then(() => notify('Link to this moment copied.'), () => notify('Could not copy. The address bar has it.'));
-            address(lab.hash());
-          })]),
-          button('Start this match', () => {
-            const n = Math.floor(Number(seed.value));
-            start({ ...params, home: h.value, away: a.value, seed: n > 0 ? n : 1, tick: 0, swaps: [] }, true);
-          }, { class: 'nrl-btn-primary' })));
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') close();
-      });
-      coverWith(card);
-      sync();
-    };
-    const showEnd = (): void => {
-      const s = lab.snap;
-      const moved = [...new Set(lab.runner.history.filter((e) => e.kind === 'swap' && e.side === 'home').flatMap((e) => [e.man!, e.other!]))];
-      const r = reportOf(lab.runner.history, lab.sheets, moved);
-      const [x, y] = [points(s.score.home), points(s.score.away)];
-      const row = (label: string, v: Record<Side, number>): HTMLElement => el('tr', {}, el('td', { text: label }), el('td', { text: String(v.home) }), el('td', { text: String(v.away) }));
-      coverWith(el('div', { class: 'aus-card', attrs: { role: 'dialog', 'aria-label': 'Ten passages done' } },
-        el('h2', { text: x === y ? `All square, ${x} each` : `${x > y ? home.name : away.name} by ${Math.abs(x - y)}` }),
-        el('table', {}, el('tr', {}, el('td'), el('td', { text: home.short }), el('td', { text: away.short })),
-          row('Points', { home: x, away: y }), row('Marks inside 50', r.inside), row('Contested marks', r.contested), row('Tackles', r.tackles)),
-        ...r.men.map((m) => el('p', { text: `${m.name}: ${m.marks} ${m.marks === 1 ? 'mark' : 'marks'}, ${m.goals} ${m.goals === 1 ? 'goal' : 'goals'}.` })),
-        el('div', { class: 'aus-acts' },
-          button('Watch again', () => again({})),
-          ...(lab.log.length ? [button('Same ten, no swaps', () => again({ swaps: [] }))] : []),
-          button('Ten more', () => again({ seed: lab.seed + 1, swaps: [] }), { class: 'nrl-btn-primary' }))));
-    };
-
-    const view = () => ({ width: window.innerWidth, height: window.innerHeight, top: 40, bottom: 58 });
     const data: AussieSceneData = {
-      lab, view,
-      onFrame: (scene) => {
-        overlay.frame(scene, performance.now(), window.innerWidth);
-        sync();
-        if (lab.runner.finished && !ended) {
-          ended = true;
-          showEnd();
-        }
+      runner: lab.runner, teams: lab.teams, coach: lab.side, ...(params.sky && { weather: params.sky }),
+      covered: () => now?.hud.covered ?? 0,
+      held: () => false,
+      onTap: (man, right) => now?.hud.tap(man, right),
+      onLayout: (l) => now?.panel.place(l),
+      onLoading: (k) => {
+        curtain.share(k);
+        warm();
+      },
+      onReady: (scene) => {
+        const booth = new Booth(lab.teams, lab.side, { speaker });
+        if (tapped) booth.wake();
+        const panel = new Panel(root, lab, {
+          restart: start, stats,
+          sound: { get muted() { return booth.muted; }, toggle: () => (booth.muted = !booth.muted) },
+          remind: () => meet(),
+        }, drawerOpen);
+        panel.place(scene.layout);
+        const again = { ...params, tick: 0, swaps: [] };
+        const hud = new Hud(root, lab, {
+          actions: [{ label: 'New match', press: () => start({ ...again, seed: anySeed() }) }, { label: 'Play it again', press: () => start(again) }],
+          report: (events, last) => matchReport(events, lab.teams, lab.side, last),
+        });
+        now = { lab, scene, hud, panel, words: new Commentary(lab.teams, lab.side, params.seed), booth, calls: [], called: -1 };
+        if (params.tick) lab.seek(params.tick);
+        readdress(lab.hash());
+        curtain.lift();
+        if (bad.length) panel.say(`Knobs left alone: ${bad.join('; ')}`);
+        else if (knobs) panel.say('Playing with your knobs.');
+        // A tick in the address is a moment to look at; anything else is a match, and it starts itself.
+        // One that is all over has its card, and there is nothing to play.
+        if (params.tick === 0 || (isOver(lab.snap) && !lab.runner.finished)) lab.play();
+        else if (!lab.runner.finished) panel.invite();
       },
     };
-    lab.setSpeed(speed);
-    address(lab.hash(false));
-    if (!game) {
-      game = new Phaser.Game({ type: Phaser.AUTO, parent: 'game-root', backgroundColor: '#a88b5e', pixelArt: true, roundPixels: true, scale: densityScaleConfig(), scene: [] });
-      trackDensity(game);
-      syncLoop = guardGameLoop(game, () => blocked);
-      game.scene.add(SCENE_KEY, AussieScene, true, data);
-    } else {
-      game.scene.stop(SCENE_KEY);
-      game.scene.start(SCENE_KEY, data);
-    }
-    if (playing) lab.play();
-    sync();
-    // For automation and frame timing. This page is never in a release build.
-    (window as unknown as { __aussielab?: unknown }).__aussielab = { game, lab };
+    // A frame for the curtain to be seen before the painting starts.
+    if (game) requestAnimationFrame(() => {
+      game!.scene.stop(AUSSIE_SCENE_KEY);
+      game!.scene.start(AUSSIE_SCENE_KEY, data);
+    });
+    else requestAnimationFrame(() => requestAnimationFrame(() => (game = open(data, frame))));
   };
 
-  const params = parseAussieHash(location.hash);
-  start(params, params.tick === 0);
+  const finish = (): void => {
+    first?.close();
+    first = null;
+    now?.hud.destroy();
+    now?.panel.destroy();
+    now?.booth.destroy();
+    now = null;
+    held = false;
+  };
+
+  const meet = (): void => {
+    if (!now || first?.up) return;
+    stranger = false;
+    const { lab, hud } = now;
+    first = new FirstDay(root, lab.teams, lab.side, lab.snap, { board: () => hud.openBoard(), portrait: (place) => portrait(lab.teams[lab.side], lab.side, place, { anim: 'sight', ball: true, scale: 2 }) });
+  };
+
+  const stats = (): LabStats => ({ fps, ...(now?.scene.stats() ?? { frameMs: 0, textures: 0, textureMB: 0, painted: 0, mostPainted: 0 }) });
+
+  /** How many balls the picture has in it. One, always. */
+  const balls = (): number => {
+    const { ball, bodies } = (now!.scene as AussieScene).stage;
+    return bodies.filter((b) => holding(b.picture)).length + (ball.visible ? 1 : 0);
+  };
+
+  /** After every frame the scene draws. */
+  const frame = (delta: number): void => {
+    fps += (1000 / Math.max(1, delta) - fps) * 0.05;
+    if (!now) return;
+    const { lab, scene, hud, panel, words, booth } = now;
+    const { runner } = lab;
+    // One thing at a time: which way up it goes, then who you are.
+    if (!sideways.waiting) {
+      if (stranger && runner.tick < HOP) meet();
+      first?.pass(delta / 1000);
+    }
+    // The match waits for a card, whoever put it up, and goes on by itself if it was going.
+    const wait = hud.busy || panel.open || sideways.waiting || (first?.up ?? false);
+    if (wait && runner.playing) {
+      held = true;
+      runner.pause();
+    } else if (!wait && held) {
+      held = false;
+      if (!runner.finished) runner.play();
+    }
+    if (now.called !== runner.tick) {
+      now.called = runner.tick;
+      now.calls = words.calls(runner.history, runner.cur);
+    }
+    hud.sync({ time: scene.showing, layout: scene.layout, window: scene.window, calls: now.calls, whereIs: (man) => scene.whereIs(man) });
+    booth.sync(runner.cur, runner.history, scene.showing, { speed: runner.speed, playing: runner.playing });
+    panel.aside(hud.busy);
+    panel.sync(held);
+  };
+
+  // After the first tap the booth looks after itself: the lock screen, a phone call, another tab.
+  const TAPS = ['pointerup', 'touchend', 'keydown'] as const;
+  const tap = (): void => {
+    tapped = true;
+    now?.booth.wake();
+    for (const t of TAPS) window.removeEventListener(t, tap, true);
+  };
+  for (const t of TAPS) window.addEventListener(t, tap, true);
+
+  window.addEventListener('keydown', (e) => {
+    if (!now || e.ctrlKey || e.metaKey || e.altKey) return;
+    const { lab, panel, hud } = now;
+    const on = e.target instanceof HTMLElement ? e.target : document.body;
+    if (on.closest('input, select, textarea') || hud.busy || panel.open || first?.up || sideways.waiting) return;
+    const go: Record<string, () => void> = {
+      ' ': () => panel.toggle(),
+      ArrowRight: () => lab.nudge(HOP), ArrowLeft: () => lab.nudge(-HOP),
+      ArrowUp: () => lab.runner.setSpeed(speedAfter(lab.runner.speed, 1)), ArrowDown: () => lab.runner.setSpeed(speedAfter(lab.runner.speed, -1)),
+    };
+    // Space on a button presses the button.
+    if (!go[e.key] || (e.key === ' ' && on.closest('button'))) return;
+    e.preventDefault();
+    go[e.key]!();
+  });
+  // A link opened while the page is already up.
+  window.addEventListener('hashchange', () => { if (/^#aussielab/.test(location.hash)) start(parseAussieHash(location.hash)); });
+
+  // For the checks, and for looking into a Flag.
+  Object.defineProperty(window, '__aussielab', { configurable: true, get: () => ({ ctrl: now?.lab ?? null, scene: now?.scene ?? null, game, stats, balls }) });
+
+  start(parseAussieHash(location.hash));
+}
+
+/** The address follows the match, where there is one to follow: a page in a locked-down frame has none. */
+function readdress(hash: string): void {
+  try {
+    history.replaceState(null, '', hash);
+  } catch {
+    // Its moments go out as codes instead.
+  }
+}
+
+function open(data: AussieSceneData, frame: (delta: number) => void): Phaser.Game {
+  const game = new Phaser.Game({
+    type: Phaser.AUTO, parent: 'game-root', backgroundColor: OUTSIDE, audio: { noAudio: true }, banner: false,
+    // In somebody else's frame the page may not take the focus, and it has no use for it.
+    autoFocus: false,
+    // Pixel art at whole canvas pixels: sampled nearest, never smoothed.
+    pixelArt: true, roundPixels: true, disablePreFX: true, disablePostFX: true,
+    scale: densityScaleConfig(), scene: [],
+  });
+  trackDensity(game);
+  game.scene.add(AUSSIE_SCENE_KEY, AussieScene, true, data);
+  game.events.on(Phaser.Core.Events.POST_STEP, (_t: number, delta: number) => frame(delta));
+  return game;
 }

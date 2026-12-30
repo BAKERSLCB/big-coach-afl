@@ -19,6 +19,9 @@ export const HALF_MOUTH = POST_GAP * 1.5;
 /** The arc called the 50, drawn at five eighths (§2). */
 export const ARC = 31;
 
+/** A distance as players say it: the arc is the 50, so a metre here is said as 1.6. `step`: 1 on the HUD, 5 in a caller's mouth. */
+export const saidMetres = (metres: number, step = 1): number => Math.round((metres * 50) / ARC / step) * step;
+
 const B = WIDTH / 2;
 /** The oval's long half-axis: chosen so it meets the outer posts exactly. */
 const A = LENGTH / 2 / Math.sqrt(1 - (HALF_MOUTH / B) * (HALF_MOUTH / B));

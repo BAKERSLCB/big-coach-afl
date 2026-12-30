@@ -1,23 +1,17 @@
-// src/match/aussie/view/project.ts — metres to art pixels: side on, home kicking right,
-// with depth squashed so more of the ground's width fits a phone on its side.
+// src/match/aussie/view/project.ts — metres on the grass to world pixels and back: the family's 2:1
+// iso, the same along the ground as across it. +x (the way home kicks) runs down and right, +y down and
+// left, height straight up. Everything drawn goes through here: turf, posts, stands, men, ball and
+// marks. Nobody writes a 10, a 5 or a 14 of their own.
 import type { Vec } from '../../core/vec';
-import { LENGTH, WIDTH } from '../ground';
 
-export const PX = 10;
-export const PY = 6;
-/** The far side is pushed this far right for each metre of depth, so the four posts at each end stand apart. */
-export const SLANT = 3.2;
-/** Art pixels a metre up. Taller than life, so a long kick is read by its height. */
-export const PZ = 12;
-/** Room round the oval for the fence and the parked cars. */
-export const MARGIN_X = 90;
-export const MARGIN_Y = 80;
-export const ART_W = LENGTH * PX + WIDTH * SLANT + MARGIN_X * 2;
-export const ART_H = WIDTH * PY + MARGIN_Y * 2;
+/** World pixels for a metre: right and down for x, left and down for y, and up for height. */
+export const PX_X = 10;
+export const PX_Y = 5;
+export const LIFT_PX = 14;
 
-/** Where a point on the ground is drawn; `lift` metres above it is higher up the screen. */
-export const place = (p: Vec, lift = 0): Vec => ({ x: MARGIN_X + p.x * PX + (WIDTH - p.y) * SLANT, y: MARGIN_Y + p.y * PY - lift * PZ });
-export const unplace = (p: Vec): Vec => {
-  const y = (p.y - MARGIN_Y) / PY;
-  return { x: (p.x - MARGIN_X - (WIDTH - y) * SLANT) / PX, y };
-};
+export const toWorld = (x: number, y: number, z = 0): Vec => ({ x: (x - y) * PX_X, y: (x + y) * PX_Y - z * LIFT_PX });
+export const toField = (wx: number, wy: number): Vec => ({ x: (wx / PX_X + wy / PX_Y) / 2, y: (wy / PX_Y - wx / PX_X) / 2 });
+/** A direction on the grass as it is seen on screen (not unit length). */
+export const dirOnScreen = (d: Vec): Vec => ({ x: (d.x - d.y) * PX_X, y: (d.x + d.y) * PX_Y });
+/** Who stands in front: nearer the camera is greater. */
+export const depthOf = (at: Vec): number => (at.x + at.y) * PX_Y;
