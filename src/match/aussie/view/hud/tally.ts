@@ -137,9 +137,9 @@ export interface Receipt { title: string; yours: string; theirs: string }
 /**
  * What a move has done at both ends, until `to`. At his end, what the man sent forward has done; at
  * theirs, what the forward left with the man sent back has done. An end nobody was sent to gets the
- * score there since, so there are always two halves to it.
+ * score there since, so there are always two halves to it. `until`: when each man was moved on again, for one who has been.
  */
-export function receiptFor(m: Move, events: readonly AussieEvent[], teams: Teams, to: number): Receipt {
+export function receiptFor(m: Move, events: readonly AussieEvent[], teams: Teams, to: number, until: (id: number) => number = () => Infinity): Receipt {
   const them: Side = m.side === 'home' ? 'away' : 'home';
   const since = (side: Side): string => {
     const l = kicked(events, side, m.tick, to);
@@ -150,17 +150,17 @@ export function receiptFor(m: Move, events: readonly AussieEvent[], teams: Teams
     const men = m.men.filter((x) => x.end === end);
     if (!men.length || (men.length === 2 && end === 'back')) return null;
     return men.map((x) => {
-      if (end === 'forward') return `${x.name}: ${forwardWork(events, x.id, to, m.tick)}`;
-      const foe = foeAt(events, teams, them, SPOTS[x.spot]!.opponent, to);
-      return `${nameOf(teams, foe)}: ${forwardWork(events, foe, to, m.tick)} on ${x.name}`;
+      const last = Math.min(to, until(x.id));
+      if (end === 'forward') return `${x.name}: ${forwardWork(events, x.id, last, m.tick)}`;
+      const foe = foeAt(events, teams, them, SPOTS[x.spot]!.opponent, last);
+      return `${nameOf(teams, foe)}: ${forwardWork(events, foe, last, m.tick)} on ${x.name}`;
     }).join('; ');
   };
   return { title: moveTitle(m), yours: said('forward') ?? since(m.side), theirs: said('back') ?? since(them) };
 }
-/** Who `side` has at a spot, from where everybody started and every swap since. */
+/** Who `side` has at a spot, from the board it ran out with and every swap since. */
 export function foeAt(events: readonly AussieEvent[], teams: Teams, side: Side, spot: number, to = Infinity): number {
-  const first = side === 'home' ? 0 : teams.home.men.length;
-  let who = first + spot;
+  let who = idOf(teams, side, startBoard(teams[side])[spot]!);
   for (const e of events) if (e.kind === 'swap' && e.side === side && e.spots && e.tick <= to) {
     if (e.spots[0] === spot) who = e.man!;
     else if (e.spots[1] === spot) who = e.other!;
@@ -169,6 +169,9 @@ export function foeAt(events: readonly AussieEvent[], teams: Teams, side: Side, 
 }
 /** When a move was undone or overtaken: the next swap with either man in it. */
 export const endedAt = (m: Move, all: readonly Move[]): number => all.find((x) => x.tick > m.tick && x.men.some((y) => m.men.some((z) => z.id === y.id)))?.tick ?? Infinity;
+
+/** When one of the two in a move was moved on again. The other one's half of it runs on. */
+export const movedOn = (m: Move, id: number, all: readonly Move[]): number => all.find((x) => x.tick > m.tick && x.men.some((y) => y.id === id))?.tick ?? Infinity;
 
 /** The moves made before the first bounce, as if the log had them: they built the board everybody started on, so nobody saw them happen. Only the ones still standing at the bounce. */
 export function firstBoard(inputs: readonly SwapInput[], teams: Teams): AussieEvent[] {

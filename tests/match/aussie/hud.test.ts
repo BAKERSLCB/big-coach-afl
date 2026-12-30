@@ -2,25 +2,32 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { dist } from '../../../src/match/core/vec';
 import { ARC, goalOf } from '../../../src/match/aussie/ground';
 import { AussieLab } from '../../../src/match/aussie/lab/controller';
-import type { AussieSnapshot } from '../../../src/match/aussie/snapshot';
+import { clubMatch, CLUB_IDS } from '../../../src/match/aussie/lab/clubs';
+import type { CallPreview, EndPreview } from '../../../src/match/aussie/board';
+import { SPOTS } from '../../../src/match/aussie/sheets';
+import { AussieSim } from '../../../src/match/aussie/sim';
+import type { AussieEvent, AussieSnapshot } from '../../../src/match/aussie/snapshot';
 import { bannerAt } from '../../../src/match/aussie/view/hud/banners';
 import { callButtons, priceOf } from '../../../src/match/aussie/view/hud/callButtons';
 import { askedOf, askedReceipt } from '../../../src/match/aussie/view/hud/callTally';
 import { candidates, matchUps, netOf, verdict } from '../../../src/match/aussie/view/hud/coach';
 import { isOver } from '../../../src/match/aussie/view/hud/host';
 import { dotsAt, mapScale } from '../../../src/match/aussie/view/hud/minimap';
-import { popupAt, popupsIn, runsTo, wayToStar, wordSpot } from '../../../src/match/aussie/view/hud/popups';
+import { manModel } from '../../../src/match/aussie/view/hud/manCard';
+import { popupAt, popupsIn, runsTo, tagSpot, wayToStar, wordSpot } from '../../../src/match/aussie/view/hud/popups';
 import { callReceiptAt, receiptAt } from '../../../src/match/aussie/view/hud/receipts';
 import { boardModel } from '../../../src/match/aussie/view/hud/scoreboard';
 import { angleWords, shotModel } from '../../../src/match/aussie/view/hud/shotCard';
 import { summaryModel } from '../../../src/match/aussie/view/hud/summary';
 import { tagsFor } from '../../../src/match/aussie/view/hud/tags';
-import { daysOf, firstBoard, movesOf, teamDays, told } from '../../../src/match/aussie/view/hud/tally';
+import { daysOf, firstBoard, foeAt, movedOn, movesOf, receiptFor, teamDays, told } from '../../../src/match/aussie/view/hud/tally';
 import { tickerModel } from '../../../src/match/aussie/view/hud/ticker';
 import { Camera } from '../../../src/match/aussie/view/camera';
 import { aussieLayout, FIGURE_HALF, FIGURE_PX, NO_INSETS, toScreen, type Rect } from '../../../src/match/aussie/view/layout';
 import { toWorld } from '../../../src/match/aussie/view/project';
+import { LOOK } from '../../../src/match/aussie/view/shotSeat';
 import { Stage } from '../../../src/match/aussie/view/stage';
+import { writeUp } from '../../../src/match/aussie/words/reportFacts';
 import { parseSwaps } from '../../../src/match/aussie/inputs';
 import { densityFor } from '../../../src/world/viewport';
 import { eventsTo, teams, ticksOf } from './match';
@@ -67,6 +74,32 @@ describe('what goes up over the play', () => {
       if (s.shot) expect([t.has, t.to]).toEqual([null, null]);
     }
     expect(to).toBeGreaterThan(50);
+  });
+
+  it('hangs a tag over a man or beside him and never on him, and takes it down as the picture leaves for the goals', () => {
+    const size = { w: 96, h: 26 };
+    for (const [w, h] of [[844, 340], [852, 345], [667, 375], [390, 780]] as const) {
+      const l = aussieLayout({ w, h }, NO_INSETS, densityFor(3));
+      const k = l.artPx;
+      for (let x = l.clear.x + 20; x < l.clear.x + l.clear.w - 20; x += 40) for (let y = l.ticker.y; y < l.vp.h - 60; y += 9) {
+        const at = tagSpot(l, { x, y }, size, k);
+        const tag = { x0: at.x - size.w / 2, x1: at.x + size.w / 2, y0: at.y - size.h, y1: at.y };
+        const on = Math.min(tag.x1, x + FIGURE_HALF * k) - Math.max(tag.x0, x - FIGURE_HALF * k) > 0 && Math.min(tag.y1, y + FIGURE_PX * k) - Math.max(tag.y0, y) > 0;
+        expect(on, `${w}x${h}, head at ${x},${y}`).toBe(false);
+        expect(tag.y0).toBeGreaterThanOrEqual(l.ticker.y + l.ticker.h);
+        expect(tag.x0 >= l.clear.x && tag.x1 <= l.clear.x + l.clear.w, `${w}x${h}, head at ${x},${y}`).toBe(true);
+      }
+    }
+    let tags = 0;
+    for (const seed of SEEDS) {
+      const all = eventsTo(seed);
+      for (const e of all) if (e.kind === 'set-shot') {
+        const p = popupAt(all, e.tick + LOOK.from - 1, teams);
+        if (p?.size === 'tag' && p.man === e.man) tags++;
+        expect(popupAt(all, e.tick + LOOK.from + 0.1, teams)?.size).not.toBe('tag');
+      }
+    }
+    expect(tags).toBeGreaterThan(0);
   });
 
   it('keeps a line of the call back until the picture is there', () => {
@@ -121,6 +154,20 @@ describe('the three calls', () => {
     expect(callButtons({ kind: 'slow', since: 5, left: null, man: null }, null, teams).some((b) => b.on)).toBe(false);
   });
 
+  it('keeps counting for the man still where he was sent after the other one is moved on', () => {
+    const swap = (tick: number, man: number, other: number, a: number, b: number): AussieEvent => ({ kind: 'swap', tick, side: 'home', man, other, at: { x: 0, y: 0 }, spots: [a, b] });
+    const goal = (tick: number, man: number): AussieEvent => ({ kind: 'goal', tick, side: 'home', man, other: null, at: { x: 100, y: 38 } });
+    // 10 goes to full forward for 1, who is sent to the back pocket and later on to the wing.
+    const log = [swap(100, 10, 1, 11, 2), goal(900, 10), swap(2000, 1, 7, 7, 2), goal(3000, 10), goal(3100, 1)];
+    const all = movesOf(log, teams, 'home');
+    const said = receiptFor(all[0]!, log, teams, 4000, (id) => movedOn(all[0]!, id, all));
+    expect(said.yours).toContain('two goals');
+    expect(movedOn(all[0]!, 10, all)).toBe(Infinity);
+    expect(movedOn(all[0]!, 1, all)).toBe(2000);
+    const book = writeUp(log, teams, last(1));
+    expect(book.swaps.find((x) => x.tick === 100)!.ends.map((m) => [m.man, m.own.goals])).toEqual([[10, 2], [1, 0]]);
+  });
+
   it('says what each buys and what it costs, short enough for its slip', () => {
     const host = lab(1);
     for (const kind of ['long', 'slow', 'extra'] as const) {
@@ -132,6 +179,44 @@ describe('the three calls', () => {
     }
   });
 
+  it('has Go long and Extra back before and after, and a chance that drops is on the cost line', () => {
+    const end = (before: number, after: number, forwardIsOurs: boolean): EndPreview => ({ forward: 'Doolan', defender: 'Stamatis', forwardIsOurs, before, after });
+    const p = (kind: 'long' | 'extra', e: EndPreview): CallPreview => ({ ...lab(1).previewCall(kind), kind, end: e });
+    const name = (place: number): string => teams.home.men[place]!.name;
+    const long = priceOf(p('long', end(29, 22, true)), name);
+    expect(long.buys).not.toMatch(/%/);
+    expect(long.costs).toMatch(/29%.* 22%/);
+    expect(priceOf(p('long', end(22, 29, true)), name).buys).toMatch(/22%.* 29%/);
+    // No change is not a price: the one number, once.
+    for (const after of [36, 37, 38]) expect(priceOf(p('long', end(37, after, true)), name).costs.match(/\d+%/g)).toEqual([`${after}%`]);
+    expect(priceOf(p('extra', end(40, 25, false)), name).buys).toMatch(/40%.* 25%/);
+    // Never sold as a good thing when it is not one.
+    expect(priceOf(p('extra', end(25, 27, false)), name).buys).not.toMatch(/%/);
+    // And what is on the slip is what the sim says.
+    for (const kind of ['long', 'extra'] as const) {
+      const real = lab(1).previewCall(kind);
+      const slip = priceOf(real, name);
+      if (real.end) for (const n of [real.end.before, real.end.after]) if (kind === 'long' || real.end.after < real.end.before) expect(`${slip.buys} ${slip.costs}`).toContain(`${n}%`);
+    }
+  });
+
+  it('is not judged on a kick that had already left the boot, nor at all if it was on for under five seconds', () => {
+    const at = goalOf('home');
+    const ev = (kind: AussieEvent['kind'], tick: number, more: Partial<AussieEvent> = {}): AussieEvent => ({ kind, tick, side: 'home', man: 1, other: null, at, ...more });
+    const asked = (tick: number, off: number): AussieEvent[] => [ev('call', tick, { call: 'long', man: null }), ev('call-off', off, { call: 'long', why: 'dropped', man: null })];
+    const log = (call: number, off: number): AussieEvent[] => [ev('kick', 100, { inside50: true }), ev('mark', 140), ev('shot', 300), ev('goal', 340), ev('kick', 700, { inside50: true }), ev('mark', 740), ev('end', 900), ...asked(call, off)].sort((a, b) => a.tick - b.tick);
+    const said = (l: AussieEvent[]): string => askedReceipt(askedOf(l, 'home')[0]!, l, teams, 900).yours;
+    expect(said(log(50, 500))).toBe('One inside 50: one mark, one goal');
+    // On the run-up it is still his to kick; off the boot it is not.
+    expect(said(log(290, 500))).toContain('one goal');
+    expect(said(log(310, 500))).not.toMatch(/goal|mark/);
+    expect(said(log(310, 720))).toBe('One inside 50: one mark');
+    const moves = (l: AussieEvent[]): string[] => summaryModel({ ...last(1), tick: 900 }, l, teams, 'home').moves.map((m) => m.title);
+    expect(moves(log(50, 149))).toEqual([]);
+    expect(moves(log(50, 150))).toEqual(['Go long']);
+    expect(moves([...log(50, 160), ...asked(400, 600), ...asked(605, 615)].sort((a, b) => a.tick - b.tick))).toEqual(['Go long, twice']);
+  });
+
   it('owns up to what it did at both ends, on a slip in the match and on the card at the end', () => {
     const host = new AussieLab({ seed: 45, home: 'local', away: 'mallee', tick: 0, swaps: parseSwaps('200.long,2500.extra,4500.slow,6500.drop') }, () => {});
     while (!host.runner.finished) host.runner.step();
@@ -141,7 +226,8 @@ describe('the three calls', () => {
     for (const a of asked) {
       expect(a.to).toBeGreaterThan(a.from);
       const got = askedReceipt(a, log, host.teams, cur.tick);
-      const goals = (side: 'home' | 'away'): number => log.filter((e) => e.kind === 'goal' && e.side === side && e.tick > a.from && e.tick <= a.to!).length;
+      const left = (e: AussieEvent): number => log.filter((x) => (x.kind === 'kick' || x.kind === 'shot') && x.tick <= e.tick).pop()!.tick;
+      const goals = (side: 'home' | 'away'): number => log.filter((e) => e.kind === 'goal' && e.side === side && left(e) > a.from && left(e) <= a.to!).length;
       if (goals('away')) expect(got.theirs).toContain(`They kicked ${goals('away')}.`);
       expect(got.yours).not.toBe('');
       expect(got.theirs).not.toBe('');
@@ -241,9 +327,47 @@ describe('what a move has done', () => {
     if (!told(m!, log, host.teams, slip.tick)) expect(log.filter((e) => (e.kind === 'passage' || e.kind === 'behind' || (e.kind === 'out' && !e.full)) && e.tick >= 800 && e.tick <= slip.tick)).toHaveLength(3);
     expect(slip.title).toBe('Walsh forward, Hogan back');
     expect(slip.yours).toContain('Walsh');
-    expect(slip.theirs).toMatch(/Stamatis.* on Hogan/);
+    // Whoever the picture has standing him, and nobody else.
+    const s = host.runner.cur;
+    const hogan = s.men.find((x) => x.name === 'Hogan' && x.side === 'home')!;
+    expect(slip.theirs).toMatch(new RegExp(`^${s.men[hogan.opponent]!.name}: .* on Hogan$`));
     expect(summaryModel(host.runner.cur, log, host.teams, 'home').moves).toHaveLength(1);
   });
+
+  // Both sides start with men off their team sheet's spots, and both move some more as it goes.
+  it('names the man who is really on him, on every slip, card and paper, whoever is playing whom', () => {
+    const swaps = [[0, 0, 11], [300, 4, 6], [700, 1, 9], [1300, 0, 3]] as const;
+    let [slips, moved] = [0, 0];
+    for (const home of CLUB_IDS) for (const away of CLUB_IDS) {
+      const club = clubMatch(home, away);
+      const sim = new AussieSim(club.home, club.away, 7, swaps.flatMap(([tick, a, b]) => [{ tick, side: 'home' as const, a, b }, { tick: tick && tick + 200, side: 'away' as const, a: b, b: a === 0 ? 7 : a }]));
+      const log: AussieEvent[] = [];
+      const lab = { side: 'home' as const, teams: club };
+      while (sim.tick < 3000) {
+        sim.step();
+        const s = sim.snapshot();
+        log.push(...s.events);
+        const news = s.events.some((e) => e.kind === 'swap');
+        if (news) moved++;
+        if (!news && s.tick % 500 !== 0) continue;
+        const book = writeUp(log, club, s);
+        const at = `${home} v ${away} at ${s.tick}`;
+        for (const m of s.men) {
+          expect(foeAt(log, club, m.side, m.spot, s.tick), at).toBe(m.id);
+          expect(foeAt(log, club, m.side === 'home' ? 'away' : 'home', SPOTS[m.spot]!.opponent, s.tick), at).toBe(m.opponent);
+          expect(manModel(s, m.id, log, club, lab.side)!.opponent.id, at).toBe(m.opponent);
+          expect(book.opponentOf(m.id), at).toBe(m.opponent);
+        }
+        for (const side of ['home', 'away'] as const) for (const move of movesOf(log, club, side)) for (const x of move.men) {
+          if (x.end !== 'back' || s.men[x.id]!.spot !== x.spot || move.men.every((y) => y.end === 'back')) continue;
+          expect(receiptFor(move, log, club, s.tick).theirs, at).toContain(`${s.men[s.men[x.id]!.opponent]!.name}: `);
+          slips++;
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(48);
+    expect(slips).toBeGreaterThan(40);
+  }, 40_000);
 
   it('adds up at full time, whoever won first', () => {
     for (const seed of SEEDS) {

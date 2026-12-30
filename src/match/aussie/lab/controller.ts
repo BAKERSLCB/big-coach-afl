@@ -141,7 +141,7 @@ export class AussieLab implements CoachHost {
     return now ? (now === 'drop' ? null : now) : (this.snap.calls?.[this.side]?.kind ?? null);
   }
   previewCall(kind: CallKind): CallPreview {
-    return previewCall(kind, this.side, this.teams, this.snap);
+    return previewCall(kind, this.side, this.teams, this.snap, this.runner.history);
   }
 
   /** Seeking stops the clock. Do it and leave the match playing, or not, as it was. */

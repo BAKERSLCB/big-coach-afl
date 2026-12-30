@@ -2,7 +2,7 @@
 // does at each end, said in a line that always owns up to both, who has got hold of whom, and the move the
 // bench would make about it. Every number comes from the host's `preview`, which is the sim's own table.
 import { otherSide, type Side } from '../../ground';
-import { SPOTS } from '../../sheets';
+import { SPOTS, type TeamSheet } from '../../sheets';
 import { points, type AussieEvent, type AussieSnapshot, type EventKind } from '../../snapshot';
 import type { SwapPreview } from '../../board';
 import type { CoachHost } from '../contracts';
@@ -104,6 +104,20 @@ export function worstOf(all: readonly MatchUp[], each: number): MatchUp[] {
   return [...theirs, ...ours];
 }
 
+// ---- Men on the wrong magnets ----
+
+/** Is the man (team sheet `place`) on a magnet that is not his job? */
+export const misplaced = (t: TeamSheet, board: readonly number[], place: number): boolean => t.men[place]!.position !== SPOTS[board.indexOf(place)]!.position;
+/** Both out of their jobs, and each on a magnet that is the other's: swap them and they are both right. */
+export const crossed = (t: TeamSheet, board: readonly number[], a: number, b: number): boolean =>
+  misplaced(t, board, a) && misplaced(t, board, b) && t.men[a]!.position === SPOTS[board.indexOf(b)]!.position && t.men[b]!.position === SPOTS[board.indexOf(a)]!.position;
+/** Every such pair, each man in one of them at most. */
+export function crossedPairs(t: TeamSheet, board: readonly number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const a of board) for (const b of board) if (a < b && !out.flat().some((x) => x === a || x === b) && crossed(t, board, a, b)) out.push([a, b]);
+  return out;
+}
+
 export interface Candidate { place: number; net: Net; preview: SwapPreview }
 /** What swapping `place` with each of the other eleven would do. */
 export function candidates(h: Previewer, place: number): Candidate[] {
@@ -162,8 +176,8 @@ export function troubleText(t: Trouble): string {
   return parts.map((p, i) => (i ? low(p) : p)).join(' and ');
 }
 
-/** What the bench would do. `on`: somebody better on the one doing the damage. `set`: two men on the wrong magnets. `chase`: goals, whatever it costs. */
-export interface Bench extends Candidate { ours: number; how: 'on' | 'set' | 'chase' }
+/** What the bench would do. `on`: somebody better on the one doing the damage. `set`: two men on each other's magnets. `better`: both are where they belong and the board still says there is more in it. `chase`: goals, whatever it costs. */
+export interface Bench extends Candidate { ours: number; how: 'on' | 'set' | 'better' | 'chase' }
 /** Points over the two ends and the middle a swap has to be worth, on the card's own numbers, before the bench opens its mouth. */
 export const WORTH = 2;
 /** What it may cost instead when he is chasing goals late, and the card says who pays. */
@@ -184,9 +198,12 @@ export function benchSwap(h: Previewer & Pick<CoachHost, 'teams'>, s: AussieSnap
 }
 /** Two swaps this near each other are as good as each other. */
 const LEVEL = 1;
-/** The two men who would be worth the most to each other's jobs, and of two as good, the one the score is asking for. Null when the board is as good as it gets. */
-export function settleSwap(h: Previewer, want: Want, said: readonly string[] = []): Bench | null {
-  const all = pairs(h, 'set').filter((c) => fresh(c, said) && worth(c.net) > WORTH);
+const crossedNow = (h: Previewer & Pick<CoachHost, 'teams'>, c: Bench): boolean => crossed(h.teams[h.side], h.board(h.side), c.ours, c.place);
+/** Two men on each other's magnets, before anything else; then the two who would be worth the most in each other's places, and of two as good, the one the score is asking for. Null when the board is as good as it gets. */
+export function settleSwap(h: Previewer & Pick<CoachHost, 'teams'>, want: Want, said: readonly string[] = []): Bench | null {
+  const every = pairs(h, 'better').filter((c) => fresh(c, said) && worth(c.net) > WORTH);
+  const wrong = every.filter((c) => crossedNow(h, c)).map((c): Bench => ({ ...c, how: 'set' }));
+  const all = wrong.length ? wrong : every;
   const most = Math.max(...all.map((c) => worth(c.net)));
   return all.filter((c) => worth(c.net) >= most - LEVEL).reduce<Bench | null>((a, c) => (!a || worthTo(c.net, want) > worthTo(a.net, want) ? c : a), null);
 }

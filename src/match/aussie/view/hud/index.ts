@@ -5,7 +5,7 @@
 import { el } from '../../../../ui/dom';
 import type { AussieEvent, AussieSnapshot } from '../../snapshot';
 import type { CoachHost, HudFrame } from '../contracts';
-import type { AussieLayout } from '../layout';
+import { FIGURE_PX, type AussieLayout } from '../layout';
 import { BannerStrip } from './banners';
 import { BoardButton } from './boardButton';
 import { CallRow } from './callButtons';
@@ -108,11 +108,11 @@ export class Hud {
     this.score.sync(s);
     this.ticker.sync(s, log, f, r.speed);
     this.map.sync(s, f);
-    this.offer?.sync(s, log, f.time, busy);
+    this.offer?.sync(s, log, f.time, busy, this.boots(s, f));
     this.shot.sync(s);
-    const asking = this.offer?.open ?? false;
-    // Until the card he took has gone, too: the corners would come back up through it.
-    this.root.toggleAttribute('data-asking', this.offer?.shown ?? false);
+    // Until the card he took has gone, too: whatever else goes along the foot would come up through it.
+    const asking = this.offer?.shown ?? false;
+    this.root.toggleAttribute('data-asking', asking);
     const over = isOver(s);
     this.root.toggleAttribute('data-over', over && this.final.away);
     this.banner.sync(log, f.time, r.speed, asking || over || s.shot !== null || (this.calls?.telling ?? false));
@@ -124,6 +124,14 @@ export class Hud {
     this.man.sync(s, log);
     this.final.sync(s, log);
     this.shown();
+  }
+
+  /** After a goal: how far down the page whoever kicked it has his feet, with his mates round him. Null when nobody did or he is not in the picture. */
+  private boots(s: AussieSnapshot, f: HudFrame): number | null {
+    if (s.phase !== 'dead' || s.reason !== 'goal') return null;
+    const man = this.log.filter((e) => e.kind === 'goal' && e.tick <= s.tick).pop()?.man ?? null;
+    const head = man === null ? null : f.whereIs(man);
+    return head && head.y + FIGURE_PX * f.layout.artPx;
   }
 
   /** The event log, with the moves made before the first bounce on the front of it. */

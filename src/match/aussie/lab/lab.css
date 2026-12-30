@@ -73,6 +73,8 @@
 .al-sheet h2 { margin: 0; font: 400 21px/1.12 var(--big); letter-spacing: -0.01em; }
 .al-sheet p { margin: 0; font: 500 14px/1.4 var(--body); color: #2b3246; }
 .al-sheet p b { font-weight: 700; color: var(--navy); }
+/* Along the foot, so what there is to read has the width. */
+.al-sheet > .al-row { grid-column: 1 / -1; }
 .al-sheet .al-row { margin-top: 8px; }
 .al-card .al-btn { min-height: 48px; font-size: 16px; }
 .al-card .al-btn:not(.al-main) { background: #1f4a35; color: #fff; }

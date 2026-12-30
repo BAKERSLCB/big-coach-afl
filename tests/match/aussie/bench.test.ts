@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { AussieLab } from '../../../src/match/aussie/lab/controller';
+import { CLUB_IDS } from '../../../src/match/aussie/lab/clubs';
 import { AUSSIE } from '../../../src/match/aussie/knobs';
+import { SPOTS } from '../../../src/match/aussie/sheets';
 import { points, type AussieSnapshot } from '../../../src/match/aussie/snapshot';
-import { chasing, ruckLoss, settleSwap, swapKey, worth, WORTH, type Bench, type Trouble } from '../../../src/match/aussie/view/hud/coach';
-import { askPace, offerFor, settled, wordFor, type Asked } from '../../../src/match/aussie/view/hud/offer';
+import { chasing, crossedPairs, ruckLoss, settleSwap, swapKey, worth, WORTH, type Bench, type Trouble } from '../../../src/match/aussie/view/hud/coach';
+import { askPace, betterText, offerFor, settled, wordFor, type Asked } from '../../../src/match/aussie/view/hud/offer';
 import { teams } from './match';
 
 const SEEDS = [1, 2, 3, 5, 44];
@@ -11,7 +13,7 @@ const lab = (seed: number): AussieLab => new AussieLab({ seed, home: 'local', aw
 
 describe('the bench', () => {
   /** A match with the bench listened to, or not: what it put to him, and what he won by. */
-  const coached = (seed: number, take: boolean): { put: { swap: Bench; s: AussieSnapshot; trouble: Trouble | null }[]; margin: number; left: Bench | null } => {
+  const coached = (seed: number, take: boolean): { put: { swap: Bench; s: AussieSnapshot; trouble: Trouble | null }[]; margin: number; left: Bench | null; wrong: [number, number][] } => {
     const host = lab(seed);
     const { runner } = host;
     const put: { swap: Bench; s: AussieSnapshot; trouble: Trouble | null }[] = [];
@@ -30,7 +32,7 @@ describe('the bench', () => {
       put.push({ swap: o.swap, s, trouble: o.trouble });
       if (take) host.swap(o.swap.ours, o.swap.place);
     }
-    return { put, margin: points(runner.cur.score.home) - points(runner.cur.score.away), left: settleSwap(host, 'goals') };
+    return { put, margin: points(runner.cur.score.home) - points(runner.cur.score.away), left: settleSwap(host, 'goals'), wrong: crossedPairs(teams.home, host.board('home')) };
   };
 
   it('speaks at dead balls, a few times a match at most, and only for a swap that comes out ahead on its own card', () => {
@@ -65,12 +67,56 @@ describe('the bench', () => {
 
   it('sees men on the wrong magnets in the first two minutes, and has no more to say about it once they are put right', () => {
     for (const seed of SEEDS) {
-      const { put, left } = coached(seed, true);
+      const { put, left, wrong } = coached(seed, true);
       expect(put[0]!.swap.how).toBe('set');
       expect(put[0]!.s.clock!.left, `seed ${seed}`).toBeGreaterThan(AUSSIE.match.length - 120);
-      expect(left, `seed ${seed}`).toBeNull();
+      expect(left?.how, `seed ${seed}`).not.toBe('set');
+      // Sending his best defender forward late to chase a game leaves something to put right behind him. Nothing else does.
+      if (!put.some((x) => x.swap.how === 'chase')) expect([left, wrong], `seed ${seed}`).toEqual([null, []]);
     }
   }, 20_000);
+
+  it('says wrong magnets only of two men who are both off their own and right on each other\'s, and says those first', () => {
+    for (const home of CLUB_IDS) {
+      const host = new AussieLab({ seed: 1, home, away: home === 'mallee' ? 'local' : 'mallee', tick: 0, swaps: [] }, () => {});
+      const sheet = host.teams.home;
+      let set = 0;
+      for (let i = 0; i < 12; i++) {
+        const b = settleSwap(host, 'goals');
+        if (!b) break;
+        const board = host.board('home');
+        const own = (place: number, spot: number): boolean => sheet.men[place]!.position === SPOTS[spot]!.position;
+        const [x, y] = [board.indexOf(b.ours), board.indexOf(b.place)];
+        const wrong = !own(b.ours, x) && !own(b.place, y) && own(b.ours, y) && own(b.place, x);
+        expect(b.how, `${sheet.men[b.ours]!.name} and ${sheet.men[b.place]!.name}`).toBe(wrong ? 'set' : 'better');
+        // Something true to say of the others, too, with the numbers off the card.
+        if (b.how === 'better') {
+          const { head, more } = betterText(b.preview);
+          expect(head).not.toMatch(/wrong/);
+          expect(b.preview.ends.length === 0 || /\d+%.* \d+%/.test(more) || /a bit in it/.test(more), more).toBe(true);
+        } else {
+          expect(set).toBe(i);
+          set++;
+        }
+        host.swap(b.ours, b.place);
+      }
+      expect(set, home).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps one of its three for the second half', () => {
+    const host = lab(1);
+    const { runner } = host;
+    while (!(settled(runner.cur, runner.cur.tick) && offerFor(host, runner.cur, runner.history, runner.cur.tick, []))) runner.step();
+    const s = runner.cur;
+    const two: Asked[] = [{ at: -9000, key: 'x' }, { at: -8000, key: 'y' }];
+    const at = (left: number, asked: readonly Asked[]) => offerFor(host, { ...s, clock: { ...s.clock!, left } }, runner.history, s.tick, asked);
+    const half = AUSSIE.match.length / 2;
+    expect(at(half + 1, two.slice(1))).not.toBeNull();
+    expect(at(half + 1, two)).toBeNull();
+    expect(at(half - 1, two)).not.toBeNull();
+    expect(at(half - 1, [...two, { at: -7000, key: 'z' }])).toBeNull();
+  });
 
   it('says so when a man is being beaten and there is nobody better, with the call that helps', () => {
     let words = 0;

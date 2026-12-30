@@ -95,9 +95,9 @@ export function popupsIn(events: readonly AussieEvent[], time: number, teams: Te
     else if (e.kind === 'shot') was.shot = e;
     else if (e.kind === 'mark' || e.kind === 'gather') was.kick = null;
     else if (e.kind === 'time') was.siren = true;
-    // He has the glass to himself. What is still up about his own mark comes down while the picture is away at the goals.
+    // He has the glass to himself. What is still up about his own mark comes down while the picture is away at the goals; a tag hangs off the man, so it goes as the picture does.
     const up = out[out.length - 1];
-    if (e.kind === 'set-shot' && up) up.until = e.tick + (up.man === e.man ? LOOK.from + LOOK.for : 0);
+    if (e.kind === 'set-shot' && up) up.until = e.tick + (up.man !== e.man ? 0 : up.size === 'tag' ? LOOK.from : LOOK.from + LOOK.for);
     if (!p || (p.size === 'tag' && p.tick - last < TAG_GAP_S / TICK_S)) continue;
     last = p.tick;
     out.push(p);
@@ -175,12 +175,29 @@ export function wayToStar(l: AussieLayout, him: Vec, next: Vec, goals: Vec): Rec
 /** Where he will be when the picture turns to him, metres. */
 export const runsTo = (m: Pick<ManView, 'at' | 'heading' | 'speed'>): Vec => ({ x: m.at.x + m.heading.x * m.speed * STAR_RUNS, y: m.at.y + m.heading.y * m.speed * STAR_RUNS });
 
+/** The least air between a tag and the man, CSS px. */
+const OFF_HIM = 6;
+/**
+ * Where a tag about a man goes, the middle of its foot, CSS px: over his head and hands; or with no room for
+ * it up there, beside his head, on the side there is more ground. Never on him. `head`: the top of it; `k`: CSS px to a world px.
+ */
+export function tagSpot(l: AussieLayout, head: Vec, size: { w: number; h: number }, k: number): Vec {
+  const { clear: c, ticker } = l;
+  const top = ticker.y + ticker.h + OFF_HIM;
+  const over = head.y - REACH * k;
+  const inside = (x: number): number => Math.max(c.x + size.w / 2 + 2, Math.min(c.x + c.w - size.w / 2 - 2, x));
+  if (over - size.h >= top) return { x: inside(head.x), y: over };
+  const way = head.x > c.x + c.w / 2 ? -1 : 1;
+  return { x: head.x + way * (FIGURE_HALF * k + OFF_HIM + size.w / 2), y: Math.max(top + size.h, head.y + size.h) };
+}
+
 export class PopupLayer {
   private readonly strong = el('strong');
   private readonly sub = el('span', { class: 'ah-w-sub' });
   private readonly big = el('div', { class: 'ah-word' }, el('i', { class: 'ah-w-sash' }), this.strong, this.sub);
   private readonly tag = el('div', { class: 'ah-pop' });
   private key = '';
+  private tagSize = { w: 2 * TAG_ROOM, h: 26 };
   private l: AussieLayout | null = null;
 
   constructor(parent: HTMLElement, private readonly teams: Teams, private readonly mine: Side | null) {
@@ -207,9 +224,8 @@ export class PopupLayer {
       const at = p.man === null ? null : f.whereIs(p.man);
       this.tag.style.visibility = at ? '' : 'hidden';
       if (at && this.l) {
-        const c = this.l.clear;
-        const x = Math.max(c.x + TAG_ROOM, Math.min(c.x + c.w - TAG_ROOM, at.x));
-        this.tag.style.translate = `${Math.round(x)}px ${Math.round(Math.max(this.l.ticker.y + this.l.ticker.h + 32, at.y - REACH * (f.layout.field.w / f.window.w)))}px`;
+        const to = tagSpot(this.l, at, this.tagSize, f.layout.field.w / f.window.w);
+        this.tag.style.translate = `${Math.round(to.x)}px ${Math.round(to.y)}px`;
       }
     }
     return p;
@@ -224,6 +240,7 @@ export class PopupLayer {
     node.style.setProperty('--age', `${-Math.round(((f.time - p.tick) * TICK_S * 1000) / Math.max(0.1, speed))}ms`);
     if (p.size === 'tag') {
       this.tag.textContent = p.text;
+      this.tagSize = { w: this.tag.offsetWidth, h: this.tag.offsetHeight };
       return;
     }
     this.strong.textContent = p.text;

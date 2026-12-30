@@ -3,11 +3,12 @@
 // read off the event log, so a line about a man is only ever what the log says he did.
 import { el } from '../../../../ui/dom';
 import { otherSide, type Side } from '../../ground';
+import { CALLS } from '../../inputs';
 import { points, type AussieEvent, type AussieSnapshot } from '../../snapshot';
 import type { AussieLayout } from '../layout';
 import { isOver, nameOf, scoreLong, sheetOf, shirt, sideOf, SIDES, wear, type Teams } from './host';
-import { askedOf, askedReceipt } from './callTally';
-import { daysOf, daySentence, endedAt, movesOf, receiptFor, teamDays, worth, type Receipt, type TeamDay } from './tally';
+import { askedOf, askedReceipt, hadAGo } from './callTally';
+import { daysOf, daySentence, movedOn, movesOf, receiptFor, teamDays, worth, type Receipt, type TeamDay } from './tally';
 
 /** CSS px: past this there is only air at the foot of it. */
 const MOST_H = 400;
@@ -36,6 +37,7 @@ export function summaryModel(s: AussieSnapshot, events: readonly AussieEvent[], 
   const best = daysOf(events, teams).filter((d) => worth(d) > 0).sort((x, y) => worth(y) - worth(x) || x.id - y.id).slice(0, 3)
     .map((d) => ({ id: d.id, side: sideOf(teams, d.id), num: sheetOf(teams, d.id)!.num, name: nameOf(teams, d.id), line: daySentence(d) }));
   const all = mine === null ? [] : movesOf(events, teams, mine);
+  const asked = mine === null ? [] : askedOf(events, mine).filter((a) => hadAGo(a, s.tick));
   return {
     kicker: winner === null ? 'Full time, all square' : 'Full time', sides: [winner ?? 'home', otherSide(winner ?? 'home')], winner, best,
     rows: [
@@ -43,8 +45,8 @@ export function summaryModel(s: AussieSnapshot, events: readonly AussieEvent[], 
       row('Contested marks', (d) => d.contested), row('Intercepts', (d) => d.intercepts), row('First hands', (d) => d.firstHands), row('Tackles', (d) => d.tackles), row('Disposals', (d) => d.disposals),
     ],
     moves: [
-      ...all.map((m) => ({ at: m.tick, ...receiptFor(m, events, teams, Math.min(endedAt(m, all), s.tick)), over: endedAt(m, all) <= s.tick })),
-      ...(mine === null ? [] : askedOf(events, mine)).map((a) => ({ at: a.from, ...askedReceipt(a, events, teams, s.tick), over: false })),
+      ...all.map((m) => ({ at: m.tick, ...receiptFor(m, events, teams, s.tick, (id) => movedOn(m, id, all)), over: m.men.every((x) => movedOn(m, x.id, all) <= s.tick) })),
+      ...CALLS.map((kind) => asked.filter((a) => a.kind === kind)).filter((of) => of.length).map((of) => ({ at: of[0]!.from, ...askedReceipt(of, events, teams, s.tick), over: false })),
     ].sort((a, b) => a.at - b.at).map(({ at: _, ...m }) => m),
   };
 }

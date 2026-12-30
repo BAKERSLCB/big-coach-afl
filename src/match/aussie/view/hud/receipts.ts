@@ -7,7 +7,7 @@ import type { Side } from '../../ground';
 import type { AussieEvent } from '../../snapshot';
 import type { AussieLayout } from '../layout';
 import { ticksIn, type Teams } from './host';
-import { askedOf, askedReceipt, doneAt } from './callTally';
+import { askedOf, askedReceipt, doneAt, hadAGo } from './callTally';
 import { endedAt, movesOf, receiptFor, told, type Receipt } from './tally';
 
 /** A move has to be in this long before anybody can say, seconds of match. */
@@ -41,6 +41,7 @@ export function callReceiptAt(events: readonly AussieEvent[], time: number, team
   const all = askedOf(events, side, time);
   for (let i = all.length - 1; i >= 0; i--) {
     const a = all[i]!;
+    if (!hadAGo(a, time)) continue;
     const from = Math.min(doneAt(a, events) ?? Infinity, a.from + CALL_S / TICK_S);
     const set = a.why === 'changed' && a.to! - a.from < CALL_S / TICK_S ? undefined : events.find((e) => stops(e) && e.tick >= from && e.tick <= time);
     const age = set ? time - set.tick : -1;

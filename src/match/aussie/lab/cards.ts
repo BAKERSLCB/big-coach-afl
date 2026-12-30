@@ -4,9 +4,12 @@
 // first one bounces the ball itself, and the other has a button for people who like it upright.
 import { el } from '../../../ui/dom';
 import { watchOrientation } from '../../../ui/orientation';
+import { boardOf } from '../board';
 import type { Side } from '../ground';
 import type { TeamSheet } from '../sheets';
 import type { AussieSnapshot } from '../snapshot';
+import { crossedPairs } from '../view/hud/coach';
+import { low, some } from '../view/hud/host';
 import { bestMark } from './clubs';
 import { recall, remember } from './store';
 
@@ -55,10 +58,11 @@ export class FirstDay extends Card {
   private left = WAIT_S;
   private readonly fuse: HTMLElement;
 
-  constructor(parent: HTMLElement, teams: Readonly<Record<Side, TeamSheet>>, coach: Side, s: Pick<AussieSnapshot, 'attack' | 'tick'>, hooks: FirstDayHooks) {
+  constructor(parent: HTMLElement, teams: Readonly<Record<Side, TeamSheet>>, coach: Side, s: Pick<AussieSnapshot, 'attack' | 'tick' | 'men'>, hooks: FirstDayHooks) {
     const us = teams[coach];
     const best = us.men[bestMark(us)]!;
     const them = teams[coach === 'home' ? 'away' : 'home'];
+    const pairs = crossedPairs(us, boardOf(s.men, coach)).length;
     const fuse = el('i');
     const go = el('button', { class: 'al-btn al-main', text: s.tick ? 'Righto' : 'Bounce it', attrs: { type: 'button' }, onClick: () => this.close() });
     go.append(fuse);
@@ -66,8 +70,9 @@ export class FirstDay extends Card {
       el('div', { class: 'al-shot', attrs: { 'aria-hidden': 'true' } }, hooks.portrait(bestMark(us))),
       el('h2', { text: `You coach ${us.name}, kicking ${s.attack[coach] > 0 ? 'right' : 'left'}.` }),
       el('p', {}, el('b', { text: `${best.name} is your best mark.` }), ` ${them.men[bestMark(them)]!.name} is theirs.`),
-      el('p', {}, 'The ', el('b', { text: 'magnet board' }), ' is how you run it. Swap any two men, see what it buys and what it leaves open, and it happens at the next stoppage.'),
-      el('p', {}, 'The ', el('b', { text: 'three calls' }), ' go to all twelve, straight away. Hold one down to see what it costs.'),
+      el('p', {}, ...(pairs ? ['Somebody picked this side in a hurry: ', el('b', { text: `${low(some(pairs, 'pair'))} of men ${pairs === 1 ? 'is' : 'are'} on the wrong magnets.` }), ' Fix it on the '] : ['Run it from the ']),
+        el('b', { text: 'magnet board' }), '. Swap any two, see what it buys and what it leaves open, and it happens at the next stoppage.'),
+      el('p', {}, 'The ', el('b', { text: 'three calls' }), ' go to all twelve, straight away. Hold one down to see what it costs. When one suits, its button says so.'),
       el('div', { class: 'al-row' }, go, el('button', { class: 'al-btn', text: 'Show me the board', attrs: { type: 'button' }, onClick: () => { this.close(); hooks.board(); } })));
     super(parent, 'Your first day', sheet, () => this.close());
     this.fuse = fuse;

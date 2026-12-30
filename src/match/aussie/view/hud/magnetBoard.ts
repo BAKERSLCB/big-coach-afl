@@ -10,7 +10,7 @@ import type { AussieEvent, AussieSnapshot } from '../../snapshot';
 import type { EndPreview, MovePreview } from '../../board';
 import type { CoachHost } from '../contracts';
 import type { AussieLayout, Point } from '../layout';
-import { candidates, FIT, judge, matchUps, signed, toneOf, trades, wantOf, worstOf, type Candidate, type Net, type Want } from './coach';
+import { candidates, FIT, judge, matchUps, misplaced, signed, toneOf, trades, wantOf, worstOf, type Candidate, type Net, type Want } from './coach';
 import type { FaceOf } from './faces';
 import { hex, idOf, listed, low, wear, type Teams } from './host';
 import { disc } from './magnets';
@@ -200,6 +200,11 @@ export class MagnetBoard {
     if (a === undefined || b === undefined || this.waiting) return at;
     return place === a ? this.ours.indexOf(b) : place === b ? this.ours.indexOf(a) : at;
   }
+  /** Is he on a magnet that is not his job, on the board as it is laid out now? */
+  private wrong(place: number): boolean {
+    const laid = this.ours.map((_, spot) => this.magnets.find((m) => this.seat(m.place) === spot)!.place);
+    return misplaced(this.teams[this.host.side], laid, place);
+  }
   /** Two arrows between the spots that are changing hands. */
   private chalkSwap(): void {
     const [a, b] = this.picked;
@@ -236,9 +241,11 @@ export class MagnetBoard {
       const c = this.others.find((x) => x.place === m.place);
       m.node.setAttribute('aria-pressed', String(on));
       m.node.toggleAttribute('data-best', best.has(m.place));
+      const wrong = this.wrong(m.place);
+      m.node.toggleAttribute('data-wrong', wrong);
       m.badge.replaceChildren(...(c ? [badge(c.net)] : []));
       const net = c && `. ${c.net.yours === null ? 'Your end the same' : `Your end ${signed(c.net.yours)}`}, ${c.net.theirs === null ? 'their end the same' : `their end ${signed(c.net.theirs)}`}`;
-      m.node.setAttribute('aria-label', `${us.men[m.place]!.name}, ${low(spot.name)}, on ${foe.name}${net ?? ''}`);
+      m.node.setAttribute('aria-label', `${us.men[m.place]!.name}, ${low(spot.name)}, on ${foe.name}${wrong ? ', not his position' : ''}${net ?? ''}`);
     }
     this.arrange();
     this.write(this.picked);
@@ -344,7 +351,7 @@ export class MagnetBoard {
       el('button', { class: 'ah-s-row', attrs: { type: 'button', 'data-tone': m.forwardIsOurs ? 'ours' : 'theirs', 'aria-label': `${m.forward} on ${m.defender}, marks a long one ${m.chance}%. Pick up ${this.teams[this.host.side].men[m.place]!.name}` }, onClick: () => this.pick([m.place]) },
         el('span', {}, el('b', { text: m.forward }), ` on ${m.defender}`), el('b', { class: 'ah-s-n', text: `${m.chance}%` }));
     return [
-      [el('h2', {}, 'Magnet board', el('small', { text: 'Tap two men, or drag one' }))],
+      [el('h2', {}, 'Magnet board', el('small', {}, ...(this.magnets.some((m) => this.wrong(m.place)) ? [el('i', { class: 'ah-wrong', text: '!' }), ' is not in his own position'] : ['Tap two men, or drag one'])))],
       [el('h3', { text: 'Their best chances of a mark' }), ...rows.filter((m) => !m.forwardIsOurs).map(row),
         el('h3', { text: 'Your worst' }), ...rows.filter((m) => m.forwardIsOurs).map(row),
         el('p', { class: 'ah-s-small', text: 'His chance of marking a long one' })],
@@ -370,7 +377,7 @@ export class MagnetBoard {
       [disc(this.teams[side].kit, f.num, this.face(side, place)), el('h2', {}, f.name, el('small', { text: `${spot.name}, ${f.cm} cm` }))],
       [el('p', { class: 'ah-s-facts' }, 'On ', el('b', { text: foe.name }), `, ${foe.cm} cm. In the air `, el('b', { text: String(Math.round(r.aerial)) }), ', on the ground ', el('b', { text: String(Math.round(r.ground)) }), '.', ...(day ? [el('span', { class: 'ah-s-day', text: ` ${day}` })] : [])),
         ...(offers.length ? offers : [el('p', { class: 'ah-s-how', text: 'He is where he does most good. Tap another man to see what it costs to be clever.' })]),
-        el('p', { class: 'ah-s-key' }, el('i', { class: 'ah-g-ours' }, el('u')), 'your end', el('i', { class: 'ah-g-theirs' }, el('u')), 'their end', el('span', { text: 'Chance of a mark, up or down. It is always a trade.' }))],
+        el('p', { class: 'ah-s-key' }, el('i', { class: 'ah-g-ours' }, el('u')), 'your end', el('i', { class: 'ah-g-theirs' }, el('u')), 'their end', el('span', { text: 'Chance of a mark in a contest, up or down. It is always a trade.' }))],
       [],
     ];
   }

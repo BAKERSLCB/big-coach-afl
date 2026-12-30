@@ -56,7 +56,8 @@ export class ShotCard {
   }
   relayout(l: AussieLayout): void {
     this.l = l;
-    this.last = '';
+    // Nothing it could be saying: a card that was up has to be looked at again, even if only to take it down.
+    this.last = 'moved';
   }
   sync(s: AussieSnapshot): void {
     const at = this.l && shotCardAt(this.l, s);

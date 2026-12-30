@@ -1,10 +1,11 @@
 // src/match/aussie/view/hud/callButtons.ts — the three calls: always there while the match is on, one at a
 // time, and a tap on the one that is on drops it. The one that is on says what is left of it (three pips for
 // Go long) or who it is about (Extra back). What a call buys and what it costs goes up over them the first
-// time each is made, and whenever one is held down. The rival's call hangs off his end of the scoreboard.
+// time each is made, and whenever one is held down. One that suits the score, the clock or the match-ups says
+// so in two words, which is not the same as being on. The rival's call hangs off his end of the scoreboard.
 import { TICK_S } from '../../../core/engine';
 import { el } from '../../../../ui/dom';
-import type { CallPreview } from '../../board';
+import type { CallPreview, CallWhy } from '../../board';
 import { otherSide } from '../../ground';
 import { CALLS } from '../../inputs';
 import type { AussieSnapshot, CallKind, CallView } from '../../snapshot';
@@ -17,6 +18,8 @@ import { ballBehind, nameOf, put, wear, type Teams } from './host';
 const HOLD_MS = 380;
 /** How long the price stays up: the first time, once a finger is lifted, and a word on why not. */
 const PRICE_MS = { first: 5200, held: 1400, no: 2400 } as const;
+/** It stands out over whatever is going on behind it for this long before it lets any of it through, ms. */
+const SOLID_MS = 2000;
 /** Ticks between looks at whether the score and the clock are right for one. */
 const LOOK = Math.round(1 / TICK_S);
 const ENTRIES = 3;
@@ -36,15 +39,22 @@ export function callButtons(now: CallView | null, calling: CallKind | null, team
   });
 }
 
+/** Two chances this near each other are the same one, %. */
+const SAME = 2;
 export interface Price { buys: string; costs: string }
 /** What it gets him and what he pays, in that order, always both. */
 export function priceOf(p: CallPreview, name: (place: number) => string): Price {
   switch (p.kind) {
-    case 'long': return { buys: p.end ? `${p.end.forward} marks ${p.end.before}% of the long ones` : 'Long marks near goal', costs: 'No short options, fewer crumbs' };
+    // Everybody can see it coming, so he usually marks fewer of them than he did.
+    case 'long': return p.end && p.end.after - p.end.before < SAME ? { buys: `The next three in are for ${p.end.forward}`, costs: p.end.before - p.end.after < SAME ? `They know it: he still marks ${p.end.after}% of them` : `They know it: he marks ${p.end.before}%, now ${p.end.after}%` }
+      : { buys: p.end ? `${p.end.forward} marks ${p.end.before}% in there, now ${p.end.after}%` : 'Long marks near goal', costs: 'No short options, fewer crumbs' };
     case 'slow': return { buys: 'Keeps the ball, eats the clock', costs: 'Less ground made, fewer shots' };
-    case 'extra': return { buys: p.end ? `${p.end.forward}: ${p.end.before}% to mark it, now ${p.end.after}%` : 'Fewer marks and goals against', costs: `${p.man === null ? 'A forward' : name(p.man)} goes back: one less to kick to` };
+    case 'extra': return { buys: p.end && p.end.after < p.end.before ? `${p.end.forward}: ${p.end.before}% to mark it, now ${p.end.after}%` : 'One more behind the ball', costs: `${p.man === null ? 'A forward' : name(p.man)} goes back: one less to kick to` };
   }
 }
+/** On a button that is not on: the moment is right for it, or only what has made it worth a thought. */
+const SUITS: Readonly<Record<CallWhy, string>> = { lead: 'suits now', mismatch: 'suits now', tall: 'he\'s hot', run: 'stop them' };
+const SPOKEN: Readonly<Record<CallWhy, string>> = { lead: 'it suits now', mismatch: 'it suits now', tall: 'their tall forward is getting hold of you', run: 'they have kicked the last few' };
 const FLAGS: Readonly<Record<CallKind, string>> = { long: 'Going long', slow: 'Slowing it', extra: 'Extra back' };
 
 interface Part { node: HTMLButtonElement; small: HTMLElement; pips: HTMLElement }
@@ -59,13 +69,14 @@ export class CallRow {
   private readonly told = new Set<CallKind>();
   private priceAt: Rect = { x: 0, y: 0, w: 0, h: 0 };
   private priceTo = 0;
+  private priceFrom = 0;
   private held: number | null = null;
   /** The press that has just been a question. */
   private asked = false;
   private last = '';
   private flagLast = '';
   private suitsAt = -1;
-  private suits: readonly CallKind[] = [];
+  private suits: Partial<Record<CallKind, CallWhy>> = {};
 
   constructor(parent: HTMLElement, private readonly host: CoachHost, private readonly teams: Teams, private readonly now: () => number = () => performance.now()) {
     this.parts = Object.fromEntries(CALLS.map((kind) => {
@@ -105,16 +116,17 @@ export class CallRow {
     this.root.hidden = over;
     if (!this.price.hidden) {
       if (over || now >= this.priceTo) this.price.hidden = true;
-      else this.price.toggleAttribute('data-faint', ballBehind(this.priceAt, s, f));
+      // Never while a finger is asking for it, nor before anybody could have read it.
+      else this.price.toggleAttribute('data-faint', this.priceTo !== Infinity && now - this.priceFrom >= SOLID_MS && ballBehind(this.priceAt, s, f));
     }
     const calling = this.host.calling();
     const look = Math.floor(s.tick / LOOK);
     if (look !== this.suitsAt) {
       this.suitsAt = look;
-      this.suits = calling || over ? [] : CALLS.filter((k) => this.host.previewCall(k).suits);
+      this.suits = calling || over ? {} : Object.fromEntries(CALLS.flatMap((k) => { const { why } = this.host.previewCall(k); return why ? [[k, why]] : []; }));
     }
     const all = callButtons(s.calls?.[this.host.side] ?? null, calling, this.teams);
-    const key = `${all.map((b) => `${b.on}${b.left}${b.man}`).join()}|${calling ? '' : this.suits.join()}`;
+    const key = `${all.map((b) => `${b.on}${b.left}${b.man}`).join()}|${calling ? '' : CALLS.map((k) => this.suits[k]).join()}`;
     if (key !== this.last) {
       this.last = key;
       for (const b of all) this.draw(b);
@@ -130,12 +142,13 @@ export class CallRow {
   private draw(b: CallButton): void {
     const { node, small, pips } = this.parts[b.kind];
     node.setAttribute('aria-pressed', String(b.on));
-    node.toggleAttribute('data-suits', !b.on && this.suits.includes(b.kind));
-    small.textContent = b.man;
-    small.hidden = !b.man;
+    const suits = b.on ? undefined : this.suits[b.kind];
+    node.toggleAttribute('data-suits', !!suits);
+    small.textContent = b.man || (suits ? SUITS[suits] : '');
+    small.hidden = !small.textContent;
     pips.hidden = b.left === null;
     [...pips.children].forEach((p, i) => p.toggleAttribute('data-spent', b.left !== null && i >= b.left));
-    node.setAttribute('aria-label', [CALL_NAMES[b.kind], b.on ? 'on, tap to drop it' : '', b.left !== null ? `${b.left} to go` : '', b.man && `${b.man} has dropped back`].filter(Boolean).join(', '));
+    node.setAttribute('aria-label', [CALL_NAMES[b.kind], b.on ? 'on, tap to drop it' : suits ? `not on, but ${SPOKEN[suits]}` : '', b.left !== null ? `${b.left} to go` : '', b.man && `${b.man} has dropped back`].filter(Boolean).join(', '));
   }
 
   private press(kind: CallKind): void {
@@ -162,6 +175,8 @@ export class CallRow {
     this.costs.textContent = p.costs;
     this.costs.hidden = !p.costs;
     this.price.hidden = false;
+    this.price.removeAttribute('data-faint');
+    this.priceFrom = this.now();
     this.priceTo = this.now() + ms;
   }
   /** The bench, over the buttons: something to know, with nothing to press but them. */

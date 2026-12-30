@@ -229,7 +229,7 @@ async function watchShots() {
       const k = scene.layout.artPx;
       const him = { x0: at.x - 13 * k, x1: at.x + 13 * k, y0: at.y + 4 * k, y1: at.y + 41 * k };
       worst.looks++;
-      for (const q of ['.ah-shot', '.ah-map', '.ah-open', '.ah-calls', '.ah-price', '.ah-banner', '.ah-receipt', '.al-dock', '.ah-ticker > *', '.ah-word']) for (const node of document.querySelectorAll(q)) {
+      for (const q of ['.ah-shot', '.ah-map', '.ah-open', '.ah-calls', '.ah-price', '.ah-banner', '.ah-receipt', '.al-dock', '.ah-ticker > *', '.ah-word', '.ah-pop']) for (const node of document.querySelectorAll(q)) {
         const r = node.getBoundingClientRect();
         const w = Math.min(him.x1, r.right) - Math.max(him.x0, r.left);
         const h = Math.min(him.y1, r.bottom) - Math.max(him.y0, r.top);
