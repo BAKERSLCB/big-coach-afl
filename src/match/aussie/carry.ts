@@ -7,7 +7,7 @@ import { AUSSIE } from './knobs';
 import { ARC, CENTRE, HALF_GOAL, HALF_MOUTH, attackDir, goalOf, keepIn, otherSide, upfield, type Side } from './ground';
 import { act, anyWay, between, kickShape, launch, roll, say, secondsOf, spill, type Flight } from './ball';
 import { getsItAway, handballReaches, kickOnTarget, markTable, shotChance, type ShotKind } from './contests';
-import { bigTarget, countEntry, goingLong, keeping } from './calls';
+import { bigTarget, countEntry, goingLong, keeping, slowing } from './calls';
 import { closest, nearest, opponentOf, space, ticks } from './jobs';
 import { SPOTS } from './sheets';
 import type { AussieState, Carry, Man, Windup } from './state';
@@ -59,7 +59,7 @@ function lineUp(st: AussieState, m: Man, carry: Carry): void {
   const s = AUSSIE.shot;
   const mark = { ...m.body.pos };
   const sight = st.tick + ticks(s.walk);
-  const run = sight + ticks(s.sight);
+  const run = sight + ticks(s.sight + (slowing(st, m.side) ? AUSSIE.call.sight : 0));
   const leaves = run + ticks(s.runIn);
   const kick = backFrom(m, mark, s.short);
   const chance = shotChance(kick, m.side, m.ratings.kicking, 'set');
@@ -335,8 +335,8 @@ function decide(st: AussieState, m: Man, carry: Carry): void {
       carry.protectedMark = false;
     });
   }
-  // Slow it down: with a mark in his hands and nobody he is sure of, he stands there and lets the clock run.
-  if (slow && carry.protectedMark && (st.tick - carry.since) * TICK_S < (sure ? call.hold : call.look)) return decideBy(st, carry, c.again);
+  // Slow it down: with a mark in his hands and nobody he is sure of, he stands there and lets the clock run. Near the end he lets it run out.
+  if (slow && carry.protectedMark && ((st.tick - carry.since) * TICK_S < (sure ? call.hold : call.look) || st.left * TICK_S <= call.out)) return decideBy(st, carry, c.again);
   if (kickIn && !on && (st.tick - carry.since) * TICK_S < AUSSIE.kickIn.wait) return decideBy(st, carry, c.again);
   best.go();
   // Nobody to give it to and nowhere to go: hold it and look again.

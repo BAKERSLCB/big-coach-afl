@@ -11,7 +11,7 @@ import { arrive, brake } from '../core/body';
 import { dist, norm, type Vec } from '../core/vec';
 import { AUSSIE } from './knobs';
 import { CENTRE, attackDir, fromOwn, goalOf, halfWidthAt, keepIn, otherSide, upfield, type Side } from './ground';
-import { bigTarget, goingLong, keeping, slowing } from './calls';
+import { bigTarget, extraBack, goingLong, keeping, slowing } from './calls';
 import { closest, opponentOf, space, ticks } from './jobs';
 import { SPOTS } from './sheets';
 import type { AussieState, Man } from './state';
@@ -55,9 +55,17 @@ export function homeSpot(m: Man, ball: Vec, spot = m.spot): Vec {
   return keepIn(fromOwn(m.side, x, y), 4);
 }
 
-/** Go long: the one with the most on his man has the goal square to himself, and the other tall gives him the room. */
-const spotFor = (st: AussieState, m: Man, ball: Vec): Vec =>
-  homeSpot(m, ball, SPOTS[m.spot]!.position === 'key-forward' && goingLong(st, m.side) ? SPOTS.findIndex((s) => s.position === 'key-forward') : m.spot);
+/** Go long: the one with the most on his man has the goal square to himself. The other tall plays up the ground, and none of the forwards comes within `call.room` of goal. */
+function spotFor(st: AussieState, m: Man, ball: Vec): Vec {
+  const { x, position } = SPOTS[m.spot]!;
+  if (x <= 60 || !goingLong(st, m.side)) return homeSpot(m, ball);
+  const spot = homeSpot(m, ball, position === 'key-forward' ? SPOTS.findIndex((s) => s.position === 'key-forward') : m.spot);
+  const goal = goalOf(m.side);
+  const { room } = AUSSIE.call;
+  if (dist(goal, spot) >= room) return spot;
+  const way = norm({ x: spot.x - goal.x, y: spot.y - goal.y });
+  return keepIn({ x: goal.x + way.x * room, y: goal.y + way.y * room }, 4);
+}
 /** … and that is where he goes, flat out, whoever has the ball. */
 export function inTheSquare(m: Man): Place {
   const goal = goalOf(m.side);
@@ -88,9 +96,9 @@ export function guard(st: AussieState, m: Man, ball: Vec): Place {
   const own = goalOf(otherSide(m.side));
   const d = dist(ball, opp.body.pos);
   const danger = dist(own, opp.body.pos) < s.danger && dist(own, ball) < s.dangerBall;
-  // Slow it down: they get no more room than they are given in front of goal.
+  // Slow it down: they get no more room than they are given in front of goal. Extra back: nor with a man free behind him.
   const tight = slowing(st, m.side);
-  const far = clamp((d - s.sagFrom) / s.sagOver, 0, 1) * (danger ? s.dangerSag : 1) * (tight ? AUSSIE.call.tight : 1);
+  const far = clamp((d - s.sagFrom) / s.sagOver, 0, 1) * (danger ? s.dangerSag : 1) * (tight ? AUSSIE.call.tight : extraBack(st, m.side) !== null ? AUSSIE.call.cover : 1);
   const back = norm({ x: own.x - m.seen.x, y: own.y - m.seen.y });
   const off = s.guardOff + (s.offMost * habit(m.id, 4) + s.sag) * far;
   let at = { x: m.seen.x + back.x * off, y: m.seen.y + back.y * off };
@@ -128,7 +136,7 @@ export function sweep(m: Man, ball: Vec): Place {
   return { to: keepIn({ x: ball.x + way.x * off, y: ball.y + way.y * off }, 2), give: giveOf(m, off) };
 }
 
-/** Extra back: in front of their most dangerous tall forward, on the side the ball comes from, and up with him for it. The man he used to play on has nobody to mind, and does the same at the other end. */
+/** Extra back: in front of their most dangerous tall forward, on the side the ball comes from, and up for whatever comes in. The man he used to play on has nobody to mind, and does the same at the other end. So does the spare man of a side whose rival has gone long. */
 export function inFront(st: AussieState, m: Man, ball: Vec): Place {
   const tall = bigTarget(st, otherSide(m.side));
   const at = tall.lead?.to ?? tall.body.pos;

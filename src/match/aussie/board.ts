@@ -183,10 +183,9 @@ export function entryMarks(edge: number, call: Exclude<CallKind, 'slow'> | null)
   const { call: c, entry: n } = AUSSIE;
   const pack = (extraDefenders: number, tell?: number): number => normal(markTable({ edge, extraDefenders, ...(tell && { tell }) })).attacker;
   if (call === null) return Math.round(n.alone + (1 - n.missed / 100) * pack(0));
-  if (call === 'long') return Math.round(n.longAlone + (1 - n.longMissed / 100) * pack(c.known, c.tell));
-  // The extra man is not in every one of them.
-  const there = n.there / 100;
-  return Math.round(n.wallAlone + (1 - n.wallMissed / 100) * (there * pack(1 + c.wall) + (1 - there) * pack(0)));
+  // The man sent back, or sent to stand in front of ours, is not in every one of them.
+  const [alone, missed, there, worth, tell] = call === 'long' ? [n.longAlone, n.longMissed, n.sent, 1 + c.sent, c.tell] : [n.wallAlone, n.wallMissed, n.there, 1 + c.wall];
+  return Math.round(alone + (1 - missed / 100) * ((there / 100) * pack(worth, tell) + (1 - there / 100) * pack(0, tell)));
 }
 /** The spot whose man goes back for Extra back: whichever small forward defends better. */
 export function extraSpot(t: TeamSheet, board: readonly number[]): number {

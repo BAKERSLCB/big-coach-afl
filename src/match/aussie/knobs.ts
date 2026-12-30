@@ -56,7 +56,7 @@ export const AUSSIE = {
     perPoint: 0.5, most: 10,
     front: 4, runUp: 3, runUpFrom: 4.5,
     /** Percentage points of spoils that are marks to the other side when everybody knows who it is for (`call.tell`) and he is no better than his man. */
-    known: 20,
+    known: 30,
     extraDefender: 9, extraAttacker: 6,
     spoilLeast: 2.5, spoilMost: 6,
     setBack: 1.7, playOn: 1.2, playOnClear: 5,
@@ -104,25 +104,29 @@ export const AUSSIE = {
     /** … and points a kick on the way there gains for every ten metres of ground it makes. */
     direct: 0.5,
     /** … and how much further than `kick.longTo` they will have a go at finding him from, metres. */
-    reach: 8,
+    reach: 14,
     /** How far from goal he stands for it, metres; and how many times over what he has on his man counts, when everybody knows it is coming to him. */
     square: 9, tell: 4,
-    /** … and how many more men that is worth to the other side in the pack (`mark.extraDefender`), whoever he is. */
-    known: 1.2,
+    /** … how far from goal the other forwards keep, to leave him the room, metres; and how many more men than one the spare defender they send to stand in front of him is worth in the pack (`mark.extraDefender`). */
+    room: 30, sent: 0.8,
     /** Slow it down: how long he stands there with a mark before he moves it on, and the longest when there is nobody he is sure of, seconds; how sure that is, %; and Delivery he gains from taking his time. */
-    hold: 9, look: 14, sure: 86, steady: 40,
+    hold: 15, look: 22, sure: 86, steady: 80,
     /** … points a kick he is sure of gains, any other one loses and one long down the line loses; and how much shorter a lead is run, metres. */
-    safe: 1, rash: 0.5, noLine: 0.6, handy: 3,
+    safe: 2, rash: 1.2, noLine: 0.6, handy: 3,
     /** … how near goal they stop all that and have a go, metres; and what share of their usual slack (`shape.sag`, `fold`) the other side gets. */
-    until: 50, tight: 0.2,
+    until: 50, tight: 0,
+    /** … how much longer he looks at the goals before a set shot; and how long before the siren a man with a mark stops kicking it at all, seconds. */
+    sight: 10, out: 15,
     /** … and men who start this far from their own goal or nearer mind their man instead of running on, metres. */
     home: 30,
     /** Extra back: how far in front of their tall forward he plants himself, on the side the ball comes from, metres. */
-    front: 3,
-    /** … how long before he is off after a kick to that man, seconds. */
-    jump: 0.1,
-    /** … and how many more men he is worth in a pack (`mark.extraDefender`). The man he left does the same to us at the other end, and is worth one. */
-    wall: 2,
+    front: 5,
+    /** … how long before he is off after a kick, seconds, and how far from his own goal one has to be coming down for him to go up for it, metres. */
+    jump: 0.1, deep: 50,
+    /** … how many more men he is worth in a pack (`mark.extraDefender`), and percentage points of spoils that he marks instead: nobody is holding him. The man he left does all of it to us at the other end, and so does the one they send to our man in Go long for the marks. */
+    wall: 2, cut: 45,
+    /** … and with him behind them, what share of their usual slack the others give their men. */
+    cover: 0.35,
   },
   /** When a call is worth a light on its button (board.ts). The sim never reads these. */
   suits: {
@@ -134,7 +138,7 @@ export const AUSSIE = {
     tall: 10, marks: 1, since: 90, run: 2,
   },
   /** What the call buttons say (`entryMarks`): of the kicks into the 50 meant for a tall, how many he marks with nobody near him and how many are never a contest, %, as counted on the ground without a call, with Go long and with Extra back; and how often the extra man is in the pack. The sim never reads these. */
-  entry: { alone: 21, missed: 45, longAlone: 27, longMissed: 58, wallAlone: 6, wallMissed: 35, there: 60 },
+  entry: { alone: 21, missed: 45, longAlone: 17, longMissed: 37, sent: 60, wallAlone: 6, wallMissed: 35, there: 60 },
   /** Choosing what to do with the ball. Values are points a possession is worth. */
   choose: {
     think: 1.2, rushed: 0.7, again: 0.5,

@@ -12,8 +12,8 @@ import { otherSide, type Side } from './ground';
 import { act, anyWay, between, launch, roam, roll, say, spill, type Flight } from './ball';
 import { manAt } from './board';
 import { take } from './carry';
-import { bigTarget, extraBack, goingLong } from './calls';
-import { draw, looseChances, markTable, ruckWins } from './contests';
+import { bigTarget, goingLong, isLoose } from './calls';
+import { draw, looseChances, markTable, ruckWins, transfer, type MarkResult } from './contests';
 import { nearest, packFor, ticks } from './jobs';
 import type { AussieState, Contest, Man } from './state';
 
@@ -64,13 +64,17 @@ export function settleKick(st: AussieState, f: Flight): void {
   const lead = ahead(a) - ahead(d);
   const run = (x: Man): number => (x.runUp >= m.runUpFrom ? 1 : 0);
   const called = goingLong(st, side) && a === bigTarget(st, side);
-  const result = draw(markTable({
+  // A man in front with nobody to mind: Extra back's, the one he left, or the spare man sent to a target everybody knows about.
+  const free = defenders.find((x) => isLoose(st, x) || (called && st.spare[x.side]?.man === x.id)) ?? null;
+  const { wall, sent, cut, tell } = AUSSIE.call;
+  const table = markTable({
     edge: a.ratings.aerial - d.ratings.aerial, front: Math.abs(lead) < 0.3 ? 0 : lead > 0 ? 1 : -1, runUp: run(a) - run(d),
-    extraAttackers: attackers.length - 1, extraDefenders: defenders.length - 1 + (defenders.some((x) => extraBack(st, x.side) === x.id) ? AUSSIE.call.wall : 0) + (called ? AUSSIE.call.known : 0),
-    ...(called ? { tell: AUSSIE.call.tell } : {}),
-  }), st.rng);
+    extraAttackers: attackers.length - 1, extraDefenders: defenders.length - 1 + (!free ? 0 : isLoose(st, free) ? wall : sent),
+    ...(called ? { tell } : {}),
+  });
+  const result = draw(free ? transfer<MarkResult>(table, 'spoil', 'defender', cut) : table, st.rng);
   const all = [...attackers, ...defenders];
-  const won = result === 'attacker' ? a : result === 'defender' ? d : null;
+  const won = result === 'attacker' ? a : result === 'defender' ? (free ?? d) : null;
   const lost = won === a ? d : a;
   const grab = !!won && far && run(won) === 1 && ahead(won) < ahead(lost) - 0.3;
   st.contest = {
