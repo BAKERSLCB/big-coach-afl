@@ -26,14 +26,21 @@ const B = WIDTH / 2;
 /** The oval's long half-axis: chosen so it meets the outer posts exactly. */
 const A = LENGTH / 2 / Math.sqrt(1 - (HALF_MOUTH / B) * (HALF_MOUTH / B));
 
-/** +1 when the side kicks toward x = 100. Ends do not change until A2 brings quarters. */
-export const attackDir = (side: Side): 1 | -1 => (side === 'home' ? 1 : -1);
+/**
+ * Which way the home side is kicking: 1 toward x = 100. They change ends at every break, so nothing below
+ * can be asked about a side without it, and the compiler finds whoever forgets.
+ */
+export type Ends = 1 | -1;
+/** The first quarter and the third are to the right for the home side. */
+export const endsIn = (quarter: number): Ends => (quarter % 2 === 1 ? 1 : -1);
+/** +1 when the side kicks toward x = 100. */
+export const attackDir = (side: Side, ends: Ends): 1 | -1 => (side === 'home' ? ends : ends === 1 ? -1 : 1);
 /** The middle of the goals a side is kicking at. */
-export const goalOf = (side: Side): Vec => ({ x: side === 'home' ? LENGTH : 0, y: CENTRE.y });
+export const goalOf = (side: Side, ends: Ends): Vec => ({ x: attackDir(side, ends) > 0 ? LENGTH : 0, y: CENTRE.y });
 /** How far up the ground a point is for a side: 0 its own goal line, 100 the one it attacks. */
-export const upfield = (side: Side, p: Vec): number => (side === 'home' ? p.x : LENGTH - p.x);
+export const upfield = (side: Side, p: Vec, ends: Ends): number => (attackDir(side, ends) > 0 ? p.x : LENGTH - p.x);
 /** A point written from a side's own goal line, on the ground. */
-export const fromOwn = (side: Side, x: number, y: number): Vec => ({ x: side === 'home' ? x : LENGTH - x, y });
+export const fromOwn = (side: Side, x: number, y: number, ends: Ends): Vec => ({ x: attackDir(side, ends) > 0 ? x : LENGTH - x, y });
 
 function ovalValue(p: Vec, inset: number): number {
   const dx = (p.x - CENTRE.x) / (A - inset);
@@ -73,7 +80,7 @@ export interface Exit {
  * Over the goal line it is a goal between the inner posts and a behind out to the outer
  * ones. Hitting an inner post is a behind and an outer post is out (§5.1).
  */
-export function exitOf(from: Vec, to: Vec): Exit | null {
+export function exitOf(from: Vec, to: Vec, ends: Ends): Exit | null {
   if (inside(to)) return null;
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -84,7 +91,7 @@ export function exitOf(from: Vec, to: Vec): Exit | null {
     const y = from.y + dy * t;
     const off = Math.abs(y - CENTRE.y);
     if (t >= 0 && t <= 1 && off < HALF_MOUTH) {
-      best = { at: { x: line, y }, t, kind: off < HALF_GOAL ? 'goal' : 'behind', side: dx > 0 ? 'home' : 'away' };
+      best = { at: { x: line, y }, t, kind: off < HALF_GOAL ? 'goal' : 'behind', side: attackDir('home', ends) === (dx > 0 ? 1 : -1) ? 'home' : 'away' };
     }
   }
   if (best) return best;

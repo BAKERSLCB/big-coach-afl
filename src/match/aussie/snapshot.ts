@@ -10,7 +10,7 @@
 //     about it from the event, which comes when the ball arrives.
 //  3. The attack direction is read from `attack`, never from the side.
 import type { Vec } from '../core/vec';
-import type { Side } from './ground';
+import { endsIn, type Ends, type Side } from './ground';
 import type { Position } from './sheets';
 
 export type ActKind =
@@ -94,12 +94,21 @@ export interface ContestView {
   stageOnly: { outcome: 'mark' | 'gather' | 'spoil' | 'drop' | 'tap'; winner: number | null; loser: number | null; grab: boolean };
 }
 
-/** `free`: out on the full, and the other side has it on the line. `ball-up` and `interval` arrive with whole matches (A2). */
+/** `free`: out on the full, and the other side has it on the line. `interval`: a break, until the next quarter's men are set. */
 export type PhaseKind = 'set-up' | 'bounce' | 'throw-in' | 'ball-up' | 'kick-in' | 'play' | 'dead' | 'interval' | 'over' | 'free';
-/** `time`: the siren has gone and that was the match. */
-export type DeadReason = 'goal' | 'behind' | 'out' | 'time';
+/** `held`: locked up in a tackle, and the umpire will throw it up. `time`: the siren has gone and that was the match. */
+export type DeadReason = 'goal' | 'behind' | 'out' | 'held' | 'time';
 export interface Line { goals: number; behinds: number }
 export const points = (s: Line): number => s.goals * 6 + s.behinds;
+/** What a side had on the board at the end of each quarter, from what it kicked in each. */
+export function atEachSiren(byQuarter: readonly Record<Side, Line>[], side: Side): Line[] {
+  const now = { goals: 0, behinds: 0 };
+  return byQuarter.map((q) => {
+    now.goals += q[side].goals;
+    now.behinds += q[side].behinds;
+    return { ...now };
+  });
+}
 
 /** Lining one up. Null again once it has left the boot. */
 export interface ShotView {
@@ -120,12 +129,15 @@ export type RestartView =
   | { kind: 'bounce' }
   /** Thrown from `from` on the line, to come down at `at` between these two. */
   | { kind: 'throw-in'; from: Vec; at: Vec; rucks: readonly [number, number] }
+  /** Thrown up at `at` between these two, where it was locked up. */
+  | { kind: 'ball-up'; at: Vec; rucks: readonly [number, number] }
   /** `by` has it at `at`: from his goal square after a behind, or on the line when it was kicked out on the full. */
   | { kind: 'kick-in' | 'free'; by: number; at: Vec };
 
 /**
- * The end of a match is two events. `time`: the siren has gone but somebody still has his kick, or it is
- * in the air. `end`: that is the match, with the score. Most matches have only `end`, on the siren itself.
+ * The end of a quarter is one event or two. `time`: the siren has gone but somebody still has his kick, or it
+ * is in the air. Then `quarter-end`, or `end` for the match, with the score. Most quarters have only the second, on
+ * the siren itself. `quarter-start` is the siren that starts the second, third and last.
  * The men go on for a few seconds after it (`dead`, for `time`) before `finished`.
  *
  * `clearance` comes with the kick, the handball or the run that first gets it clear of a bounce or a
@@ -153,6 +165,8 @@ export type EventKind =
 export interface AussieEvent {
   kind: EventKind;
   tick: number;
+  /** The quarter it happened in, and so which way they were kicking (`endsAt`). Left out, the first. Always there from the sim. */
+  quarter?: number;
   side: Side | null;
   /** The man it happened to, then the other one. */
   man: number | null;
@@ -171,6 +185,8 @@ export interface AussieEvent {
   inside50?: boolean;
   /** tackle: he got the ball away. tap: it went to hand. */
   away?: boolean;
+  /** tackle: it is locked up under them, and that is a ball-up. */
+  trapped?: boolean;
   /** shot: from a mark, on the run, or a snap with a man on him. */
   how?: 'set' | 'run' | 'snap';
   /** behind: it hit the post on the way. */
@@ -189,9 +205,12 @@ export interface AussieEvent {
   call?: CallKind;
   /** call-off: the three entries are done, the coach dropped it, he asked for another one, or the siren. */
   why?: 'done' | 'dropped' | 'changed' | 'siren';
-  /** goal, behind, end: the score after it. */
+  /** goal, behind, quarter-end, end: the score after it. */
   score?: Record<Side, Line>;
 }
+
+/** Which way they were kicking when it happened. */
+export const endsAt = (e: Pick<AussieEvent, 'quarter'>): Ends => endsIn(e.quarter ?? 1);
 
 export interface AussieSnapshot {
   tick: number;
@@ -202,7 +221,7 @@ export interface AussieSnapshot {
   reason: DeadReason | null;
   /** Which passage of how many; null in a match with a clock. */
   passage: { n: number; of: number } | null;
-  /** To the siren. `left`: seconds, stopped from a goal to the next bounce. The lab match is one long quarter, so `quarters` is 1 and there is no quarter to name. */
+  /** To the siren. `left`: seconds of this quarter, stopped from a goal to the next bounce. In a break it is still the quarter just gone, with nothing left of it. */
   clock: { quarter: number; quarters: number; left: number; running: boolean } | null;
   men: ManView[];
   ball: BallView;
@@ -212,9 +231,11 @@ export interface AussieSnapshot {
   restart?: RestartView | null;
   /** Who last had it under control; null at a bounce. */
   possession: Side | null;
-  /** Which way each side is kicking. */
+  /** Which way each side is kicking: from the siren on, the way they will be next. */
   attack: Record<Side, 1 | -1>;
   score: Record<Side, Line>;
+  /** What each side kicked in each quarter so far, this one too: they add up to `score`. Always there from the sim. */
+  byQuarter?: readonly Record<Side, Line>[];
   /** The swap waiting for the next stoppage, as team sheet places. */
   pending: Record<Side, readonly [number, number] | null>;
   /** What each side has been asked for; null when it is playing its own game. Always there from the sim. */

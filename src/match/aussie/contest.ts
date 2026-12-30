@@ -11,6 +11,7 @@ import { AUSSIE } from './knobs';
 import { otherSide, type Side } from './ground';
 import { act, anyWay, between, launch, roam, roll, say, spill, type Flight } from './ball';
 import { manAt } from './board';
+import { ruckOf } from './restarts';
 import { take } from './carry';
 import { bigTarget, extraBack, goingLong } from './calls';
 import { draw, looseChances, markTable, ruckWins } from './contests';
@@ -156,7 +157,7 @@ export function landKick(st: AussieState, f: Flight): void {
 
 export function settleRuck(st: AussieState, f: Flight): void {
   const lands = f.t0 + f.ticks;
-  const [h, a] = f.what === 'throw-in' ? [st.men[st.rucks.home]!, st.men[st.rucks.away]!] : [manAt(st, 'home', 4), manAt(st, 'away', 4)];
+  const [h, a] = [st.men[ruckOf(st, 'home')]!, st.men[ruckOf(st, 'away')]!];
   const [hOff, aOff] = [dist(h.body.pos, f.to), dist(a.body.pos, f.to)];
   const late = AUSSIE.ruck.late;
   const even = roll(st, ruckWins(h.ratings.ruck - a.ratings.ruck));

@@ -164,7 +164,7 @@ export function looks(home: TeamSheet, away: TeamSheet, seeds: readonly number[]
         }
         if (e.kind === 'kick' || e.kind === 'shot') n.kicks++;
         if (e.kind === 'kick' && b.kind === 'flight') {
-          if (upfield(e.side!, b.to) < upfield(e.side!, b.from) - 1) n.back++;
+          if (upfield(e.side!, b.to, st.ends) < upfield(e.side!, b.from, st.ends) - 1) n.back++;
           if (last.to === e.man && last.by === e.other) n.returned++;
           last = { by: e.man!, to: e.other! };
         }

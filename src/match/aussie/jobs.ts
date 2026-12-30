@@ -109,7 +109,7 @@ function commit(st: AussieState, c: Contest): void {
     m.job = 'up';
     m.hold = null;
     const off = c.kind === 'ruck' ? 0.45 : id === first ? 0 : id === c.loser || id === c.winner ? 0.7 : 1.7 + i * 0.1;
-    let way = c.kind === 'ruck' ? { x: -attackDir(m.side), y: 0 } : norm({ x: m.body.pos.x - c.at.x, y: m.body.pos.y - c.at.y });
+    let way = c.kind === 'ruck' ? { x: -attackDir(m.side, st.ends), y: 0 } : norm({ x: m.body.pos.x - c.at.x, y: m.body.pos.y - c.at.y });
     // The third man comes in from the side of it, not behind the other two.
     if (c.kind === 'mark' && id !== first && id !== c.loser && id !== c.winner && st.ball.kind === 'flight') {
       const line = norm({ x: st.ball.from.x - c.at.x, y: st.ball.from.y - c.at.y });
@@ -142,6 +142,16 @@ function deadBall(st: AussieState): void {
       go(m, keepIn({ x: party.body.pos.x + way.x * (AUSSIE.passage.clearOf + 1.5), y: party.body.pos.y + way.y * (AUSSIE.passage.clearOf + 1.5) }, 0.5), s.jog);
     } else if (m.act?.kind === 'cheer' && since < 30) go(m, keepIn({ x: m.body.pos.x + m.body.heading.x * 4, y: m.body.pos.y + m.body.heading.y * 4 }, 4), 0.5);
     else if (since < 10 + (m.id * 5) % 14 || m.act?.kind === 'cheer' || m.act?.kind === 'gutted' || st.tick < m.stunned) brake(m.body, TICK_S);
+    else fallIn(st, m);
+  }
+}
+
+/** A break. They pull up where they are, and then it is off to the other end, each man to where he stands for the next bounce. */
+function changeEnds(st: AussieState): void {
+  const since = st.tick - st.phase.start;
+  for (const m of st.men) {
+    m.job = 'set';
+    if (since < ticks(AUSSIE.match.pullUp) + (m.id * 5) % 14 || st.tick < m.stunned) brake(m.body, TICK_S);
     else fallIn(st, m);
   }
 }
@@ -217,7 +227,7 @@ function afterIt(st: AussieState, at: Vec, busy: Set<number>): void {
         hunt(m, at);
         continue;
       }
-      const own = goalOf(otherSide(side));
+      const own = goalOf(otherSide(side), st.ends);
       const way = norm({ x: own.x - at.x, y: own.y - at.y });
       go(m, keepIn({ x: at.x + way.x * AUSSIE.pack.ring, y: at.y + way.y * AUSSIE.pack.ring }, 0.5), 1);
     }
@@ -233,7 +243,7 @@ function standTheMark(st: AussieState, carrier: Man, busy: Set<number>): void {
   busy.add(m.id);
   m.job = 'mark';
   const from = st.carry!.setShot?.mark ?? carrier.body.pos;
-  const g = norm({ x: goalOf(carrier.side).x - from.x, y: goalOf(carrier.side).y - from.y });
+  const g = norm({ x: goalOf(carrier.side, st.ends).x - from.x, y: goalOf(carrier.side, st.ends).y - from.y });
   const off = st.phase.kind === 'kick-in' ? AUSSIE.kickIn.stand : AUSSIE.mark.stand;
   const spot = keepIn({ x: from.x + g.x * off - g.y * 0.8, y: from.y + g.y * off + g.x * 0.8 }, 1);
   go(m, spot, AUSSIE.shape.run);
@@ -269,7 +279,7 @@ function close(st: AussieState, carrier: Man, busy: Set<number>): void {
     else go(first, beside(carrier, first, at, c.windup ? bootLine(st, carrier, c.windup) : carrier.body.heading), 1);
   }
   if (next && dist(next.body.pos, carrier.body.pos) < s.coverOff * 2) {
-    const own = goalOf(carrier.side);
+    const own = goalOf(carrier.side, st.ends);
     const way = norm({ x: own.x - carrier.body.pos.x, y: own.y - carrier.body.pos.y });
     busy.add(next.id);
     next.job = 'cover';
@@ -287,7 +297,7 @@ function byDepth(st: AussieState): Man[] {
 /** Where a man may stand while somebody lines one up: `to`, or beside the lane from the kicker to the goals, on the side he is on already so that nobody runs across it. */
 function offTheLine(st: AussieState, kicker: Man, m: Man, to: Vec): Vec {
   const s = st.carry!.setShot!;
-  const goal = goalOf(kicker.side);
+  const goal = goalOf(kicker.side, st.ends);
   const way = norm({ x: goal.x - s.back.x, y: goal.y - s.back.y });
   const on = (p: Vec): number => (p.x - s.back.x) * way.x + (p.y - s.back.y) * way.y;
   const off = (p: Vec): number => (p.x - s.back.x) * -way.y + (p.y - s.back.y) * way.x;
@@ -309,7 +319,8 @@ export function moveOthers(st: AussieState): void {
   const carrier = b.kind === 'held' ? st.men[b.by]! : null;
   const phase = st.phase.kind;
   if (phase === 'dead') return deadBall(st);
-  if (phase === 'reset' || phase === 'throw-in' || ((phase === 'kick-in' || phase === 'free') && !carrier)) {
+  if (phase === 'interval') return changeEnds(st);
+  if (phase === 'reset' || phase === 'throw-in' || phase === 'ball-up' || ((phase === 'kick-in' || phase === 'free') && !carrier)) {
     for (const m of st.men) if (!st.contest?.men.includes(m.id)) {
       m.job = 'set';
       fallIn(st, m);
@@ -386,10 +397,10 @@ export function moveOthers(st: AussieState): void {
     } else if (m.side === attacking && keeping(st, m.side, ball) && SPOTS[m.spot]!.x <= AUSSIE.call.home) {
       m.lead = null;
       place = guard(st, m, ball);
-    } else if (goingLong(st, m.side) && m === bigTarget(st, m.side) && (m.side !== attacking || (!m.lead && dist(m.body.pos, inTheSquare(m).to) > AUSSIE.call.square))) {
+    } else if (goingLong(st, m.side) && m === bigTarget(st, m.side) && (m.side !== attacking || (!m.lead && dist(m.body.pos, inTheSquare(st, m).to) > AUSSIE.call.square))) {
       // To the square first, whoever has it. Once he is there he may lead from it.
       m.lead = null;
-      place = inTheSquare(m);
+      place = inTheSquare(st, m);
     } else if (m.side === attacking) {
       if (kicker && m !== kicker && !st.carry?.setShot && (m.lead || leading < s.leaders)) {
         const on = m.lead !== null;
@@ -403,10 +414,10 @@ export function moveOthers(st: AussieState): void {
         if (dist(m.body.pos, m.lead.to) < 1.5) m.lead.until = st.tick;
         continue;
       }
-      place = goingLong(st, m.side) && m === bigTarget(st, m.side) ? inTheSquare(m) : support(st, m, ball);
+      place = goingLong(st, m.side) && m === bigTarget(st, m.side) ? inTheSquare(st, m) : support(st, m, ball);
     } else {
       m.lead = null;
-      place = opponentOf(st, m).id === extraBack(st, otherSide(m.side)) ? inFront(st, m, ball) : m === spare ? sweep(m, ball) : guard(st, m, ball);
+      place = opponentOf(st, m).id === extraBack(st, otherSide(m.side)) ? inFront(st, m, ball) : m === spare ? sweep(st, m, ball) : guard(st, m, ball);
     }
     if (carrier && st.carry?.setShot) {
       const to = offTheLine(st, carrier, m, place.to);

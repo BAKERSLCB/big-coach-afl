@@ -10,7 +10,7 @@ import { TICK_S } from '../core/engine';
 import { arrive, brake } from '../core/body';
 import { dist, norm, type Vec } from '../core/vec';
 import { AUSSIE } from './knobs';
-import { CENTRE, attackDir, fromOwn, goalOf, halfWidthAt, keepIn, otherSide, upfield, type Side } from './ground';
+import { CENTRE, attackDir, fromOwn, goalOf, halfWidthAt, keepIn, otherSide, upfield, type Ends, type Side } from './ground';
 import { bigTarget, goingLong, keeping, slowing } from './calls';
 import { closest, opponentOf, space, ticks } from './jobs';
 import { SPOTS } from './sheets';
@@ -41,28 +41,28 @@ const giveOf = (m: Man, ballOff: number): number => (ballOff < AUSSIE.shape.sagF
 export const readOf = (m: Man): number => AUSSIE.shape.read * (AUSSIE.stat.baseline - m.ratings.iq);
 
 /** His spot on the board, with the whole side sliding toward the ball. A side with the ball deep in its own end keeps men up the ground to kick to. */
-export function homeSpot(m: Man, ball: Vec, spot = m.spot): Vec {
+export function homeSpot(m: Man, ball: Vec, ends: Ends, spot = m.spot): Vec {
   const s = SPOTS[spot]!;
   const c = AUSSIE.shape;
-  const up = upfield(m.side, ball);
+  const up = upfield(m.side, ball, ends);
   const x = clamp(s.x + (up - 50) * c.follow, c.deepest + s.x * 0.3, 100 - c.deepest);
   if (s.position === 'wing') {
     // The wing keeps the ground wide: near the line, up ahead of the ball.
-    const wide = keepIn(fromOwn(m.side, x + 4, 0), 1);
+    const wide = keepIn(fromOwn(m.side, x + 4, 0, ends), 1);
     return { x: wide.x, y: CENTRE.y - halfWidthAt(wide.x) + c.wide };
   }
   const y = s.y + (ball.y - CENTRE.y) * c.across + (habit(m.id, 2) - 0.5) * 4;
-  return keepIn(fromOwn(m.side, x, y), 4);
+  return keepIn(fromOwn(m.side, x, y, ends), 4);
 }
 
 /** Go long: the one with the most on his man has the goal square to himself, and the other tall gives him the room. */
 const spotFor = (st: AussieState, m: Man, ball: Vec): Vec =>
-  homeSpot(m, ball, SPOTS[m.spot]!.position === 'key-forward' && goingLong(st, m.side) ? SPOTS.findIndex((s) => s.position === 'key-forward') : m.spot);
+  homeSpot(m, ball, st.ends, SPOTS[m.spot]!.position === 'key-forward' && goingLong(st, m.side) ? SPOTS.findIndex((s) => s.position === 'key-forward') : m.spot);
 /** … and that is where he goes, flat out, whoever has the ball. */
-export function inTheSquare(m: Man): Place {
-  const goal = goalOf(m.side);
+export function inTheSquare(st: AussieState, m: Man): Place {
+  const goal = goalOf(m.side, st.ends);
   m.job = 'hold';
-  return { to: { x: goal.x - attackDir(m.side) * AUSSIE.call.square, y: CENTRE.y }, give: 0.6, most: 1 };
+  return { to: { x: goal.x - attackDir(m.side, st.ends) * AUSSIE.call.square, y: CENTRE.y }, give: 0.6, most: 1 };
 }
 
 /** With the ball, and nothing better to do: his spot, a few steps off the nearest man on the side the ball would come. */
@@ -85,7 +85,7 @@ export function guard(st: AussieState, m: Man, ball: Vec): Place {
   // What he goes by is where the man was a moment ago.
   const late = 1 / Math.max(1, (s.lateLeast + (s.lateMost - s.lateLeast) * habit(m.id, 3) + readOf(m)) / TICK_S);
   m.seen = m.seen && dist(m.seen, opp.body.pos) < 12 ? { x: m.seen.x + (opp.body.pos.x - m.seen.x) * late, y: m.seen.y + (opp.body.pos.y - m.seen.y) * late } : { ...opp.body.pos };
-  const own = goalOf(otherSide(m.side));
+  const own = goalOf(otherSide(m.side), st.ends);
   const d = dist(ball, opp.body.pos);
   const danger = dist(own, opp.body.pos) < s.danger && dist(own, ball) < s.dangerBall;
   // Slow it down: they get no more room than they are given in front of goal.
@@ -118,9 +118,9 @@ export function spareOf(st: AussieState, side: Side, ball: Vec): Man | null {
   st.spare[side] = { man: man.id, until: st.tick + ticks(s.spareFor) };
   return man;
 }
-export function sweep(m: Man, ball: Vec): Place {
+export function sweep(st: AussieState, m: Man, ball: Vec): Place {
   const s = AUSSIE.shape;
-  const own = goalOf(otherSide(m.side));
+  const own = goalOf(otherSide(m.side), st.ends);
   const d = dist(own, ball);
   const off = clamp(d / 2, Math.min(s.spareLeast, d * 0.7), s.spareMost);
   const way = norm({ x: own.x - ball.x, y: own.y - ball.y });
@@ -141,7 +141,7 @@ export function inFront(st: AussieState, m: Man, ball: Vec): Place {
 export function runPast(st: AussieState, m: Man, carrier: Man): void {
   const s = AUSSIE.shape;
   const c = st.carry!;
-  const d = attackDir(m.side);
+  const d = attackDir(m.side, st.ends);
   const gone = st.wrap ? 0 : (st.tick - c.since) * TICK_S;
   const on = clamp(-3 + gone * s.outletPace, -3, 5);
   const at = carrier.body.pos;
@@ -155,9 +155,9 @@ export function runPast(st: AussieState, m: Man, carrier: Man): void {
 export function outletFor(st: AussieState, carrier: Man): { man: number | null; side: 1 | -1 } {
   const s = AUSSIE.shape;
   const at = carrier.body.pos;
-  const room = (y: number): number => space(st, carrier.side, keepIn({ x: at.x + attackDir(carrier.side) * 3, y: at.y + y }, 1));
+  const room = (y: number): number => space(st, carrier.side, keepIn({ x: at.x + attackDir(carrier.side, st.ends) * 3, y: at.y + y }, 1));
   const side = room(s.outletOff) >= room(-s.outletOff) ? 1 : -1;
-  const to = { x: at.x - attackDir(carrier.side) * 3, y: at.y + side * s.outletOff };
+  const to = { x: at.x - attackDir(carrier.side, st.ends) * 3, y: at.y + side * s.outletOff };
   const slow = (m: Man): number => (['key-defender', 'key-forward', 'ruck'].includes(SPOTS[m.spot]!.position) ? 5 : 0);
   let best: Man | null = null;
   let least: number = s.outletFrom;
@@ -186,12 +186,12 @@ export function maybeLead(st: AussieState, m: Man, kicker: Man): void {
   if (m.lead || st.tick < m.leadAgain) return;
   const from = m.body.pos;
   const d = dist(from, kicker.body.pos);
-  const up = upfield(m.side, from);
-  if (d < s.leadFrom || d > s.leadTo || up < upfield(m.side, kicker.body.pos) - 8) return;
+  const up = upfield(m.side, from, st.ends);
+  if (d < s.leadFrom || d > s.leadTo || up < upfield(m.side, kicker.body.pos, st.ends) - 8) return;
   const opp = closest(st, m.side, from);
   const at = norm({ x: kicker.body.pos.x - from.x, y: kicker.body.pos.y - from.y });
   const off = norm({ x: from.x - opp.body.pos.x, y: from.y - opp.body.pos.y });
-  const on = attackDir(m.side);
+  const on = attackDir(m.side, st.ends);
   // Slow it down: short, and where he can be found.
   const length = s.leadLength - (keeping(st, m.side, kicker.body.pos) ? AUSSIE.call.handy : 0);
   let best: Vec | null = null;

@@ -6,7 +6,7 @@
 // and round once by drawing against the total.
 import type { Rng } from '../../utils/rng';
 import { AUSSIE } from './knobs';
-import { CENTRE, goalOf, type Side } from './ground';
+import { CENTRE, goalOf, type Ends, type Side } from './ground';
 import { dist, type Vec } from '../core/vec';
 
 export type Table<K extends string> = Record<K, number>;
@@ -113,15 +113,17 @@ export function ruckWins(edge: number): number {
 
 export type ShotKind = 'set' | 'run' | 'snap';
 /** §5.6: a goal, %. */
-export function shotChance(at: Vec, side: Side, kicking: number, kind: ShotKind): number {
+export function shotChance(at: Vec, side: Side, kicking: number, kind: ShotKind, ends: Ends): number {
   const s = AUSSIE.shot;
-  const metres = dist(at, goalOf(side));
+  const metres = dist(at, goalOf(side, ends));
   const base = metres < s.closeTo ? s.close : metres < s.nearTo ? s.near : metres < s.farTo ? s.far : s.beyond;
   // 0 straight in front, 1 on the goal line out by the boundary.
   const wide = metres > 0 ? Math.abs(at.y - CENTRE.y) / metres : 0;
   return pct(base - wide * s.angle - (kind === 'run' ? s.onRun : kind === 'snap' ? s.snap : 0) + (kicking - AUSSIE.stat.baseline) * s.perKicking);
 }
 
+/** §5.4: he has not got it away. How often it is locked up under them and has to be thrown up, %, with `others` right there on top of it. */
+export const lockedUp = (others: number): number => pct(AUSSIE.tackle.trap + others * AUSSIE.tackle.trapEach);
 /** §5.4's first two rows, %: he gets it away before he is wrapped up. */
 export function getsItAway(ground: number, pressure: number): number {
   const t = AUSSIE.tackle;

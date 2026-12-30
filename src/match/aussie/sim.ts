@@ -6,7 +6,7 @@ import { makeBody, maxSpeedFor } from '../core/body';
 import { makeRng } from '../../utils/rng';
 import { TICK_S } from '../core/engine';
 import { dist } from '../core/vec';
-import { attackDir, exitOf, goalOf, type Side } from './ground';
+import { attackDir, endsIn, exitOf, goalOf, type Side } from './ground';
 import { AUSSIE } from './knobs';
 import { SPOTS, ratingsAt, startBoard, type TeamSheet } from './sheets';
 import { commitSwaps, queueSwap } from './board';
@@ -26,24 +26,26 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
   /** `swaps` is read live, so the lab can add to it as the match is watched. */
   constructor(home: TeamSheet, away: TeamSheet, seed: number, private readonly swaps: readonly SwapInput[] = []) {
     const teams = { home, away };
+    const ends = endsIn(1);
     const men: Man[] = SIDES.flatMap((side, s) => {
       const board = startBoard(teams[side]);
       return teams[side].men.map((f, who) => {
       const spot = board.indexOf(who);
       return {
         id: s * SPOTS.length + who, side, who, spot,
-        body: makeBody({ x: 0, y: 0 }, maxSpeedFor(f.stats.speed), { x: attackDir(side), y: 0 }),
+        body: makeBody({ x: 0, y: 0 }, maxSpeedFor(f.stats.speed), { x: attackDir(side, ends), y: 0 }),
         ratings: ratingsAt(f, SPOTS[spot]!.position), act: null, stunned: 0, lead: null, leadAgain: 0, hold: null, seen: null, job: 'set', runUp: 0,
       };
       });
     });
-    for (const m of men) m.body.pos = bounceSpot(m);
+    for (const m of men) m.body.pos = bounceSpot(m, ends);
     this.state = {
       tick: 0, rng: makeRng(seed), teams, men, ball: { kind: 'loose', at: { x: 50, y: 38 } },
       phase: { kind: 'reset', start: 0 }, carry: null, contest: null, wrap: null, lunge: null, pack: null, fedBy: null, chain: null, burnt: { home: null, away: null }, tight: null,
       restart: { kind: 'bounce' }, ready: 0, rucks: { home: 4, away: 16 }, spare: { home: null, away: null }, possession: null, reboundFor: null,
       score: { home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } },
-      passage: 0, left: ticks(AUSSIE.match.length), running: false, siren: false, overAt: null, pending: { home: null, away: null }, calls: { home: null, away: null }, events: [], finished: false,
+      quarter: 1, ends, byQuarter: [{ home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } }],
+      passage: 0, left: ticks(AUSSIE.match.quarter), running: false, siren: false, overAt: null, pending: { home: null, away: null }, calls: { home: null, away: null }, events: [], finished: false,
     };
     // Swaps made before the first bounce are the starting board, one after another.
     for (const s of swaps) if (s.tick === 0 && !s.call) {
@@ -51,7 +53,7 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
       commitSwaps(this.state);
     }
     startPassage(this.state);
-    for (const m of men) m.body.pos = bounceSpot(m);
+    for (const m of men) m.body.pos = bounceSpot(m, ends);
   }
 
   get tick(): number {
@@ -84,7 +86,7 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
     return {
       tick: st.tick, events: st.events,
       phase: st.finished ? 'over' : p.kind === 'reset' ? 'set-up' : p.kind, phaseAt: p.start, reason: p.kind === 'dead' ? p.reason : null,
-      passage: null, clock: { quarter: 1, quarters: 1, left: st.left * TICK_S, running: st.running },
+      passage: null, clock: { quarter: st.quarter, quarters: AUSSIE.match.quarters, left: st.left * TICK_S, running: st.running },
       men: st.men.map((m): ManView => {
         const f = st.teams[m.side].men[m.who]!;
         const v = m.body.vel;
@@ -96,11 +98,11 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
       }),
       ball: ballView(st),
       contest: c && { kind: c.kind, at: c.at, lands: c.lands, men: [...c.men], stageOnly: { outcome: c.outcome, winner: c.winner, loser: c.loser, grab: c.grab } },
-      shot: set && st.ball.kind === 'held' ? { by: st.ball.by, mark: set.mark, from: set.kick, metres: dist(set.kick, goalOf(st.men[st.ball.by]!.side)), chance: set.chance, start: set.start, leaves: set.leaves } : null,
+      shot: set && st.ball.kind === 'held' ? { by: st.ball.by, mark: set.mark, from: set.kick, metres: dist(set.kick, goalOf(st.men[st.ball.by]!.side, st.ends)), chance: set.chance, start: set.start, leaves: set.leaves } : null,
       restart: restartView(st),
       possession: st.possession,
-      attack: { home: attackDir('home'), away: attackDir('away') },
-      score: scoreNow(st), pending: { ...st.pending },
+      attack: { home: attackDir('home', st.ends), away: attackDir('away', st.ends) },
+      score: scoreNow(st), byQuarter: st.byQuarter.map((q) => ({ home: { ...q.home }, away: { ...q.away } })), pending: { ...st.pending },
       calls: { home: st.calls.home && { ...st.calls.home }, away: st.calls.away && { ...st.calls.away } }, finished: st.finished,
     };
   }
@@ -109,15 +111,16 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
 /** Said from the whistle until the ball is somebody's. */
 function restartView(st: AussieState): RestartView | null {
   const r = st.restart;
-  if (st.phase.kind === 'play' || st.overAt !== null) return null;
+  if (st.phase.kind === 'play' || st.phase.kind === 'interval' || st.overAt !== null) return null;
   if (r.kind === 'throw-in') return { kind: r.kind, from: r.from, at: r.at, rucks: [st.rucks.home, st.rucks.away] };
+  if (r.kind === 'ball-up') return { kind: r.kind, at: r.at, rucks: [st.rucks.home, st.rucks.away] };
   return r.kind === 'bounce' ? r : { kind: r.kind, by: r.by, at: r.at };
 }
 
 function ballView(st: AussieState): BallView {
   const b = st.ball;
   if (b.kind !== 'flight') return b.kind === 'held' ? { kind: 'held', by: b.by } : { kind: 'loose', at: b.at };
-  const x = b.what === 'bounce' || b.what === 'throw-in' ? null : exitOf(b.from, b.to);
+  const x = b.what === 'bounce' || b.what === 'throw-in' ? null : exitOf(b.from, b.to, st.ends);
   return {
     kind: 'air', what: b.what, from: b.from, to: b.to, z0: b.lift0, z1: b.lift1, peak: b.peak, t0: b.t0, ticks: b.ticks,
     hops: b.what === 'spill' ? Math.max(1, Math.round(b.metres / 1.6)) : 0,

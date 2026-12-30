@@ -1,18 +1,18 @@
 // src/match/aussie/play.ts — the passage: a bounce in the middle, and on until somebody kicks a goal. A
-// behind or a ball over the line stops it only as long as it takes to start again from there
-// (restarts.ts). Nothing else ends one but the siren, and a man with a mark in range still has his kick
-// after that. What the man with the ball does is carry.ts, a ball in dispute is contest.ts, and
-// everybody else is jobs.ts.
+// behind, a ball over the line or one locked up in a tackle stops it only as long as it takes to start again
+// from there (restarts.ts). Nothing else ends one but the siren, and a man with a mark in range still has his
+// kick after that. Four sirens to a match: after the first three they change ends and go again. What the man
+// with the ball does is carry.ts, a ball in dispute is contest.ts, and everybody else is jobs.ts.
 import { dist, norm, type Vec } from '../core/vec';
 import { AUSSIE } from './knobs';
-import { CENTRE, HALF_GOAL, exitOf, inside, keepIn, otherSide, upfield } from './ground';
+import { CENTRE, HALF_GOAL, endsIn, exitOf, inside, keepIn, otherSide, upfield } from './ground';
 import { act, launch, say, type Flight } from './ball';
 import { commitSwaps } from './board';
 import { endCall } from './calls';
 import { stepCarry, stepLunge, take } from './carry';
 import { contestLoose, handsOut, landKick, landRuck, settleAt, settleKick, settleRuck } from './contest';
 import { ballSpot, nearest, ticks } from './jobs';
-import { bounceSpot, freeKick, inTheMiddle, kickIn, rucksFor, startRestart, stepKickIn, stepThrowIn, throwIn, waitForRucks } from './restarts';
+import { ballUp, bounceSpot, freeKick, inTheMiddle, kickIn, rucksFor, startRestart, stepKickIn, stepThrowIn, throwIn, waitForRucks } from './restarts';
 import { points, type DeadReason, type Line } from './snapshot';
 import type { AussieState, Man, Restart } from './state';
 
@@ -29,12 +29,12 @@ function end(st: AussieState, reason: DeadReason, next: Restart | null = null): 
   st.phase = { kind: 'dead', start: st.tick, reason };
   st.carry = st.contest = st.wrap = st.lunge = st.pack = st.chain = st.tight = null;
   st.restart = next ?? { kind: 'bounce' };
-  st.ready = st.tick + pauseFor(st, reason) + ticks(st.restart.kind === 'bounce' ? AUSSIE.passage.setUp : st.restart.kind === 'throw-in' ? AUSSIE.throwIn.least : AUSSIE.kickIn.least);
+  st.ready = st.tick + pauseFor(st, reason) + ticks(st.restart.kind === 'bounce' ? AUSSIE.passage.setUp : st.restart.kind === 'throw-in' ? AUSSIE.throwIn.least : st.restart.kind === 'ball-up' ? AUSSIE.ballUp.least : AUSSIE.kickIn.least);
   for (const m of st.men) {
     m.lead = null;
     m.hold = null;
   }
-  if (st.restart.kind === 'throw-in') st.rucks = rucksFor(st, st.restart.at);
+  if (st.restart.kind === 'throw-in' || st.restart.kind === 'ball-up') st.rucks = rucksFor(st, st.restart.at);
 }
 
 /** That is the match. They are out there a few seconds yet: the winners get round one of theirs, and the losers wish they were somewhere else. */
@@ -58,6 +58,35 @@ function fullTime(st: AussieState): void {
   }
   say(st, 'end', null, at, { score: scoreNow(st) });
 }
+/**
+ * Quarter time, half time or three-quarter time. From here on they are kicking the other way, and whatever the
+ * coach had waiting on the board happens now.
+ */
+function breakTime(st: AussieState): void {
+  const at = keepIn(ballSpot(st), 0.3);
+  st.ball = { kind: 'loose', at };
+  st.siren = true;
+  st.running = false;
+  st.carry = st.contest = st.wrap = st.lunge = st.pack = st.chain = st.tight = null;
+  st.possession = st.reboundFor = null;
+  st.restart = { kind: 'bounce' };
+  for (const m of st.men) m.lead = m.hold = m.seen = null;
+  st.phase = { kind: 'interval', start: st.tick };
+  st.ready = st.tick + ticks(AUSSIE.match.change);
+  say(st, 'quarter-end', null, at, { score: scoreNow(st) });
+  st.ends = endsIn(st.quarter + 1);
+  commitSwaps(st);
+}
+function nextQuarter(st: AussieState): void {
+  st.quarter++;
+  st.left = ticks(AUSSIE.match.quarter);
+  st.siren = false;
+  st.byQuarter.push({ home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } });
+  say(st, 'quarter-start', null, CENTRE);
+  startPassage(st);
+}
+const timeUp = (st: AussieState): void => (st.quarter < AUSSIE.match.quarters ? breakTime(st) : fullTime(st));
+
 /** The siren. It waits for a pass in the air or a man in a tackle; a shot in the air, or a man lining one up, still counts. */
 function siren(st: AussieState): void {
   const b = st.ball;
@@ -65,7 +94,7 @@ function siren(st: AussieState): void {
     st.siren = true;
     return say(st, 'time', b.by === null ? null : st.men[b.by]!, ballSpot(st));
   }
-  if (b.kind !== 'flight' && !st.wrap && !st.carry?.windup) fullTime(st);
+  if (b.kind !== 'flight' && !st.wrap && !st.carry?.windup) timeUp(st);
 }
 
 /** Who gets to the scorer: the near ones, from every side of him there is somebody on. Not the ruck or the midfield, or the bounce would wait for them. */
@@ -96,7 +125,7 @@ function crossed(st: AussieState, f: Flight, x: NonNullable<ReturnType<typeof ex
     return end(st, 'out', full ? freeKick(st, otherSide(f.side!), x.at, f.by) : throwIn(x.at));
   }
   const own = by && by.side === x.side ? by : null;
-  st.score[x.side][kind === 'goal' ? 'goals' : 'behinds']++;
+  for (const line of [st.score, st.byQuarter[st.quarter - 1]!]) line[x.side][kind === 'goal' ? 'goals' : 'behinds']++;
   say(st, kind, own, x.at, { side: x.side, score: scoreNow(st), ...(own ? { metres: dist(f.from, x.at) } : {}), ...(kind === 'behind' && own && Math.abs(Math.abs(x.at.y - CENTRE.y) - HALF_GOAL) < AUSSIE.shot.post ? { post: true } : {}) });
   if (own && kind === 'goal') {
     // His mates come to him; the men who were on it wish they were somewhere else.
@@ -106,6 +135,16 @@ function crossed(st: AussieState, f: Flight, x: NonNullable<ReturnType<typeof ex
     for (const m of nearest(st.men.filter((x) => x.side !== own.side && !inTheMiddle(x)), own.body.pos).slice(0, 4)) act(st, m, 'gutted', st.tick + 4 + (m.id * 3) % 7, { until });
   }
   end(st, kind, kind === 'behind' ? kickIn(st, otherSide(x.side), x.at) : null);
+}
+
+/** He is not going to get it out, and neither is anybody else. The umpire wants it back, and throws it up. */
+function noWayOut(st: AussieState, m: Man): void {
+  const by = st.men[st.wrap!.tackler]!;
+  const at = { ...m.body.pos };
+  st.ball = { kind: 'loose', at };
+  for (const x of [m, by]) x.stunned = st.tick + ticks(AUSSIE.tackle.down * 0.7);
+  say(st, 'tackle', by, at, { other: m.id, away: false, trapped: true });
+  end(st, 'held', ballUp(at));
 }
 
 function landed(st: AussieState, f: Flight): void {
@@ -160,20 +199,25 @@ export function stepPlay(st: AussieState): void {
   }
   st.running = p.kind !== 'reset' && !(p.kind === 'dead' && p.reason === 'goal') && !st.siren;
   if (st.running && st.left > 0) st.left--;
+  if (p.kind === 'interval') {
+    // Another swap in the break goes on the board there and then.
+    commitSwaps(st);
+    return st.tick - p.start < ticks(AUSSIE.match.change) ? undefined : nextQuarter(st);
+  }
   if (p.kind === 'dead') {
     // The siren has gone, or goes now: nothing starts again.
-    if (st.siren || st.left <= 0) return st.tick - p.start < (p.reason === 'goal' ? ticks(AUSSIE.match.lastGoal) : 0) ? undefined : fullTime(st);
+    if (st.siren || st.left <= 0) return st.tick - p.start < (p.reason === 'goal' ? ticks(AUSSIE.match.lastGoal) : 0) ? undefined : timeUp(st);
     if (st.tick - p.start < pauseFor(st, p.reason)) return;
     return st.restart.kind === 'bounce' ? startPassage(st) : startRestart(st);
   }
   if (st.left <= 0 && !st.siren) {
     siren(st);
-    if (st.overAt !== null) return;
+    if (st.overAt !== null || st.phase.kind === 'interval') return;
   }
   if (p.kind === 'reset') {
     const waited = st.tick - p.start;
     // The six round the circle have to be there. The rest only have to be on their way.
-    const ready = st.men.every((m) => dist(m.body.pos, bounceSpot(m)) < (inTheMiddle(m) ? 2 : AUSSIE.passage.near));
+    const ready = st.men.every((m) => dist(m.body.pos, bounceSpot(m, st.ends)) < (inTheMiddle(m) ? 2 : AUSSIE.passage.near));
     if ((ready && waited >= ticks(AUSSIE.passage.resetLeast)) || (waited >= ticks(AUSSIE.passage.resetMost) && !waitForRucks(st, waited - ticks(AUSSIE.passage.resetMost)))) {
       st.phase = { kind: 'bounce', start: st.tick };
       launch(st, upInTheAir({ ...CENTRE }));
@@ -181,14 +225,14 @@ export function stepPlay(st: AussieState): void {
     }
     return;
   }
-  if (p.kind === 'throw-in' && st.restart.kind === 'throw-in') stepThrowIn(st, st.restart);
+  if (st.restart.kind === p.kind && (st.restart.kind === 'throw-in' || st.restart.kind === 'ball-up')) stepThrowIn(st, st.restart);
   if ((p.kind === 'kick-in' || p.kind === 'free') && (st.restart.kind === 'kick-in' || st.restart.kind === 'free')) stepKickIn(st, st.restart);
 
   const b = st.ball;
   if (st.lunge && b.kind !== 'held') stepLunge(st, null);
   if (b.kind === 'flight') {
     // It leaves the ground at the crossing, not where it would have come down.
-    const x = b.what === 'bounce' || b.what === 'throw-in' ? null : exitOf(b.from, b.to);
+    const x = b.what === 'bounce' || b.what === 'throw-in' ? null : exitOf(b.from, b.to, st.ends);
     if (x) {
       if (st.tick - b.t0 >= Math.max(1, Math.round(b.ticks * x.t))) crossed(st, b, x);
       return;
@@ -199,7 +243,7 @@ export function stepPlay(st: AussieState): void {
     }
     if ((b.what === 'kick' || b.what === 'shot') && b.t0 + b.ticks - st.tick === HANDS) handsOut(st, b);
     // A kick after the siren that comes down in play is no use to anybody.
-    if (st.tick - b.t0 >= b.ticks) st.siren ? fullTime(st) : landed(st, b);
+    if (st.tick - b.t0 >= b.ticks) st.siren ? timeUp(st) : landed(st, b);
     return;
   }
   if (b.kind === 'loose') {
@@ -208,10 +252,11 @@ export function stepPlay(st: AussieState): void {
   }
 
   const m = st.men[b.by]!;
-  if (st.reboundFor === m.side && upfield(m.side, m.body.pos) >= 50) {
+  if (st.reboundFor === m.side && upfield(m.side, m.body.pos, st.ends) >= 50) {
     st.reboundFor = null;
     say(st, 'rebound', m, m.body.pos);
   }
+  if (st.wrap?.trapped && st.tick >= st.wrap.until) return noWayOut(st, m);
   stepCarry(st, m);
   // The kick-in is over once he has kicked it, or played on.
   if ((st.phase.kind === 'kick-in' || st.phase.kind === 'free') && !st.carry?.protectedMark) st.phase = { kind: 'play', start: st.tick };

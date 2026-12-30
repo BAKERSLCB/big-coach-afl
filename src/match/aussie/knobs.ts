@@ -14,8 +14,10 @@ export const AUSSIE = {
   fit: { natural: 100, related: 92, unrelated: 80 },
   /** Height in Aerial and Ruck (§5.2): points a centimetre from `from`, capped. */
   height: { from: 190, perCm: 0.5, cap: 6 },
-  /** The lab match: one long quarter, by a clock that stops from a goal to the next bounce. `outro`: seconds they are out there after the siren. */
-  match: { length: 415, outro: 5, /** After a goal kicked once it has gone. */ lastGoal: 2.6 },
+  /** §2, O1: four quarters, each by a clock that stops from a goal to the next bounce. `outro`: seconds they are out there after the last siren. */
+  match: { quarter: 120, quarters: 4, outro: 5, /** After a goal kicked once it has gone. */ lastGoal: 2.6,
+    /** A break: seconds before they start for the other end, and seconds in all until they are set there. */
+    pullUp: 2.4, change: 17 },
   /** From one bounce in the middle to the next goal, and the stops on the way. */
   passage: { deadPause: 1.8, goalPause: 3.8,
     /** Seconds the scorer's mates are round him before they head back, how many of them, and from how far, metres. */
@@ -69,13 +71,15 @@ export const AUSSIE = {
   wind: { kick: 0.3, snap: 0.2, handball: 0.15, /** Share of his running pace while he does it. */ pace: 0.75 },
   /** §5.3 The loose ball. */
   loose: { perMetre: 10, perPoint: 0.5, most: 15, reach: 2, grab: 0.9, extraAttacker: 5, rollMost: 5, /** How much harder a man turns back for a ball he has run past than he starts. */ prop: 1.7 },
-  /** §5.4 Only two of the five rows until A3: away in time, or spilled. */
+  /** §5.4 Four of the five rows until A3: away in time, spilled, locked up, or broken. */
   tackle: { away: 40, spill: 22, miss: 12, reach: 1.3,
     /** Seconds from going for him to having him, and how long a man who gets nothing is out of it. */
     notice: 0.2, lunge: 0.9,
      perPoint: 0.5, most: 15, stun: 0.7, prior: 0.3, safe: 0.3,
     /** Seconds he is held before it comes out, how fast he drags the other man meanwhile, and how long he is down after. */
-    holdLeast: 0.5, holdMost: 0.9, drag: 1.4, down: 1.1 },
+    holdLeast: 0.5, holdMost: 0.9, drag: 1.4, down: 1.1,
+    /** Not got away, % that is locked up under them and thrown up; more for each other man within `trapNear` metres; and seconds he is held before the umpire has seen enough. */
+    trap: 10, trapEach: 12, trapNear: 3, trapHold: 1.2 },
   /** §5.5 The ruck. */
   ruck: { perPoint: 0.5, most: 25, toHand: 60, up: 1.3, peak: 5, /** Further from the drop than this as it comes down, metres, and he does not get a hand to it. */ late: 1.8 },
   /** §5.6 The shot, % goal straight in front from a set kick. */
@@ -217,6 +221,8 @@ export const AUSSIE = {
   },
   /** Out of bounds: thrown back in over the boundary umpire's head. */
   throwIn: { far: 9, up: 1.3, peak: 5.5, least: 1.4, most: 4, ruckFrom: 26, clear: 9 },
+  /** Locked up in a tackle: the umpire throws it up between the two rucks, no nearer than this to the line, metres. */
+  ballUp: { inFrom: 5, up: 1.3, peak: 4.6, least: 1.6, most: 4 },
   /** Out on the full: taken this far in from the line, metres. */
   freeKick: { inFrom: 1.5, pause: 1.3 },
   /** After a behind. `zone`: metres the other side stands off in front of the man they mind, and `pocket`: off the two short ones. `kick`: the shortest one worth having. */
