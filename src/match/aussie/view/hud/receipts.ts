@@ -50,6 +50,16 @@ export function callReceiptAt(events: readonly AussieEvent[], time: number, team
   return null;
 }
 
+/** As big as it gets, CSS px: a line too long for it goes on to a second. */
+export const SLIP = { w: 286, h: 82 } as const;
+const OFF = 8;
+/** Its bottom right corner: out of the board's button, which is what it is about. Held upright the calls are in between, so it goes over them; and in a window too short for it to go under the menu's buttons it goes beside them. */
+export function slipAt(l: AussieLayout): { right: number; foot: number } {
+  const { boardButton: b, dock, calls } = l;
+  const foot = (l.orientation === 'portrait' ? Math.min(b.y, calls.y) : b.y) - OFF;
+  return { right: foot - SLIP.h < dock.y + dock.h ? dock.x - OFF : b.x + b.w, foot };
+}
+
 export class ReceiptSlip {
   private readonly title = el('strong');
   private readonly yours = el('span');
@@ -62,9 +72,9 @@ export class ReceiptSlip {
     parent.append(this.root);
   }
   relayout(l: AussieLayout): void {
-    // Out of the board's button, which is what it is about.
-    this.root.style.right = `${l.vp.w - l.boardButton.x - l.boardButton.w}px`;
-    this.root.style.bottom = `${l.vp.h - l.boardButton.y + 8}px`;
+    const { right, foot } = slipAt(l);
+    this.root.style.right = `${l.vp.w - right}px`;
+    this.root.style.bottom = `${l.vp.h - foot}px`;
   }
   sync(events: readonly AussieEvent[], time: number, speed: number, busy: boolean): void {
     const r = busy ? null : receiptAt(events, time, this.teams, this.side, speed) ?? callReceiptAt(events, time, this.teams, this.side, speed);

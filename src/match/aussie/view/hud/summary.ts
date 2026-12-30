@@ -136,11 +136,12 @@ export class SummaryCard {
       el('tr', {}, ...SIDES.flatMap((k, i) => [...(i ? [el('td')] : []), el('th', { attrs: { scope: 'col' } }, wear(el('i', { class: 'ah-swatch' }), this.teams[k].kit), this.teams[k].short)])),
       ...rows.map((r) => el('tr', {}, el('td', { text: r.home, attrs: r.more === 'home' ? { 'data-more': '' } : {} }), el('th', { text: r.label, attrs: { scope: 'row' } }), el('td', { text: r.away, attrs: r.more === 'away' ? { 'data-more': '' } : {} }))));
     const half = Math.ceil(m.rows.length / 2);
+    const calls = this.mine === null ? [] : [col('Your moves and calls', ...(moves.length ? moves : [el('p', { class: 'ah-f-move', text: 'None. You picked them and got out of their way.' })]))];
+    const bests = best.length ? [col('Best on ground', ...best)] : [];
+    // The quarters are three short lines, so the best go under them and not under the longer list beside it.
+    const lists = (s.byQuarter?.length ?? 0) > 1 ? [el('div', {}, col('Quarter by quarter', quarterTable(quarterModel(s, this.teams), this.teams, true)), ...bests), ...calls] : [...calls, ...bests];
     this.pages = [
-      [...(report ? [el('h4', { text: report.head })] : []),
-        ...((s.byQuarter?.length ?? 0) > 1 ? [col('Quarter by quarter', quarterTable(quarterModel(s, this.teams), this.teams, true))] : []),
-        ...(this.mine === null ? [] : [col('Your moves and calls', ...(moves.length ? moves : [el('p', { class: 'ah-f-move', text: 'None. You picked them and got out of their way.' })]))]),
-        ...(best.length ? [col('Best on ground', ...best)] : [])],
+      [...(report ? [el('h4', { text: report.head })] : []), ...lists],
       report ? [el('div', { class: 'ah-f-report' }, el('strong', { text: report.head }), ...report.lines.map((text) => el('p', { text })))] : [],
       [table(m.rows.slice(0, half)), table(m.rows.slice(half))],
     ];

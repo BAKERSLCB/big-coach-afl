@@ -28,7 +28,7 @@ export function quarterModel(s: Pick<AussieSnapshot, 'byQuarter' | 'score' | 'cl
 export function quarterTable(m: QuarterModel, teams: Teams, brief = false): HTMLElement {
   const cell = (text: string, i: number): HTMLElement => el('td', { text, attrs: { ...(i === m.now && { 'data-now': '' }), ...(text === '–' && { 'data-none': '' }) } });
   return el('table', { class: 'ah-q' },
-    el('tr', {}, el('th', { attrs: { scope: 'col' } }, el('span', { class: 'ah-q-hide', text: 'Club' })), ...m.heads.map((text) => el('th', { text, attrs: { scope: 'col' } })), el('th', { text: 'Total', attrs: { scope: 'col', colspan: '2' } })),
+    el('tr', {}, el('th', { attrs: { scope: 'col', 'aria-label': 'Club' } }), ...m.heads.map((text) => el('th', { text, attrs: { scope: 'col' } })), el('th', { text: 'Total', attrs: { scope: 'col', colspan: '2' } })),
     ...m.rows.map((r) => el('tr', {}, el('th', { attrs: { scope: 'row' } }, wear(el('i', { class: 'ah-swatch' }), teams[r.side].kit), el('span', brief ? { text: teams[r.side].short, attrs: { 'aria-label': r.name } } : { text: r.name })),
       ...r.cells.map(cell), el('td', { class: 'ah-q-line', text: r.line }), el('td', { class: 'ah-q-total', text: String(r.total) }))));
 }

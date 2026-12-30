@@ -15,7 +15,7 @@ import { isOver } from '../../../src/match/aussie/view/hud/host';
 import { dotsAt, mapScale } from '../../../src/match/aussie/view/hud/minimap';
 import { manModel } from '../../../src/match/aussie/view/hud/manCard';
 import { popupAt, popupsIn, runsTo, tagSpot, wayToStar, wordSpot } from '../../../src/match/aussie/view/hud/popups';
-import { callReceiptAt, receiptAt } from '../../../src/match/aussie/view/hud/receipts';
+import { callReceiptAt, receiptAt, SLIP, slipAt } from '../../../src/match/aussie/view/hud/receipts';
 import { boardModel } from '../../../src/match/aussie/view/hud/scoreboard';
 import { angleWords, shotModel } from '../../../src/match/aussie/view/hud/shotCard';
 import { summaryModel } from '../../../src/match/aussie/view/hud/summary';
@@ -396,4 +396,14 @@ it('puts all twenty-four on the map, inside it', () => {
   for (const d of dots) expect(d.at.x >= 0 && d.at.x <= size.w && d.at.y >= 0 && d.at.y <= size.h).toBe(true);
   // Yours are drawn last, so they are never under one of theirs.
   expect(dots.slice(12).every((d) => d.side === 'home')).toBe(true);
+});
+
+describe('the slip off the bench', () => {
+  it.each([[844, 390], [844, 340], [852, 300], [667, 375], [390, 780]])('lies on none of the buttons at %ix%i', (w, h) => {
+    const l = aussieLayout({ w, h }, NO_INSETS, densityFor(3));
+    const { right, foot } = slipAt(l);
+    const r = { x: right - SLIP.w, y: foot - SLIP.h, w: SLIP.w, h: SLIP.h };
+    expect(r.x).toBeGreaterThanOrEqual(0);
+    for (const c of [l.map, l.boardButton, l.calls, l.dock]) expect(r.x < c.x + c.w && r.x + r.w > c.x && r.y < c.y + c.h && r.y + r.h > c.y).toBe(false);
+  });
 });
