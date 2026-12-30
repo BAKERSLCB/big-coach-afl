@@ -140,7 +140,8 @@ describe('changing ends', () => {
           }
           if (e.kind === 'shot') {
             q.shots++;
-            expect(upfield(e.side!, e.at, ends)).toBeGreaterThan(55);
+            // After the siren a man has his kick from wherever he is.
+            if (e.chance) expect(upfield(e.side!, e.at, ends)).toBeGreaterThan(55);
           }
           if (e.kind === 'kick-in') {
             q.kickIns++;
@@ -395,7 +396,8 @@ describe('a ball-up', () => {
       }
     }
     expect(n / 12).toBeGreaterThan(0.8);
-    expect(n / tackles).toBeLessThan(0.12);
+    // §5.4 has it at 12 in a hundred, and 14 more for a man who has had no chance to be rid of it. It was a tenth of what was not got away until A3.
+    expect(n / tackles).toBeLessThan(0.26);
   });
 
   it('is a stoppage a swap can go in at, and nobody is sent back to the middle for it', () => {

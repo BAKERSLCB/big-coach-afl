@@ -82,8 +82,8 @@ describe('the match', () => {
 });
 
 describe('starting again', () => {
-  it('is from where the ball went dead: a throw-in, a kick-in, a ball-up, a free on the line, or the middle after a goal or a break and only then', () => {
-    const n = { 'throw-in': 0, 'ball-up': 0, 'kick-in': 0, free: 0, goal: 0, quarter: 0 };
+  it('is from where the ball went dead: a throw-in, a kick-in, a ball-up, a free on the line or where it was paid, or the middle after a goal or a break and only then', () => {
+    const n = { 'throw-in': 0, 'ball-up': 0, 'kick-in': 0, free: 0, paid: 0, goal: 0, quarter: 0 };
     for (let seed = 1; seed <= 12; seed++) {
       const sim = new AussieSim(local!, mallee!, seed);
       let why = '';
@@ -95,7 +95,8 @@ describe('starting again', () => {
         sim.step();
         if (sim.finished) break;
         for (const e of sim.state.events) {
-          if (e.kind === 'goal' || e.kind === 'behind' || e.kind === 'out' || e.kind === 'time') { why = e.kind; at = e.at; side = e.side; full = !!e.full; began = sim.tick; }
+          if (e.kind === 'goal' || e.kind === 'behind' || e.kind === 'out' || (e.kind === 'time' && why !== 'foul' && !full)) { why = e.kind; at = e.at; side = e.side; full = !!e.full; began = sim.tick; }
+          if (e.kind === 'foul') { why = e.kind; at = e.at; side = e.side; full = false; began = sim.tick; }
           if (e.trapped || e.kind === 'quarter-start') { why = e.kind; at = e.at; side = null; full = false; began = sim.tick; }
           if (e.kind === 'ball-up') {
             expect(why).toBe('tackle');
@@ -114,7 +115,14 @@ describe('starting again', () => {
             expect(both.map((m) => m.side).sort()).toEqual(['away', 'home']);
             n['throw-in']++;
           }
-          if (e.kind === 'free') {
+          if (e.kind === 'free' && why === 'foul') {
+            // To the side it was paid to, right there. One for a deliberate behind comes out in front of the goals.
+            expect(e.side).toBe(side);
+            expect(e.foul).not.toBe('full');
+            expect(Math.hypot(e.at.x - at.x, e.at.y - at.y)).toBeLessThan(e.foul === 'rushed' ? 7 : 3);
+            n.paid++;
+          } else if (e.kind === 'free') {
+            expect(e.foul).toBe('full');
             expect(why).toBe('out');
             expect(full).toBe(true);
             // To a man of the other side, where it went over.
@@ -153,7 +161,7 @@ describe('starting again', () => {
 
 describe('what a footy crowd would groan at', () => {
   it('never stops play but for a score, a ball out, one locked up or the siren, and always restarts the way the rules say', () => {
-    const AFTER: Record<string, string[]> = { goal: ['passage', 'quarter-end', 'end'], behind: ['kick-in', 'quarter-end', 'end'], out: ['throw-in', 'free', 'quarter-end', 'end'], held: ['ball-up', 'quarter-end', 'end'], 'quarter-end': ['quarter-start'], 'quarter-start': ['passage'] };
+    const AFTER: Record<string, string[]> = { goal: ['passage', 'quarter-end', 'end'], foul: ['free'], behind: ['kick-in', 'quarter-end', 'end'], out: ['throw-in', 'free', 'quarter-end', 'end'], held: ['ball-up', 'quarter-end', 'end'], 'quarter-end': ['quarter-start'], 'quarter-start': ['passage'] };
     let stops = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const events = eventsOf(seed);
@@ -166,8 +174,8 @@ describe('what a footy crowd would groan at', () => {
         }
         if (e.trapped) why = 'held';
         else if (e.kind in AFTER) why = e.kind;
-        // The siren with a kick to come: nothing after it but the kick, what it does, and the end.
-        if (e.kind === 'time') expect(events.filter((x) => x.tick > e.tick && x.quarter === e.quarter).every((x) => ['shot', 'goal', 'behind', 'out', 'quarter-end', 'end', 'swap'].includes(x.kind))).toBe(true);
+        // The siren with a kick to come: nothing after it but the kick, what it does, and the end. He may still be waiting for the ball, when it is a free (A3).
+        if (e.kind === 'time') expect(events.filter((x) => x.tick > e.tick && x.quarter === e.quarter).every((x) => ['free', 'set-shot', 'shot', 'goal', 'behind', 'out', 'quarter-end', 'end', 'swap'].includes(x.kind))).toBe(true);
       }
       expect(events[events.length - 1]!.kind).toBe('end');
       expect(events.filter((e) => e.kind === 'end')).toHaveLength(1);

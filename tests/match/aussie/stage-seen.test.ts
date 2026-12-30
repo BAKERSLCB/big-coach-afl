@@ -210,7 +210,8 @@ describe('a crowd on the stage', () => {
   it('nobody stands on the goal umpire while a shot is on its way to him', () => {
     let up = 0;
     let lost = 0;
-    for (const seed of [...SEEDS, 1, 7]) {
+    // One time in a hundred is a rate, and four matches of it are a coin toss either side: eight.
+    for (const seed of [...SEEDS, 1, 2, 3, 4, 5, 7]) {
       let run = 0;
       watch(seed, (st, s) => {
         const b = s.ball;

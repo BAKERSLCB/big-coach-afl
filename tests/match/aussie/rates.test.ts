@@ -23,9 +23,15 @@ describe('what the match is judged on', () => {
     expect([...t.dry].sort((a, b) => a - b)[Math.floor(t.runs / 2)]).toBeLessThan(240);
     expect(t.seconds / t.runs / 60).toBeGreaterThan(9);
     expect(t.seconds / t.runs / 60).toBeLessThan(11);
-    // Rare enough to notice, and not so rare that nobody knows what one is.
-    expect(each(t.ballUps)).toBeGreaterThan(1);
-    expect(each(t.ballUps)).toBeLessThan(4);
+    // One tackle in five, since A3 has the whole of §5.4: with no prior opportunity a ball held in is a ball-up.
+    expect(each(t.ballUps)).toBeGreaterThan(2);
+    expect(each(t.ballUps)).toBeLessThan(8);
+    // The band in §9 is 4 to 8.
+    expect(each(t.frees)).toBeGreaterThan(4);
+    expect(each(t.frees)).toBeLessThan(8.5);
+    // Neither side gets the better of the umpires.
+    expect(t.freesTo.home / t.frees).toBeGreaterThan(0.35);
+    expect(t.freesTo.home / t.frees).toBeLessThan(0.65);
     expect([t.switches, t.rebounds, t.grabs, t.intercepts, t.spoils].every((n) => n > 0)).toBe(true);
   }, 60_000);
 
@@ -47,8 +53,9 @@ describe('what the match is judged on', () => {
   }, 60_000);
 
   it('gives a swing something at one end and costs something at the other', () => {
-    const s = compareSwap(TEAMS.local!, TEAMS.mallee!, seeds(48), [{ tick: 0, side: 'home', a: 0, b: 11 }]);
+    const s = compareSwap(TEAMS.local!, TEAMS.mallee!, seeds(110), [{ tick: 0, side: 'home', a: 0, b: 11 }]);
     expect(s.deepMarks.change).toBeGreaterThan(s.deepMarks.within);
+    // Under half a mark a match: forty-eight pairs could not always tell it from luck.
     expect(s.deepMarksConceded.change).toBeGreaterThan(s.deepMarksConceded.within);
-  }, 60_000);
+  }, 150_000);
 });

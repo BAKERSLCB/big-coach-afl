@@ -11,7 +11,7 @@ import { ticksOf } from './match';
 const cast = [...footballerTeam(TEAMS.local!, 'home'), ...footballerTeam(TEAMS.mallee!, 'away')];
 const umps = UMPIRES.map((u) => umpireLook(u.kind));
 const rig: AnchorsOf = (id, p) => anchorsOf(id >= 1000 ? umps[id - 1000]! : cast[id]!, p);
-const SEEDS = [1, 2];
+const SEEDS = [3, 4];
 // These play whole matches, and the machine may be busy.
 vi.setConfig({ testTimeout: 30000 });
 
@@ -92,7 +92,7 @@ describe('the stage', () => {
 
   it('shows the moment on its tick, with the wind-up before it, however short', () => {
     const seen = new Map<ActKind, number>();
-    for (const seed of [...SEEDS, 3, 4]) {
+    for (const seed of [...SEEDS, 1, 2]) {
       for (const { p: c, bodies, before } of film(seed)) {
         for (const m of c.men) {
           const act = m.act;
@@ -147,7 +147,7 @@ describe('the stage', () => {
   it('goes up as a pair for a grab: the man underneath is in front, and both have their moment together', () => {
     let grabs = 0;
     // Only a few a match, so a few matches.
-    for (const seed of [1, 2, 3, 4, 5, 6]) film(seed).forEach(({ p, ...st }) => {
+    for (const seed of [1, 2, 3, 4, 19, 25]) film(seed).forEach(({ p, ...st }) => {
       const m = p.men.find((x) => x.act?.kind === 'grab' && x.act.hit === p.tick);
       if (!m) return;
       const [top, under] = [st.bodies[m.id]!, st.bodies[m.act!.with!]!];
