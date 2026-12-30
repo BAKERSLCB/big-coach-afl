@@ -7,7 +7,7 @@ import type { Act } from '../snapshot';
 import { ANIM, loop, type AnimPick, type Part } from './anim-track';
 import { FRAMES, LIFT } from './art/footballer/picture';
 import { hash, hashName } from './look';
-import { toWorld } from './project';
+import { toField, toWorld } from './project';
 
 /** Down and toward the viewer: where a man shows off to. */
 const CAMERA: Vec = { x: 1, y: 0.55 };
@@ -39,7 +39,14 @@ function pumping(p: Part, s: number, face: Vec): AnimPick {
 export function celebrating(p: Part, act: Act): AnimPick | null {
   const { m, t, ctx, show } = p;
   const s = (ctx.time - act.from) * TICK_S;
-  if (act.kind === 'gutted') return t.gait > 1 ? null : show('gutted', Math.min(FRAMES.gutted - 1, Math.floor(s / 0.14)), null, { ball: false });
+  if (act.kind === 'gutted') {
+    if (t.gait > 1) return null;
+    if (t.trudge) return show('walk', p.stride('walk'), t.trudge, { ball: false });
+    // He has seen enough: his back to them, and to us.
+    const star = ctx.snap.men.find((o) => o.side !== m.side && o.act?.kind === 'cheer');
+    const x = star ? Math.sign(toWorld(t.at.x, t.at.y).x - toWorld(ctx.men[star.id]!.at.x, ctx.men[star.id]!.at.y).x) : 0;
+    return show('gutted', Math.min(FRAMES.gutted - 1, Math.floor(s / 0.14)), toField(x, -1), { ball: false });
+  }
   if (act.kind === 'mob') {
     const star = act.with === null ? null : ctx.men[act.with]!;
     if (!star || dist(star.at, t.at) > ON_HIM) return null;

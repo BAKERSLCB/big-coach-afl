@@ -29,13 +29,19 @@ export function airborne(p: Part, act: Act): AnimPick | null {
   const { m, t, ctx, show } = p;
   const e = ctx.time - act.hit;
   const lead = act.hit - act.from;
+  // At a half volley he doesn't jump: he gets down to it.
+  const low = act.kind === 'drop' && act.with === null && t.hands === 'low';
+  if (low && e < 0) {
+    const g = cued('receive', e, Math.min(lead, ANIM.hands));
+    return g < 0 ? p.travel() : show('receive', g, takesFacing(act, m, t), { reach: 'low' });
+  }
   const reel = airReel(act);
   const f = cued(reel, e, lead);
   if (f < 0) return waiting(p, act);
   if (act.kind === 'drop' && e >= 0) {
     // Down he comes, and it is on the grass in front of him.
     if (e > ends('fumble')) return null;
-    return show('fumble', cued('fumble', e), null, { up: lifted(reel, e, lead), reach: act.with === null ? 'chest' : 'high' });
+    return show('fumble', cued('fumble', e), null, { up: low ? 0 : lifted(reel, e, lead), reach: low ? 'low' : act.with === null ? 'chest' : 'high' });
   }
   if (e > ends(reel)) return null;
   const ruck = act.kind === 'ruck' && f > 2 ? { manner: ruckManner(ctx.snap, m, act.with), ...(f > 3 && f < 9 && t.won && { push: t.won }) } : {};

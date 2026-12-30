@@ -82,6 +82,11 @@ export class Stage implements StageApi {
     return spotAt(men[snap.ball.by]!.at, 1.2);
   }
 
+  /** How much of the ball is out of sight behind somebody, 0 to 1: the scene shows a line round it through him. */
+  get veil(): number {
+    return this.path.veil;
+  }
+
   /** Take the next tick's snapshot: once each, in order. Out of order it starts again from this one. */
   see(s: AussieSnapshot, _history: readonly AussieEvent[] = []): void {
     const { tick } = this.b.snap;

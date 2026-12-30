@@ -114,10 +114,24 @@ export function withBall(anim: BallAnim, q: Ask): readonly Key[] {
       const high = q.reach === 'high';
       // It hits his hands and it doesn't stay there.
       const b: P = high ? [v(8, 20, 10), -58] : [v(26, 40, 37), v(10, 8, 6)];
-      return [
+      // Down by his boots it bobbles up off the grass and through him; from there on he stoops after it like anybody.
+      const down = (dip: number): Key => ({ dip, lean: v(17, 23, 16), stretch: -8, tilt: v(12, 18, 11), head: 6, near: [-25, 0, 24], far: [25, 0, 0], mouth: 'parted', ...hang });
+      const pat = (gap: number, dy: number): Arms => ({
+        nearArm: { to: 'ball', grip: [-gap, dy + 7], hand: 'open', bend: [-0.5, 1], aim: 30, ...top },
+        farArm: { to: 'ball', grip: [gap, dy + 5], hand: 'open', bend: [0.7, 1], aim: 60, ...top },
+      });
+      const x = v(33, 44, 34);
+      const first: Key[] = q.reach === 'low' ? [
+        { ...down(16), ball: [x, 40], ballAngle: 8, ...pat(11, 0) },
+        { ...down(15), eyes: 'worry', ball: [x + 3, 36], ballAngle: 40, ...pat(15, 2) },
+        { ...down(15), eyes: 'worry', nearArm: { to: from(true, v(20, 32, 20), 34), hand: 'open', bend: [-0.5, 1], ...top }, farArm: { to: from(false, v(46, 56, 48), 30), hand: 'open', bend: [0.7, 1], ...top } },
+      ] : [
         { dip: 5, lean: v(7, 10, 6), head: high ? -5 : 0, near: [-21, 0, 8], far: [22, 0, 0], mouth: 'parted', ball: b, ballAngle: -20, ...both(10, high ? 8 : 6, { bends: high ? [[-1, 0], [1, 0]] : [[-0.6, 1], [0.7, 1]], near: high ? -72 : -18, far: high ? -108 : 200, nearOn: high || !back ? 'top' : 'behind', farOn: high ? 'top' : back ? 'behind' : 'over' }) },
         { dip: 4, lean: v(4, 6, 4), tilt: -4, head: high ? -4 : 2, near: [-21, 0, 4], far: [23, 0, 0], mouth: 'parted', eyes: 'worry', ball: [b[0] + 2, b[1] - 3], ballAngle: 25, ...both(13, high ? 9 : 7, { hand: 'open', bends: high ? [[-1, 0], [1, 0]] : [[-0.6, 1], [0.7, 1]], near: high ? -80 : -24, far: high ? -100 : 214, nearOn: high || !back ? 'top' : 'behind', farOn: high ? 'top' : back ? 'behind' : 'over' }) },
         { dip: 6, lean: v(1, 2, 1), tilt: -7, near: [-22, 0, 0], far: [24, 4, -8], mouth: 'parted', eyes: 'worry', nearArm: { to: from(true, v(8, 24, 16), high ? -42 : 4), hand: 'open', bend: [-0.8, 1], ...(back ? behind : top) }, farArm: { to: from(false, v(44, 54, 48), high ? -40 : -2), hand: 'open', bend: [0.6, 1], ...own } },
+      ];
+      return [
+        ...first,
         { dip: 9, lean: v(9, 13, 8), tilt: 6, near: [-22, 0, 10], far: [25, 0, 0], mouth: 'parted', eyes: 'worry', nearArm: { to: [v(10, 24, -12), 18], hand: 'open', bend: [-0.8, 1], ...(back ? behind : top) }, farArm: { to: [31, 13], hand: 'open', bend: [0.6, 1] } },
         { dip: 14, lean: v(18, 23, 17), tilt: 16, stretch: -6, head: 8, near: [-25, 4, 34], far: [27, 0, 0], mouth: 'parted', nearArm: { to: [v(20, 32, -4), 26], hand: 'open', bend: [-0.8, 1], ...(back ? behind : top) }, farArm: { to: [33, 24], hand: 'open', bend: [0.6, 1] } },
         { dip: 12, lean: v(16, 20, 15), tilt: 14, stretch: -5, head: 6, near: [-24, 0, 14], far: [26, 0, 0], mouth: 'frown', nearArm: { to: [v(14, 26, -6), 27], hand: 'open', bend: [-0.8, 1], ...(back ? behind : top) }, farArm: { to: [29, 26], hand: 'open', bend: [0.6, 1] } },

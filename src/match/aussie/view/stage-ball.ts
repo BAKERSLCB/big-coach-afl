@@ -15,6 +15,8 @@ import { hash, squareTo } from './look';
 import { LIFT_PX, toField, toWorld } from './project';
 import { between, clamp01, mix, smooth, spotAt, spotGap, spotOn, type Leg, type State } from './stage-state';
 
+/** Below this a pair of hands is not over his head, world px. */
+const FIGURE_HEAD = 30;
 /** A ball moved further than this between passages is not thrown back: the picture cuts, metres. */
 export const CUT_M = 24;
 /** World px a tick it covers going from where it was to the hands that turn out to have it, and the most ticks that takes. */
@@ -29,6 +31,14 @@ const SPIN = { punt: 1.6, snap: 1.15, handball: 0.9 } as const;
 const OVERHEAD = { up: 46, from: 3 } as const;
 /** How much higher than the sim has it a tap is drawn, world px, at the most. */
 const TAP_UP = 18;
+/**
+ * A man between us and it, world px: how far either side of him it is behind him, and how high up him he
+ * covers it. In the air it is drawn over anybody who stands no further than `air` in front of it, and on
+ * the grass over the boots of a man standing on top of it (`grass`). A man lying down is `long` wider and only `flat` high. Behind anybody else it shows through him.
+ */
+const COVER = { half: 9, soft: 6, tall: 40, air: 16, grass: 7, long: 18, flat: 20 } as const;
+/** How wide it swings to come round a man standing between us and where it is going, world px from the middle of him. */
+const BOW = 17;
 /** Out of play it rolls on no further than this, metres: there is a fence. */
 const FENCE_M = 3.4;
 
@@ -104,6 +114,7 @@ export class BallPath {
     const b = snap.ball;
     if (b.kind !== 'air' || leg.kind !== 'sim' || b.t0 !== snap.tick) return;
     if (b.what === 'bounce') leg.from = spotAt(b.from, 0);
+    if (b.what === 'tap' || b.what === 'spill') leg.bow = this.swing(st, b);
     if (b.what === 'throw-in') {
       const i = b.from.y < CENTRE.y ? 1 : 2;
       const { at, p, id } = this.people.umpire(st, st, i, 0, snap.tick);
@@ -119,6 +130,18 @@ export class BallPath {
     leg.from = spotOn(t.at, anim === 'handball' ? a.fist : a.boot, 0);
     leg.spin = anim === 'handball' ? 'handball' : anim === 'snap' ? 'snap' : 'punt';
     leg.angle = anim === 'handball' ? (t.facing.left ? 180 : 0) : 75;
+  }
+
+  /** Knocked down behind somebody, it goes out round him on the side it is going, or away from the man beside him, and not down his back. */
+  private swing(st: State, b: Air): number {
+    const from = toWorld(b.from.x, b.from.y), to = toWorld(b.to.x, b.to.y);
+    const seen = st.men.map((t) => toWorld(t.at.x, t.at.y));
+    const near = (p: Vec): boolean => Math.abs(p.x - from.x) < 26 && Math.abs(p.y - from.y) < 16;
+    const front = seen.filter((p) => near(p) && p.y > Math.min(from.y, to.y) && Math.abs(p.x - (from.x + to.x) / 2) < COVER.half + 4).sort((p, q) => Math.abs(p.x - from.x) - Math.abs(q.x - from.x))[0];
+    if (!front) return 0;
+    const beside = seen.find((p) => p !== front && near(p) && Math.abs(p.x - front.x) > 6);
+    const side = Math.abs(to.x - front.x) > 5 || !beside ? Math.sign(to.x - front.x || 1) : Math.sign(front.x - beside.x);
+    return front.x + side * BOW - (from.x + to.x) / 2;
   }
 
   /** Where it is in the hands of a man who has it, or was a frame ago. */
@@ -175,6 +198,7 @@ export class BallPath {
     out.x += (leg.from.x - first.x) * w;
     out.ground += (leg.from.ground - first.ground) * w;
     out.height += (leg.from.height - first.height) * w;
+    if (leg.bow) out.x += leg.bow * Math.sin(Math.PI * u);
     // A tap goes over the heads of the two who went up for it, not through them.
     if (b.what === 'tap') out.height += TAP_UP * Math.sin(Math.PI * Math.min(1, u * 1.15));
     const taker = b.leaves ? null : this.taker(st, b);
@@ -214,12 +238,16 @@ export class BallPath {
       }
       if (act.kind === 'gather') continue;
       const reel = airReel(act);
-      const up = lifted(reel, 0, act.hit - act.from);
-      const a = act.kind === 'drop' ? look('fumble', { reach: act.with === null ? 'chest' : 'high', ball: false }).hands : TAKES.has(act.kind) ? look(reel, takesOver(act, st.men[m.id]!) ? { reach: 'high' } : {}).ball : look(reel, { ball: false, ...(act.kind === 'ruck' && { push: 1 as const, manner: ruckManner(snap, m, act.with) }) }).fist;
+      const low = act.kind === 'drop' && act.with === null && reachFor(b) === 'low';
+      const up = low ? 0 : lifted(reel, 0, act.hit - act.from);
+      const a = low ? look('fumble', { reach: 'low', ball: false }).hands : act.kind === 'drop' ? look('fumble', { reach: act.with === null ? 'chest' : 'high', ball: false }).hands : TAKES.has(act.kind) ? look(reel, takesOver(act, st.men[m.id]!) ? { reach: 'high' } : {}).ball : look(reel, { ball: false, ...(act.kind === 'ruck' && { push: 1 as const, manner: ruckManner(snap, m, act.with) }) }).fist;
       return { id: m.id, x: a.x, up: a.up + up, over: takesOver(act, st.men[m.id]!) };
     }
     return null;
   }
+
+  /** How far out of sight it is behind whoever is in front of it, 0 to 1: for a line round it that shows through him. */
+  veil = 0;
 
   /** Whether it is drawn on its own, which way its nose points and how it is turning, and its shadow. */
   dress(out: StageBall, bodies: readonly StageBody[], st: State, next: State, alpha: number, ctx: AnimContext): void {
@@ -238,13 +266,29 @@ export class BallPath {
     if (out.visible && who >= 0 && b.kind !== 'held') out.by = -1;
     [out.angle, out.turn] = BallPath.spin(st, time, out.visible);
     out.depth = out.ground + 0.5;
-    if (b.kind === 'air' && !b.leaves && b.t0 + b.ticks - time < 1.2) {
-      const to = this.taker(st, b);
-      // Down the far side of a man going away from us: his head is in the way of it.
-      if (to?.over && bodies[to.id]!.facing.view === 'back') out.depth = bodies[to.id]!.depth - 0.5;
-    }
+    const left = b.kind === 'air' && !b.leaves ? b.t0 + b.ticks - time : Infinity;
+    const to = left < 2 ? this.taker(st, b as Air) : null;
+    // Down the far side of a man going away from us, into hands he has in front of him: he is in the way of it.
+    const far = to && bodies[to.id]!.facing.view === 'back' && (to.over ? left < 1.2 : to.up < FIGURE_HEAD) ? to.id : -1;
+    this.uncover(out, bodies, b.kind !== 'loose' || out.height > 8 ? COVER.air : COVER.grass, far);
+    if (far >= 0) out.depth = Math.min(out.depth, bodies[far]!.depth - 0.5);
+    if (st.snap.phase === 'dead') this.veil = 0;
     const high = clamp01(out.height / 110);
     out.shadow = { x: out.x, y: out.ground, rx: mix(4.5, 2.5, high), ry: mix(2.2, 1.3, high), alpha: out.visible ? mix(1, 0.45, high) : 0 };
+  }
+
+  /** Bring it in front of whoever it is right behind, and work out how much of it anybody else hides. */
+  private uncover(out: StageBall, bodies: readonly StageBody[], reach: number, not: number): void {
+    this.veil = 0;
+    if (!out.visible) return;
+    const y = out.ground - out.height;
+    const hides = (m: StageBody): number => {
+      const flat = m.picture.anim === 'down' || m.picture.anim === 'getUp' || m.picture.anim === 'tackled';
+      if (!m.on || m.depth <= out.ground + 0.5 || y > m.ground - m.up + 2 || y < m.ground - m.up - (flat ? COVER.flat : COVER.tall)) return 0;
+      return clamp01((COVER.half + (flat ? COVER.long : 0) + COVER.soft - Math.abs(m.x - out.x)) / COVER.soft);
+    };
+    for (const m of bodies) if (m.id !== not && m.ground - out.ground <= reach && hides(m) > 0) out.depth = Math.max(out.depth, m.depth + 0.4);
+    for (const m of bodies) if (m.id !== not && m.depth > out.depth) this.veil = Math.max(this.veil, hides(m));
   }
 
   /** Its nose, degrees, and how far it has rolled, at `time`. In somebody's hands there is nothing to say. */

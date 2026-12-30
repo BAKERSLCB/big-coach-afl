@@ -4,19 +4,29 @@
 // and what is kept is bounded: the least recently seen go first. A man whose picture isn't ready wears
 // the nearest one of the same action that is. The store and its packing are the rugby match's own
 // (labs/art/trial/store.ts and codec.ts).
-import type { PixelBuffer } from '../../../../../art/pixel';
-import { readFrame, storeFrame, type StoredFrame } from '../../../../../labs/art/trial/codec';
+import { PixelBuffer } from '../../../../../art/pixel';
 import { FrameStore } from '../../../../../labs/art/trial/store';
-import { FRAME_H, FRAME_W, HEAD, headFor, headView, paintFootballer } from './body';
+import { FRAME_H, FRAME_W, HEAD, headFor, headView, packFootballer } from './body';
 import type { Footballer } from './cast';
+import type { Box } from './easel';
+import { pack, unpack, type Packed } from './pack';
 import { FRAMES, holding, LOOPS, reel, type FootAnim, type FootPicture } from './picture';
 import { footballerPose } from './poses';
 
 /** Room for a whole match's worth of pictures and a ceiling on their memory. */
-export const LIMITS = { frames: 12288, bytes: 24 * 1024 * 1024, heads: 200 } as const;
+export const LIMITS = { frames: 12288, bytes: 24 * 1024 * 1024, heads: 800 } as const;
 
 /** New pictures in one frame of the match: for anybody, for somebody who can't wait, and how many frames makes anybody that. */
 export const PAINT = { most: 2, hard: 3, wait: 3 } as const;
+
+/**
+ * What nearly every man on the ground is seen doing inside the first minute, all twelve steps of it and
+ * from all sides, the likeliest first: painted ahead, or the first minute is where it all comes due.
+ */
+const COMMON: readonly FootAnim[] = ['run', 'jog', 'walk', 'backpedal'];
+const WAYS: readonly Pick<FootPicture, 'view' | 'left'>[] = (['side', 'front', 'back'] as const).flatMap((view) => [{ view, left: false }, { view, left: true }]);
+/** Painting ahead while the match is on. `dead`, `live`: ms of a frame with the ball dead, and with it alive on a phone that has kept up for `steady` frames in a row; `quick`: ms between two frames that is keeping up. */
+export const SPARE = { dead: 4, live: 2, quick: 19, steady: 30 } as const;
 
 /** Actions somebody else is part of, or that the ball arrives at or leaves from: late, and the two don't meet. */
 const NOW: ReadonlySet<FootAnim> = new Set<FootAnim>([
@@ -49,10 +59,7 @@ export function pictureKey(p: FootPicture, frame = p.frame): string {
 /** Facing left is facing right in a mirror, but for a number, and for a sash that has to stay on its shoulder. */
 const mirrors = (f: Footballer, p: FootPicture): boolean => f.kit.design !== 'sash' && !(p.view === 'back' && f.num !== undefined);
 
-function reflect({ data, w, h }: PixelBuffer): void {
-  const words = new Uint32Array(data.buffer, data.byteOffset, w * h);
-  for (let y = 0; y < h; y++) words.subarray(y * w, (y + 1) * w).reverse();
-}
+const wordsOf = ({ data }: PixelBuffer): Int32Array => new Int32Array(data.buffer, data.byteOffset, data.length / 4);
 
 /** What a man's canvas has on it: the picture's key, whose it is, whether the ball is in it, and how many frames he has waited for the one he wants. */
 export interface Worn {
@@ -65,8 +72,9 @@ export interface Worn {
 export const bare = (): Worn => ({ shown: '', man: null, ball: false, waited: 0 });
 
 export class FootballerFrames {
-  private readonly frames: FrameStore<StoredFrame>;
-  private readonly heads: FrameStore<{ pixels: PixelBuffer; bytes: number }>;
+  private readonly frames: FrameStore<Packed>;
+  private readonly heads: FrameStore<Packed>;
+  private readonly face = new PixelBuffer(HEAD.w, HEAD.h);
   /** Short stand-ins for the tags, so a key stays short. */
   private readonly tags = new Map<string, string>();
   private readonly known = new WeakMap<Footballer, string>();
@@ -76,10 +84,15 @@ export class FootballerFrames {
   private free = true;
   private most = 0;
   private stood = 0;
+  /** Still to be painted ahead, how many there were, and how long this phone has been keeping up. */
+  private queue: Iterator<readonly [Footballer, FootPicture]> | null = null;
+  private due = 0;
+  private done = 0;
+  private quick = 0;
 
   constructor(limits: { frames: number; bytes: number; heads: number } = LIMITS) {
     this.frames = new FrameStore(limits.frames, limits.bytes);
-    this.heads = new FrameStore(limits.heads, limits.heads * HEAD.w * HEAD.h * 4);
+    this.heads = new FrameStore(limits.heads, limits.heads * HEAD.w * HEAD.h);
   }
 
   /** The key a man's picture goes by. */
@@ -146,28 +159,68 @@ export class FootballerFrames {
     return key;
   }
 
-  /** Fill `out` (FRAME_W x FRAME_H) with a man's picture, painting it if it isn't kept. */
-  read(f: Footballer, p: FootPicture, out: PixelBuffer, key = this.key(f, p)): void {
+  /** Fill `out` (FRAME_W x FRAME_H) with a man's picture, painting it if it isn't kept. Returns the box he fills. */
+  read(f: Footballer, p: FootPicture, out: PixelBuffer, key = this.key(f, p)): Box {
     if (out.w !== FRAME_W || out.h !== FRAME_H) throw new Error('A footballer is painted ' + FRAME_W + ' x ' + FRAME_H);
     const home = this.home(f, p, key), turned = home !== key;
-    const kept = this.frames.get(home);
-    if (kept) readFrame(kept, out);
-    else {
-      const drawn = turned ? { ...p, left: false } : p;
-      const pose = footballerPose(f.shape, drawn);
-      // One face, expression and swing of the hair in one view is one drawing, whatever the body is doing.
-      const name = [key.slice(0, key.indexOf(' ')), headView(p, pose), pose.mouth ?? '', pose.eyes ?? '', pose.hairSway, p.blink ? 'z' : ''].join(' ');
-      let face = this.heads.get(name)?.pixels;
-      if (!face) {
-        face = headFor(f, p, pose);
-        this.heads.put(this.heads.epoch, name, { pixels: face, bytes: face.data.byteLength });
-      }
-      const raw = paintFootballer(f, drawn, { pose, face });
-      this.painted++;
-      this.frames.put(this.frames.epoch, home, storeFrame(raw));
-      out.data.set(raw.data);
+    const px = wordsOf(out);
+    px.fill(0);
+    return unpack(this.frames.get(home) ?? this.paint(f, turned ? { ...p, left: false } : p, home), px, FRAME_W, turned);
+  }
+
+  /** A new picture, and into the store with it. */
+  private paint(f: Footballer, p: FootPicture, home: string): Packed {
+    const pose = footballerPose(f.shape, p);
+    // One face, expression and swing of the hair in one view is one drawing, whatever the body is doing.
+    const name = [home.slice(0, home.indexOf(' ')), headView(p, pose), pose.mouth ?? '', pose.eyes ?? '', pose.hairSway, p.blink ? 'z' : ''].join(' ');
+    let head = this.heads.get(name);
+    if (!head) {
+      head = pack(wordsOf(headFor(f, p, pose)), HEAD.w, { x0: 0, y0: 0, x1: HEAD.w, y1: HEAD.h });
+      this.heads.put(this.heads.epoch, name, head);
     }
-    if (turned) reflect(out);
+    const px = wordsOf(this.face);
+    px.fill(0);
+    unpack(head, px, HEAD.w);
+    const kept = packFootballer(f, p, { pose, face: this.face });
+    this.painted++;
+    this.frames.put(this.frames.epoch, home, kept);
+    return kept;
+  }
+
+  /** These are the people: `ahead` starts on what they will all soon be doing. */
+  prepare(people: readonly Footballer[]): void {
+    this.queue = common(people);
+    this.due = COMMON.reduce((n, anim) => n + FRAMES[anim], 0) * WAYS.length * people.length;
+    this.done = 0;
+  }
+
+  /** Paint ahead for `ms`, and say how far through it is, 0 to 1. */
+  ahead(ms: number): number {
+    const till = performance.now() + ms;
+    while (this.queue && performance.now() < till) {
+      // A few hundred may be there already from the match before: those cost nothing.
+      for (let i = 0; i < 8; i++) {
+        const next = this.queue.next();
+        if (next.done) {
+          this.queue = null;
+          break;
+        }
+        this.done++;
+        const [f, p] = next.value;
+        const home = this.home(f, p, this.key(f, p));
+        if (this.frames.has(home)) continue;
+        this.paint(f, home.includes('<') ? p : { ...p, left: false }, home);
+        if (performance.now() >= till) break;
+      }
+    }
+    return this.queue ? this.done / this.due : 1;
+  }
+
+  /** After a frame of the match, `delta` ms after the last one: some of it goes on painting ahead if nobody is going to miss it. `dead`: so is the ball. */
+  spare(delta: number, dead: boolean): void {
+    this.quick = delta <= SPARE.quick ? this.quick + 1 : 0;
+    // What it had to paint comes first, and the two of them never fall on one frame.
+    if (this.spent === 0 && (dead || this.quick > SPARE.steady)) this.ahead(dead ? SPARE.dead : SPARE.live);
   }
 
   /** For the lab: pictures painted since kick-off, the most in one frame of play, how often a man wore the one next to his, and what is kept. */
@@ -180,4 +233,8 @@ export class FootballerFrames {
     this.frames.reset();
     this.heads.reset();
   }
+}
+
+function* common(people: readonly Footballer[]): Generator<readonly [Footballer, FootPicture]> {
+  for (const anim of COMMON) for (const way of WAYS) for (const f of people) for (let frame = 0; frame < FRAMES[anim]; frame++) yield [f, { anim, frame, ...way, ball: false, tired: 0 }];
 }

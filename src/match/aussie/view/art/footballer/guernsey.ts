@@ -5,9 +5,10 @@
 // no drawing of their own, and a sash stays over the shoulder it was sewn on when he turns round.
 import { drawText, GLYPH_H, GLYPH_W } from '../../../../../art/match/font';
 import { luminance } from '../../../../../art/match/kit';
-import { dye, ink, mix, PixelBuffer, tools, type Colour, type P, type Ramp } from '../../../../../labs/art/chibi/ink';
+import { dye, ink, mix, PixelBuffer, type Colour, type P, type Ramp } from '../../../../../labs/art/chibi/ink';
 import type { Guernsey, Kit } from '../../../sheets';
 import type { Shape } from './build';
+import { brush, opaque } from './easel';
 import { girth, trunk, type Dress } from './kit';
 import type { View } from './picture';
 
@@ -33,13 +34,11 @@ function trimmed(d: Guernsey, u: number, y: number, view: View): boolean {
 
 /** Marker tones: shadow, base, light. No ramp has anything as dark. */
 const TONE = [0x010101, 0x020202, 0x030303] as const;
-const opaque = (c: number): number => (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >>> 16) & 255)) >>> 0;
 const MARKS = TONE.map(opaque);
 
 /** `left`: the whole picture is mirrored afterwards, so a sash is painted the other way round first. */
 export function guernsey(b: PixelBuffer, hip: P, neck: P, c: Colour, kit: Kit, s: Shape, view: View, tilt: number, left: boolean, dress: Dress): void {
-  const map = trunk(hip, neck, tilt);
-  const { f, g, l } = tools(b, 0, 0, map);
+  const { f, g, l } = brush(b, trunk(hip, neck, tilt));
   const w = girth(view, tilt), k = c.skin;
   const sh = s.shoulder * w * (dress === 'player' ? 0.8 : 0.96), ch = s.chest * w, mi = s.middle * w, be = s.belt * w;
   // The bare points of the shoulders, and his neck.
@@ -71,27 +70,32 @@ export function guernsey(b: PixelBuffer, hip: P, neck: P, c: Colour, kit: Kit, s
 
 /** Swap the marker tones for the club's colours, a texel at a time. */
 function dyed(b: PixelBuffer, hip: P, neck: P, c: Colour, kit: Kit, at: { ch: number; mi: number; be: number }, view: View, tilt: number, left: boolean): void {
-  const words = new Uint32Array(b.data.buffer, b.data.byteOffset, b.w * b.h);
-  const colours = [c.top, c.trim].map((r) => [r[1], r[2], r[3]].map(opaque));
+  const words = new Int32Array(b.data.buffer, b.data.byteOffset, b.w * b.h);
+  const [top, trim] = [c.top, c.trim].map((r) => [r[1], r[2], r[3]].map(opaque)) as [number[], number[]];
   const t = (tilt * Math.PI) / 180, cos = Math.cos(t), sin = Math.sin(t);
   const vx = (hip[0] - neck[0]) / 43, vy = (hip[1] - neck[1]) / 43;
   const det = cos * vy - sin * vx;
   const mirrored = left && kit.design === 'sash';
-  const r = at.ch + 8;
-  const x0 = Math.max(0, Math.floor(Math.min(hip[0], neck[0]) - r)), x1 = Math.min(b.w - 1, Math.ceil(Math.max(hip[0], neck[0]) + r));
-  const y0 = Math.max(0, Math.floor(Math.min(hip[1], neck[1]) - r)), y1 = Math.min(b.h - 1, Math.ceil(Math.max(hip[1], neck[1]) + r));
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const i = y * b.w + x;
-    const was = words[i]!;
-    // Bare grass, skin and ink, which is nearly all of it, go by on one test.
-    if (was === 0 || (was & 0xfcfcfc) !== 0) continue;
-    const tone = MARKS.indexOf(was);
-    if (tone < 0) continue;
-    const dx = x - neck[0], dy = y - neck[1];
-    const across = (dx * vy - dy * vx) / det, down = (cos * dy - sin * dx) / det;
-    const half = down < 14 ? at.ch : down < 30 ? at.ch + ((at.mi - at.ch) * (down - 14)) / 16 : at.mi + ((at.be - at.mi) * (down - 30)) / 13;
-    const u = across / half;
-    words[i] = colours[trimmed(kit.design, mirrored ? -u : u, down, view) ? 1 : 0]![tone]!;
+  // The least box round the cloth, wherever he is leaning.
+  const map = trunk(hip, neck, tilt), r = at.ch + 9;
+  const corners = [map(-r, -4, [0, 0]), map(r, -4, [0, 0]), map(-r, 51, [0, 0]), map(r, 51, [0, 0])];
+  const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(b.w - 1, Math.ceil(Math.max(...xs)));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(b.h - 1, Math.ceil(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) {
+    const dy = y - neck[1], dyvx = dy * vx, cosdy = cos * dy;
+    for (let x = x0, i = y * b.w + x0; x <= x1; x++, i++) {
+      const was = words[i]!;
+      // Bare grass, skin and ink, which is nearly all of it, go by on one test.
+      if (was === 0 || (was & 0xfcfcfc) !== 0) continue;
+      const tone = was === MARKS[0] ? 0 : was === MARKS[1] ? 1 : was === MARKS[2] ? 2 : -1;
+      if (tone < 0) continue;
+      const dx = x - neck[0];
+      const across = (dx * vy - dyvx) / det, down = (cosdy - sin * dx) / det;
+      const half = down < 14 ? at.ch : down < 30 ? at.ch + ((at.mi - at.ch) * (down - 14)) / 16 : at.mi + ((at.be - at.mi) * (down - 30)) / 13;
+      const u = across / half;
+      words[i] = (trimmed(kit.design, mirrored ? -u : u, down, view) ? trim : top)[tone]!;
+    }
   }
 }
 
@@ -99,8 +103,16 @@ function dyed(b: PixelBuffer, hip: P, neck: P, c: Colour, kit: Kit, at: { ch: nu
 const ROWS = { small: [2, 3, 2, 3, 2], big: [3, 3, 2, 3, 3] } as const;
 const COLS = { small: [2, 2, 2], big: [3, 2, 3] } as const;
 
+interface Cells { w: number; h: number; at: (x: number, y: number) => 0 | 1 | 2 }
+const lettered = new Map<string, Cells>();
 /** The number as a picture of its own, in painted pixels (two texels): 1 a digit, 2 its backing. */
-export function numberCells(number: number, wide: boolean): { w: number; h: number; at: (x: number, y: number) => 0 | 1 | 2 } {
+export function numberCells(number: number, wide: boolean): Cells {
+  const name = `${number}${wide}`;
+  let cells = lettered.get(name);
+  if (!cells) lettered.set(name, (cells = letter(number, wide)));
+  return cells;
+}
+function letter(number: number, wide: boolean): Cells {
   const label = String(Math.max(0, Math.min(99, Math.round(number))));
   const size = wide || label.length === 1 ? 'big' : 'small';
   const rows = ROWS[size], cols = COLS[size];
@@ -115,14 +127,14 @@ export function numberCells(number: number, wide: boolean): { w: number; h: numb
     for (let y = 0; y < rows[gy as 0]; y++) for (let x = 0; x < cols[col as 0]; x++) lit[(y0 + y) * w + x0 + x] = 1;
   });
   const on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && lit[y * w + x] === 1;
-  return {
-    w, h,
-    at: (x, y) => {
-      if (on(x, y)) return 1;
-      for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if (on(x + u, y + v)) return 2;
-      return 0;
-    },
+  const what = (x: number, y: number): 0 | 1 | 2 => {
+    if (on(x, y)) return 1;
+    for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if (on(x + u, y + v)) return 2;
+    return 0;
   };
+  // With its backing it is one bigger all round.
+  const all = Array.from({ length: (w + 2) * (h + 2) }, (_, i) => what((i % (w + 2)) - 1, Math.floor(i / (w + 2)) - 1));
+  return { w, h, at: (x, y) => (x < -1 || y < -1 || x > w || y > h ? 0 : all[(y + 1) * (w + 2) + x + 1]!) };
 }
 
 /** The club's own number colour, backed so it reads: dark behind pale digits, the shirt behind dark ones. */
@@ -138,7 +150,7 @@ export function numberInk(kit: Kit): { digit: number; edge: number } {
 export function printNumber(b: PixelBuffer, number: number, hip: P, neck: P, kit: Kit, s: Shape, tilt: number, left: boolean): void {
   const { w, h, at: cell } = numberCells(number, s.chest >= 21);
   const { digit, edge } = numberInk(kit);
-  const at = trunk(hip, neck, tilt)(0, 27.5);
+  const at = trunk(hip, neck, tilt)(0, 27.5, [0, 0]);
   const [ox, oy] = [Math.round(at[0] / 2), Math.round(at[1] / 2)];
   // A lean of a few degrees isn't worth ragged strokes: step it straight.
   const t = ((Math.abs(tilt) < 9 ? 0 : tilt) * Math.PI) / 180, cos = Math.cos(t), sin = Math.sin(t);

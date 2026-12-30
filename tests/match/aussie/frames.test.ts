@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PixelBuffer } from '../../../src/art/pixel';
 import { TEAMS } from '../../../src/match/aussie/sheets';
 import {
-  bare, FootballerFrames, footballerTeam, FRAME_H, FRAME_W, FRAMES, LIMITS, paintFootballer, PAINT, pictureKey, umpireLook, VIEWS,
+  bare, FootballerFrames, footballerTeam, FRAME_H, FRAME_W, FRAMES, LIMITS, paintFootballer, PAINT, pictureKey, SPARE, umpireLook, VIEWS,
   type FootAnim, type Footballer, type FootPicture,
 } from '../../../src/match/aussie/view/art/footballer';
 
@@ -95,6 +95,47 @@ describe('the paint', () => {
       men.forEach((f, i) => turn(store, on[i]!, f, pic('jog', 5)));
     }
     men.forEach((f, i) => expect(on[i]!.shown).toBe(store.key(f, pic('jog', 5))));
+  });
+});
+
+describe('painting ahead', () => {
+  it('has every stride of the first minute ready, a slice at a time, and paints none of them twice', () => {
+    const store = new FootballerFrames();
+    const some = [local[0]!, away[0]!];
+    store.prepare(some);
+    let share = 0, slices = 0;
+    while (share < 1) {
+      const before = store.stats().painted, now = store.ahead(8);
+      expect(now).toBeGreaterThanOrEqual(share);
+      if (store.stats().painted === before) expect(now).toBe(1);
+      share = now;
+      expect(++slices).toBeLessThan(500);
+    }
+    const { painted } = store.stats();
+    store.begin(false);
+    for (const f of some) for (const anim of ['run', 'jog', 'walk', 'backpedal'] as const) for (const view of VIEWS) for (const left of [false, true]) for (let frame = 0; frame < FRAMES[anim]; frame++) store.read(f, pic(anim, frame, { view, left }), page());
+    expect(store.stats().painted).toBe(painted);
+    // The next match on the same ground has them all.
+    store.prepare(footballerTeam(TEAMS.local!, 'home').slice(0, 1));
+    expect(store.ahead(1000)).toBe(1);
+    expect(store.stats().painted).toBe(painted);
+  });
+  it('gives way to the match, and to a phone that is struggling', () => {
+    const store = new FootballerFrames();
+    store.prepare(men);
+    const spare = (delta: number, dead: boolean): number => {
+      const before = store.stats().painted;
+      store.spare(delta, dead);
+      return store.stats().painted - before;
+    };
+    store.begin(false);
+    for (let i = 0; i < 60; i++) expect(spare(33, false)).toBe(0);
+    expect(spare(33, true)).toBeGreaterThan(0);
+    for (let i = 0; i < SPARE.steady; i++) expect(spare(16.7, false)).toBe(0);
+    expect(spare(16.7, false)).toBeGreaterThan(0);
+    // Something had to be painted for the match itself.
+    turn(store, bare(), men[0]!, pic('specky', 5));
+    expect(spare(16.7, true)).toBe(0);
   });
 });
 

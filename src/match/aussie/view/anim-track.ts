@@ -73,6 +73,8 @@ export interface Track {
   over: boolean;
   /** What he was doing about the goal, until they go back for the bounce. */
   glad: Act | null;
+  /** Beaten, and walking off out of the other lot's way: which way, metres this tick. */
+  trudge: Vec | null;
   /** At a ruck: he gets there, or he is beaten to it. Nothing shows it until he is on his way up. */
   won: -1 | 0 | 1;
   /** On the ground, or about to be, and when he gets off it. */
@@ -177,7 +179,9 @@ export const highBall = (b: BallView): Air | null => (b.kind === 'air' && (b.wha
 
 /** Where hands meet a ball that is given to him: most at the chest, some down at the shins, and always the same for the same ball. */
 export function reachFor(b: BallView): 'high' | 'chest' | 'low' {
-  if (b.kind !== 'air' || b.what !== 'handball') return 'chest';
+  if (b.kind !== 'air') return 'chest';
+  // A kick he only just gets to is a half volley, down by his boots.
+  if (b.what !== 'handball') return b.z1 < 0.8 && b.what === 'kick' ? 'low' : 'chest';
   const r = hash(b.t0, b.by ?? 0) % 12;
   return r < 2 ? 'high' : r < 10 ? 'chest' : 'low';
 }
@@ -219,7 +223,7 @@ export function newTrack(s: AussieSnapshot, m: ManView): Track {
   const facing = faceToward(m.heading, { view: 'front', left: s.attack[m.side] < 0 });
   const t: Track = {
     act: m.act, pace: m.speed, gait: gaitFor(m.speed, 0), beat: (hash(m.id) % 24) / 24, facing, wish: facing, shown: null, way: scale(m.heading, m.speed), turned: -Infinity, stood: -Infinity, drop: null, back: false, calling: false,
-    sky: m.heading, over: false, glad: null, won: 0, fall: null, got: -Infinity, hands: 'chest', at: { ...m.at }, nudge: { x: 0, y: 0 },
+    sky: m.heading, over: false, glad: null, trudge: null, won: 0, fall: null, got: -Infinity, hands: 'chest', at: { ...m.at }, nudge: { x: 0, y: 0 },
   };
   t.fall = newlyDown(s, m, t);
   noteBall(t, s, m);
@@ -263,6 +267,7 @@ export function follow(was: Track, s: AussieSnapshot, m: ManView, reads: Reads):
   t.way = add(scale(was.way, 1 - ANIM.wayEase), scale(m.heading, m.speed * ANIM.wayEase));
   t.fall = newlyDown(s, m, was);
   t.glad = m.act?.kind === 'cheer' || m.act?.kind === 'mob' ? m.act : s.phase === 'dead' && s.reason === 'goal' ? was.glad : null;
+  if (m.act?.kind !== 'gutted') t.trudge = null;
   noteBall(t, s, m);
   if (m.act && m.act.hit !== was.act?.hit) t.over = t.gait === 3 && dot(m.heading, t.sky) < -0.3;
   if (s.ball.kind === 'held' && s.ball.by === m.id && m.act?.hit === s.tick && TAKES.has(m.act.kind)) t.got = s.tick;

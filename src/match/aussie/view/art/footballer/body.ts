@@ -3,17 +3,17 @@
 // draws the result at FOOTBALLER_SCALE. Three arm layers (behind him, over the guernsey, over his head)
 // and a rule for raised legs are all the depth there is; the ball goes between forearms and fingers
 // when a hand is on it, and by itself in front of him on its way down to his boot.
-import { reflected } from '../../../../../labs/art/chibi/carry';
 import { head } from '../../../../../labs/art/chibi/head';
-import { ink, PixelBuffer, type Colour, type P } from '../../../../../labs/art/chibi/ink';
+import { PixelBuffer, type Colour, type P } from '../../../../../labs/art/chibi/ink';
 import { distant } from '../../../../../labs/art/chibi/limbs';
-import { reduce } from '../../../../../labs/art/chibi/scale';
 import type { Anchor, Anchors } from '../../contracts';
 import { football } from './ball';
 import { colourOf, type Footballer } from './cast';
+import { Easel, type Box } from './easel';
 import { guernsey, printNumber } from './guernsey';
 import { forearm, hand, leg, seat, upperArm } from './kit';
 import { coat, flag, hat, whistle } from './officials';
+import { pack, type Packed } from './pack';
 import { holding, reel, RELEASED, type FootAnim, type FootPicture, type View } from './picture';
 import { footballerPose } from './poses';
 import { CENTRE, FLOOR, HEIGHT, spun, WIDTH, type Arm, type Pose } from './rig';
@@ -37,17 +37,19 @@ export const headFor = (f: Footballer, p: FootPicture, pose: Pose): PixelBuffer 
   head(f.look, colourOf(f), headView(p, pose), pose.hairSway, !!p.blink, false, pose.mouth, pose.eyes);
 
 /** Put a head on its collar by the middle of the skull, turned with the fall and mirrored for a look back. */
-function mount(out: PixelBuffer, face: PixelBuffer, at: P, angle: number, mirrored: boolean): void {
+function mount(out: Easel, face: PixelBuffer, at: P, angle: number, mirrored: boolean): void {
   const x = 2 * Math.round(at[0] / 2), y = 2 * Math.round(at[1] / 2);
+  const px = new Int32Array(face.data.buffer, face.data.byteOffset, HEAD.w * HEAD.h);
   // A degree or two is not worth breaking the eyes for.
-  if (Math.abs(angle) < 5) return out.blit(mirrored ? reflected(face) : face, x - (mirrored ? HEAD.w - HEAD.x : HEAD.x), y - HEAD.y);
+  if (Math.abs(angle) < 5) return out.stamp(px, HEAD.w, x - (mirrored ? HEAD.w - HEAD.x : HEAD.x), y - HEAD.y, mirrored);
   const t = (angle * Math.PI) / 180, cos = Math.cos(t), sin = Math.sin(t);
   const reach = 46;
   for (let v = -reach; v < reach; v++) for (let u = -reach; u < reach; u++) {
     const a = (u + 0.5) * cos + (v + 0.5) * sin, b = (v + 0.5) * cos - (u + 0.5) * sin;
     const sx = Math.floor(HEAD.x + (mirrored ? -a : a)), sy = Math.floor(HEAD.y + b);
-    if (sx < 0 || sy < 0 || sx >= HEAD.w || sy >= HEAD.h || !face.data[(sy * HEAD.w + sx) * 4 + 3]) continue;
-    out.set(x + u, y + v, face.get(sx, sy).color);
+    if (sx < 0 || sy < 0 || sx >= HEAD.w || sy >= HEAD.h) continue;
+    const word = px[sy * HEAD.w + sx]!;
+    if (word !== 0) out.dot(x + u, y + v, word);
   }
 }
 
@@ -57,12 +59,52 @@ export interface PaintOptions {
   face?: PixelBuffer;
 }
 
+/** Everybody's canvas, and what he is reduced onto before he is put away. */
+const easel = new Easel(WIDTH, HEIGHT);
+const small = new Int32Array(FRAME_W * FRAME_H);
+
+export function paintFootballer(f: Footballer, p: FootPicture, o: PaintOptions = {}): PixelBuffer {
+  const out = new PixelBuffer(FRAME_W, FRAME_H);
+  paint(f, p, o);
+  const px = new Int32Array(out.data.buffer);
+  easel.half(px);
+  if (p.left) turnOver(px, { x0: 0, y0: 0, x1: FRAME_W, y1: FRAME_H });
+  return out;
+}
+
+/** The same picture, put away small. */
+export function packFootballer(f: Footballer, p: FootPicture, o: PaintOptions = {}): Packed {
+  paint(f, p, o);
+  const box = easel.half(small);
+  const at = p.left ? turnOver(small, box) : box;
+  const kept = pack(small, FRAME_W, at);
+  for (let y = at.y0; y < at.y1; y++) small.fill(0, y * FRAME_W + at.x0, y * FRAME_W + at.x1);
+  return kept;
+}
+
+/** Mirror what is in a box about the middle of the picture. */
+function turnOver(px: Int32Array, b: Box): Box {
+  const x0 = Math.min(b.x0, FRAME_W - b.x1), x1 = FRAME_W - x0;
+  for (let y = b.y0; y < b.y1; y++) px.subarray(y * FRAME_W + x0, y * FRAME_W + x1).reverse();
+  return { x0: FRAME_W - b.x1, y0: b.y0, x1: FRAME_W - b.x0, y1: b.y1 };
+}
+
 const rank = (a: Arm): number => (a.grips ? (a.layer === 'top' ? 2 : a.layer === 'over' ? 1 : 0) : 0);
 
-export function paintFootballer(f: Footballer, p: FootPicture, { pose = footballerPose(f.shape, p), face }: PaintOptions = {}): PixelBuffer {
+/** Every colour he is painted in, for the arm and the leg on his far side. */
+const dimmed = new WeakMap<Colour, Colour>();
+function dimOf(c: Colour): Colour {
+  let d = dimmed.get(c);
+  if (!d) dimmed.set(c, (d = distant(c)));
+  return d;
+}
+
+/** Onto the easel, facing right. */
+function paint(f: Footballer, p: FootPicture, { pose = footballerPose(f.shape, p), face }: PaintOptions): void {
   const { shape: s, gear, dress } = f;
-  const c = colourOf(f), dim = distant(c);
-  const out = new PixelBuffer(WIDTH, HEIGHT);
+  const c = colourOf(f), dim = dimOf(c);
+  const out = easel;
+  out.wipe();
   const { hip, neck, tilt, nearArm, farArm } = pose;
   const back = p.view === 'back';
   const ball = holding(p), held = ball && (nearArm.grips || farArm.grips);
@@ -131,9 +173,6 @@ export function paintFootballer(f: Footballer, p: FootPicture, { pose = football
   if (farArm.layer === 'top' && free(farArm) && !beyond) lower(farArm, false, c);
   if (nearArm.layer === 'top' && free(nearArm)) lower(nearArm, true, c);
   if (held && front === 2) grip(c, c);
-  out.outline(ink);
-  const small = reduce(out, 2);
-  return p.left ? reflected(small) : small;
 }
 
 /** Which hand does the hitting. */

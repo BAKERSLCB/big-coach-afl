@@ -14,20 +14,22 @@ import type { State } from './stage-state';
 
 /** Metres apart, as drawn: a tackler and the man he has hold of, and a big mark and the man under it. */
 export const APART = { tackle: 0.5, ride: 0.5 } as const;
-/** World px from one to the next across the screen: the two rucks, and men under one ball, no nearer than the first of these and no further than the second. */
-const ABREAST = { ruck: 22, pack: [11, 15] } as const;
+/** World px from one to the next across the screen: the two rucks, and men under one ball, no nearer than the first of these and no further than the second. Three of them need more room than two, or the one in the middle is a pair of arms. */
+const ABREAST = { ruck: 22, pack: [11, 15], three: [15, 18] } as const;
 /** World px up and down the screen that men in a pack are from each other, at most. */
 const RANK = 4;
 /** Most a man is moved from where the sim has him, metres a tick: into a clinch, and out of one; and the furthest for a pack. */
-const SLIDE = { in: 0.2, out: 0.1, pack: 0.95 } as const;
+const SLIDE = { in: 0.2, out: 0.1, pack: 1.9 } as const;
 /** Ticks before and after the ball gets there that they keep their places. */
-const RIDE = { from: 11, to: 7 } as const;
+const RIDE = { from: 14, to: 7 } as const;
 /** Nobody covers grass faster than this, m/s: what the sim moves him beyond it he makes up over the next few ticks. */
 const FASTEST = 9.2;
 /** Round the man who kicked it, world px from him: one either side and the rest up on his back, none straight behind him. */
 const RING: readonly (readonly (readonly [x: number, down: number])[])[] = [
   [[15, 1]], [[-16, 1], [16, -2]], [[-17, 1], [6, -6], [17, -2]], [[-17, 1], [-7, -6], [8, -7], [17, -2]],
 ];
+/** The men who were beaten keep this far to one side of the man who kicked it, world px, those further off a little further; how quickly they get there, metres a tick; and everybody is reckoned to be where he will have run to in `ahead` seconds. */
+const CLEAR = { px: 46, spread: 0.35, most: 0.11, ahead: 0.8 } as const;
 /** Ticks after they go down that the man on top is off the ball, and how far, world px. */
 const ROLL = { from: 3, to: 13, px: 12, up: 6 } as const;
 
@@ -46,6 +48,7 @@ export function place(st: State, was: State): void {
   const wants = new Map<number, Want>();
   packs(st, was, wants);
   parties(st, was, wants);
+  beaten(st, was, wants);
   for (const m of snap.men) {
     const t = st.men[m.id]!;
     const old = was.men[m.id]!;
@@ -59,6 +62,7 @@ export function place(st: State, was: State): void {
     const step = clampLen(sub(to, from), (w?.most ?? SLIDE.out) * ticks);
     t.nudge = add(from, step);
     t.at = add(m.at, t.nudge);
+    if (m.act?.kind === 'gutted') t.trudge = dist(t.at, old.at) > 0.03 ? sub(t.at, old.at) : null;
   }
 }
 
@@ -123,7 +127,7 @@ function packs(st: State, was: State, wants: Map<number, Want>): void {
     const sky = scale(top ? st.men[top.id]!.sky : { x: 0, y: 0 }, APART.ride);
     const under = toWorld(sky.x, sky.y).x;
     if (line.length > 1) {
-      const [least, far] = ABREAST.pack;
+      const [least, far] = line.length > 2 ? ABREAST.three : ABREAST.pack;
       const x = [line[0]!.x];
       for (let i = 1; i < line.length; i++) {
         const gap = line[i]!.x - line[i - 1]!.x;
@@ -166,7 +170,7 @@ function parties(st: State, was: State, wants: Map<number, Want>): void {
   const { snap } = st;
   const byStar = new Map<number, ManView[]>();
   for (const m of snap.men) {
-    if (m.act?.kind !== 'mob' || m.act.with === null || dist(m.at, snap.men[m.act.with]!.at) > 2.4) continue;
+    if (m.act?.kind !== 'mob' || m.act.with === null) continue;
     byStar.set(m.act.with, [...(byStar.get(m.act.with) ?? []), m]);
   }
   for (const [id, men] of byStar) {
@@ -174,11 +178,34 @@ function parties(st: State, was: State, wants: Map<number, Want>): void {
     const x = (m: ManView): number => toWorld(was.men[m.id]!.at.x, was.men[m.id]!.at.y).x;
     const line = [...men].sort((a, b) => x(a) - x(b) || a.id - b.id).slice(0, RING.length);
     const ring = RING[line.length - 1]!;
+    // Places are kept for the ones still on their way, so nobody has to change sides when they get there.
     line.forEach((m, i) => {
+      if (dist(m.at, snap.men[id]!.at) > 2.4) return;
       // By himself he stays on the side he came from.
       const [dx, down] = ring[i]!;
       const flip = line.length === 1 && x(m) < toWorld(star.x, star.y).x ? -1 : 1;
       wants.set(m.id, { at: over(star, dx * flip, down), most: 0.16 });
     });
+  }
+}
+
+/** The men who were on him have no business in the middle of that: off to the side they are on they go. */
+function beaten(st: State, was: State, wants: Map<number, Want>): void {
+  const { men } = st.snap;
+  for (const star of men) {
+    if (star.act?.kind !== 'cheer') continue;
+    const from = add(add(star.at, was.men[star.id]!.nudge), scale(star.heading, star.speed * CLEAR.ahead));
+    const mid = toWorld(from.x, from.y);
+    for (const m of men) {
+      if (m.act?.kind !== 'gutted' || m.side === star.side) continue;
+      const now = add(m.at, was.men[m.id]!.nudge);
+      const going = scale(m.heading, m.speed * CLEAR.ahead);
+      const run = toWorld(going.x, going.y).x;
+      const x = toWorld(now.x, now.y).x + run - mid.x;
+      // On the side he is seen to be, and not back through the lot of them when the scorer runs past him. Once he is clear he stays there.
+      const side = Math.sign(x) || 1;
+      const short = CLEAR.px + Math.max(0, (toWorld(m.at.x, m.at.y).x + run - mid.x) * side) * CLEAR.spread - x * side;
+      wants.set(m.id, { at: over(now, Math.max(0, short) * side, 0), most: CLEAR.most });
+    }
   }
 }

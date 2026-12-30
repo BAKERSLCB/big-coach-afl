@@ -5,6 +5,7 @@
 import { ink, PixelBuffer, tools, type P, type Ramp } from '../../../../../labs/art/chibi/ink';
 import type { Kit } from '../../../sheets';
 import type { Shape } from './build';
+import { brush } from './easel';
 import { girth, trunk } from './kit';
 import type { View } from './picture';
 import type { Arm, Pose } from './rig';
@@ -17,7 +18,7 @@ export const WHITE: Ramp = [0x6d6a80, 0xbdb9c9, 0xf2f0ea, 0xfffdf6, 0xffffff];
 /** The whistle on its cord. */
 export function whistle(b: PixelBuffer, hip: P, neck: P, s: Shape, view: View, tilt: number): void {
   if (view === 'back') return;
-  const { f, g } = tools(b, 0, 0, trunk(hip, neck, tilt));
+  const { f, g } = brush(b, trunk(hip, neck, tilt));
   const x = view === 'side' ? 8 : 4, w = s.chest * 0.42;
   f(0x23262f, -w, 0, -w + 2, 0, x + 1, 20, x - 1, 20);
   f(0x23262f, w, -1, w + 2, -1, x + 1, 20, x - 1, 20);
@@ -26,8 +27,7 @@ export function whistle(b: PixelBuffer, hip: P, neck: P, s: Shape, view: View, t
 
 /** The coat below the belt, over both legs, with the buttons down it and its collar. */
 export function coat(b: PixelBuffer, q: Pose, s: Shape, view: View): void {
-  const map = trunk(q.hip, q.neck, q.tilt);
-  const { f, g, l } = tools(b, 0, 0, map);
+  const { f, g, l } = brush(b, trunk(q.hip, q.neck, q.tilt));
   const w = s.belt * girth(view, q.tilt) + 2;
   // It swings with his knees.
   const [a, z] = [q.near.knee[0], q.far.knee[0]].map((x) => x - q.hip[0]);
@@ -69,7 +69,11 @@ export function flag(b: PixelBuffer, arm: Arm): void {
   if (arm.staff === undefined) return;
   const t = (arm.staff * Math.PI) / 180, u = Math.cos(t), v = Math.sin(t);
   const side = u < 0 ? -1 : 1;
-  const { f, g } = tools(b, 0, 0, (x, y) => [arm.wrist[0] + u * x - v * y * side, arm.wrist[1] + v * x + u * y * side]);
+  const { f, g } = brush(b, (x, y, to) => {
+    to[0] = arm.wrist[0] + u * x - v * y * side;
+    to[1] = arm.wrist[1] + v * x + u * y * side;
+    return to;
+  });
   g(WHITE[1], ink, 17, 0, 47, 0, 45, 11, 48, 24, 32, 22, 18, 25, 20, 12);
   f(WHITE[2], 19, 2, 45, 2, 43, 11, 45, 21, 32, 19, 21, 22, 22, 12);
   f(WHITE[3], 21, 3, 34, 3, 32, 10, 33, 16, 23, 18, 24, 11);

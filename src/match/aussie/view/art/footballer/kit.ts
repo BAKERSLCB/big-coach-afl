@@ -8,8 +8,9 @@ import { grasp } from '../../../../../labs/art/chibi/ball';
 import { chalk, cloth as linen, ink, PixelBuffer, tools, type Colour, type P, type Ramp } from '../../../../../labs/art/chibi/ink';
 import { boot, callingHand, fist, pointingHand, type Leg } from '../../../../../labs/art/chibi/limbs';
 import type { Shape } from './build';
+import { brush, type Brush, type Place } from './easel';
 import type { View } from './picture';
-import { spun, type Arm } from './rig';
+import type { Arm } from './rig';
 
 /** What he has on that isn't his club's: the same for every match he plays. */
 export interface Gear {
@@ -26,22 +27,26 @@ export interface Gear {
 export type Dress = 'player' | 'umpire' | 'goal';
 
 /** A brush whose y runs from `p` to `q` over `height` units and whose x runs across the limb. */
-export function bone(b: PixelBuffer, p: P, q: P, height: number, start: number, end = start) {
+export function bone(b: PixelBuffer, p: P, q: P, height: number, start: number, end = start): Brush {
   const u = q[0] - p[0], v = q[1] - p[1];
   const length = Math.max(0.01, Math.hypot(u, v));
-  return tools(b, 0, 0, (x, y) => {
+  return brush(b, (x, y, to) => {
     const t = Math.min(1, Math.max(0, y / height));
     const across = (start + (end - start) * t) / length;
-    return [p[0] + x * v * across + (y * u) / height, p[1] - x * u * across + (y * v) / height];
+    to[0] = p[0] + x * v * across + (y * u) / height;
+    to[1] = p[1] - x * u * across + (y * v) / height;
+    return to;
   });
 }
 
 /** The body's own ground: y runs from the collar (0) to the belt (43), x across the shoulders, however he leans. */
-export function trunk(hip: P, neck: P, tilt: number): (x: number, y: number) => P {
-  return (x, y) => {
+export function trunk(hip: P, neck: P, tilt: number): Place {
+  const t = (tilt * Math.PI) / 180, cos = Math.cos(t), sin = Math.sin(t);
+  return (x, y, to) => {
     const u = y / 43;
-    const [ax, ay] = spun(x, 0, tilt);
-    return [neck[0] * (1 - u) + hip[0] * u + ax, neck[1] * (1 - u) + hip[1] * u + ay];
+    to[0] = neck[0] * (1 - u) + hip[0] * u + x * cos;
+    to[1] = neck[1] * (1 - u) + hip[1] * u + x * sin;
+    return to;
   };
 }
 /** How wide his body is in a view and a turn: on its side or in profile it is not as wide as square on. */
@@ -193,7 +198,7 @@ function trouser(b: PixelBuffer, l: Leg, c: Colour, s: Shape): void {
 
 /** The seat of the shorts between the two legs. The guernsey hangs over the top of it. */
 export function seat(b: PixelBuffer, hip: P, neck: P, c: Colour, s: Shape, view: View, tilt: number): void {
-  const { f, g } = tools(b, 0, 0, trunk(hip, neck, tilt));
+  const { f, g } = brush(b, trunk(hip, neck, tilt));
   const p = c.pants, w = s.belt * girth(view, tilt);
   g(p[1], ink, -w, 38, w, 38, w + 1, 48, w * 0.55, 55, -w * 0.55, 55, -w - 1, 48);
   f(p[2], -w + 4, 40, w - 3, 40, w - 2, 48, w * 0.45, 53, -w * 0.4, 53);

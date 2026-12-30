@@ -23,6 +23,8 @@ export interface Leg {
   /** The way its nose pointed as it set out, and how it was sent. */
   angle: number;
   spin: 'punt' | 'snap' | 'handball' | 'loose';
+  /** How far out to one side it swings on its way, world px, to come round the man in front of it. */
+  bow?: number;
   /** `on`: where from, how high, and how fast, metres and seconds. */
   run?: { at: Vec; z: number; v: Vec; vz: number };
 }
