@@ -470,6 +470,15 @@ export const CALLER_LINES: Readonly<Record<string, readonly string[]>> = {
     "Straight through {player}! That's all his own work!",
     '{player} spills a soft one!',
   ],
+  'drop:late': [
+    '{player} gets a hand to it, no more.',
+    'Full stretch, {player}! Fingertips, and down it goes.',
+    '{player} nearly got there. Nearly.',
+    'Half volley to {player}, and it beats him.',
+    'Another metre and {player} has that.',
+    '{player} did well to touch it.',
+    'It dips on {player}. Loose ball!',
+  ],
 
   // ── On the ground ──
   gather: [

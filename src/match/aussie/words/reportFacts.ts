@@ -14,7 +14,7 @@ export type Story = 'draw' | 'last' | 'comeback' | 'hiding' | 'wasteful' | 'clos
 export type Swing = 'run' | 'seesaw' | 'wire' | 'front' | 'level';
 export type Shape = 'goals' | 'cuts' | 'spoils' | 'marks' | 'tackles' | 'taps' | 'ball' | 'allround';
 export type Extra = 'grab' | 'sprayed' | 'drops' | 'full';
-export type Magnet = 'up:goals' | 'up:marks' | 'up:quiet' | 'down:goals' | 'down:marks' | 'down:clean' | 'start' | 'start:quiet' | 'other' | 'home' | 'more' | 'theirs' | 'none';
+export type Magnet = 'up:goals' | 'up:marks' | 'up:quiet' | 'down:goals' | 'down:marks' | 'down:clean' | 'start' | 'start:quiet' | 'other' | 'home' | 'more' | 'theirs' | 'none' | 'calls' | 'calls:alone';
 export type ReportFill = Readonly<Record<string, string>>;
 export interface Fact<K extends string> { key: K; fill: ReportFill }
 
@@ -68,7 +68,7 @@ export function reportFacts(history: readonly AussieEvent[], teams: Teams, coach
     man: shapeOf(book, teams, best[winner][0]!),
     rival: dayFill(teams, best[otherSide(winner)][0]!, book.day(best[otherSide(winner)][0]!)),
     extras: extrasOf(history, book, teams),
-    magnets: magnetsOf(book, teams, coach),
+    magnets: withCalls(magnetsOf(book, teams, coach), book, teams, coach, last.tick),
     best,
   };
 }
@@ -160,7 +160,7 @@ function extrasOf(history: readonly AussieEvent[], book: Book, teams: Teams): Fa
     const line = book.score[side];
     if (line.behinds >= 4 && line.behinds >= line.goals + 2) out.push({ key: 'sprayed', fill: { team: teams[side].name, line: lineOf(book, side) } });
   }
-  const drops = history.filter((e) => e.kind === 'drop').length;
+  const drops = history.filter((e) => e.kind === 'drop' && !e.late).length;
   if (drops >= PAPER.drops) out.push({ key: 'drops', fill: { n: countWord(drops) } });
   const full = history.filter((e) => e.kind === 'out' && e.full).length;
   if (full >= PAPER.full) out.push({ key: 'full', fill: { n: countWord(full) } });
@@ -192,6 +192,18 @@ function magnetsOf(book: Book, teams: Teams, coach: Side): Fact<Magnet>[] {
     if (made.length > told.length + 1) out.push({ key: 'more', fill: { team: teams[side].name, n: countWord(made.length) } });
   }
   return out;
+}
+const CALLED = { long: 'the long ball', slow: 'a go-slow', extra: 'an extra man back' } as const;
+/** And what he asked all twelve for. The board not being touched is only news when nothing else was. */
+function withCalls(magnets: Fact<Magnet>[], book: Book, teams: Teams, coach: Side, end: number): Fact<Magnet>[] {
+  const made = book.asked.filter((a) => a.side === coach && (a.off?.tick ?? end) - a.tick >= BOOK.brief);
+  if (!made.length) return magnets;
+  const calls = list([...new Set(made.map((a) => a.kind))].map((kind) => {
+    const n = made.filter((a) => a.kind === kind).length;
+    return `${CALLED[kind]}${n === 1 ? '' : n === 2 ? ' twice' : ` ${plural(n, 'time')}`}`;
+  }));
+  const alone = magnets.some((m) => m.key === 'none');
+  return [...magnets.filter((m) => m.key !== 'none'), { key: alone ? 'calls:alone' : 'calls', fill: { team: teams[coach].name, calls } }];
 }
 function endsWords(swap: Swap, teams: Teams): Fact<Magnet>[] {
   const [a, b] = swap.ends;

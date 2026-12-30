@@ -2,7 +2,7 @@
 // worth. She speaks to facts: why that worked, who is getting hold of whom, and above all what a swap has
 // done at both ends of the ground. Pure, like moments.ts; commentary.ts picks the best of these and keeps
 // her from going on about any of them.
-import { otherSide, upfield } from '../ground';
+import { otherSide, upfield, type Side } from '../ground';
 import type { AussieEvent } from '../snapshot';
 import { callNews } from './callNews';
 import { BOOK, doneBy, metresToGoal, zoneOf, type Moved, type Swap, type Tally } from './book';
@@ -18,6 +18,8 @@ export interface Remark {
   /** She does not come back to the same subject for a while; and with `once`, ever. */
   topic: string;
   once?: boolean;
+  /** The side whose call it is about. */
+  call?: Side;
   /** What she goes on to, if she has not said it already. */
   then?: Remark;
 }
@@ -217,7 +219,7 @@ export function stockTake(s: Scene, tick: number): Remark[] {
   if (grab) add('grab', 5, two(grab), `grab:${grab.tick}`, true);
   if (tackle) add('tackled', 3, two(tackle), 'tackled');
   if (spoil) add('spoiled', 3, two(spoil), 'spoiled');
-  if (drop && drop.other === null) add('dropped', 4, two(drop), 'dropped');
+  if (drop && drop.other === null && !drop.late) add('dropped', 4, two(drop), 'dropped');
 
   const fill = sideFill(s, coach);
   if (left <= BOOK.late) add(book.margin <= CALLER.close ? 'last:close' : 'last:over', book.margin > CALLER.close && book.margin <= CALLER.done ? 0 : 7, fill, 'last');

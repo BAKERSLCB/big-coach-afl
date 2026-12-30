@@ -22,6 +22,8 @@ export interface Moment {
   keep?: number;
   /** It is happening now: whatever is up has had long enough. */
   sharp?: boolean;
+  /** The side whose call it is about: nobody says it once that has been changed or dropped. */
+  call?: Side;
   /** What the other one, or the same one, says straight after it. */
   then?: Moment;
 }
@@ -108,7 +110,7 @@ function markOf(e: AussieEvent, s: Scene, base: Fill): Moment {
     const wanted = kick?.other != null && nameOf(s.teams, kick.other) !== player ? nameOf(s.teams, kick.other) : undefined;
     return say(some('mark:intercept', duel && 'mark:duel'), 2, { ...base, on: wanted ?? base.on });
   }
-  if (e.contested) return say(some('mark:contested', duel && 'mark:duel', in50 && 'mark:in50'), 2, base);
+  if (e.contested) return say(some('mark:contested', duel && 'mark:duel'), 2, base);
   if (in50) return say(some('mark:in50', e.led && 'mark:lead'), 2, base);
   return say(some('mark', e.led && 'mark:lead'), 1, base);
 }
@@ -264,7 +266,7 @@ export function callOf(e: AussieEvent, s: Scene): Moment | null {
       return e.contested ? say('gather:hard', 1, base) : say('gather', 0, base);
     }
     case 'spoil': return say('spoil', 2, base);
-    case 'drop': return say(e.other === null ? 'drop:alone' : 'drop', 2, base);
+    case 'drop': return say(e.other !== null ? 'drop' : e.late ? 'drop:late' : 'drop:alone', 2, base);
     // Got away: the handball on the same tick says so.
     case 'tackle': return e.away ? null : say('tackle:spill', 2, base);
     case 'rebound': return say('rebound', 2, base, { keep: 1.6 });
@@ -282,9 +284,9 @@ export function callOf(e: AussieEvent, s: Scene): Moment | null {
     // It cannot wait, not even for a man in his run-up.
     case 'time': return say(last?.kind === 'shot' ? 'time:air' : 'time:set', 4, base, { sharp: true });
     case 'swap': return swapOf(e, s);
-    case 'call': return say(side === s.coach ? `call:${e.call!}` : `call:their-${e.call!}`, 3, base, { after: 0.2, keep: 5 });
+    case 'call': return say(side === s.coach ? `call:${e.call!}` : `call:their-${e.call!}`, 3, base, { after: 0.2, keep: 5, ...(side && { call: side }) });
     // Changed for another, that is the news; and the siren needs no help.
-    case 'call-off': return e.why === 'dropped' || e.why === 'done' ? say(side !== s.coach ? 'call-off:theirs' : e.why === 'done' ? 'call-off:done' : 'call-off:dropped', 1, base, { after: e.why === 'done' ? 3 : 0.2, keep: 3 }) : null;
+    case 'call-off': return e.why === 'dropped' || e.why === 'done' ? say(side !== s.coach ? 'call-off:theirs' : e.why === 'done' ? 'call-off:done' : 'call-off:dropped', e.why === 'done' ? 1 : 3, base, { after: e.why === 'done' ? 3 : 0.2, keep: 3, ...(side && { call: side }) }) : null;
     case 'end': return endOf(s);
     case 'quarter-start': return say('quarter-start', 3, base);
     case 'quarter-end': return say(book.leader ? 'quarter-end' : 'quarter-end:level', 3, base);

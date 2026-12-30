@@ -289,6 +289,79 @@ describe('the calls', () => {
     expect(paid).toBeGreaterThan(3);
     expect(bitten).toBeGreaterThan(1);
   });
+
+  /** A match with these calls made at home, as `[tick, call]`. */
+  const calling = (seed: number, made: readonly (readonly [number, 'long' | 'slow' | 'extra' | 'drop'])[]): { seed: number; log: AussieEvent[]; end: AussieSnapshot } => {
+    const sim = new AussieSim(teams.home, teams.away, seed, made.map(([tick, call]) => ({ side: 'home' as const, a: 0, b: 0, tick, call })));
+    const log: AussieEvent[] = [];
+    while (!sim.finished) {
+      sim.step();
+      log.push(...sim.snapshot().events);
+    }
+    return { seed, log, end: sim.snapshot() };
+  };
+  const kindOf = (key: string): string | null => /^(?:call|paid|bite):(long|slow|extra)/.exec(key)?.[1] ?? null;
+
+  it('are not talked about once they have been changed or dropped', () => {
+    let changed = 0;
+    for (const [seed, at] of [[5, 1500], [2, 900], [44, 2300]] as const) for (const next of ['extra', 'drop'] as const) {
+      const m = calling(seed, [[at, 'long'], [at + 20, next]]);
+      for (const c of say(m)) {
+        const kind = kindOf(c.key);
+        if (!kind) continue;
+        const on = m.log.filter((e) => (e.kind === 'call' || (e.kind === 'call-off' && e.why !== 'done')) && e.side === 'home' && e.tick <= c.tick).pop();
+        expect(on?.kind === 'call' ? on.call : null, `seed ${seed} at ${c.tick}: ${c.text}`).toBe(kind);
+      }
+      changed += m.log.filter((e) => e.kind === 'call' || e.kind === 'call-off').length;
+    }
+    expect(changed).toBeGreaterThan(15);
+  }, 20_000);
+
+  it('get nothing for a ball that was already off the boot', () => {
+    // Pressed while a shot, or a long one to a key forward, is in the air: what it comes to is not the call's.
+    let pressed = 0;
+    for (const seed of [...SEEDS, 5]) {
+      const all = eventsTo(seed);
+      for (const e of all.filter((x) => (x.kind === 'goal' || (x.kind === 'mark' && !x.intercept)) && x.side === 'home').slice(0, 8)) {
+        const boot = all.filter((x) => (x.kind === 'kick' || x.kind === 'shot') && x.tick < e.tick).pop()!.tick;
+        if (e.tick - boot < 8) continue;
+        // The same events, with a call put in while it was up.
+        const log = [...all, { kind: 'call', call: 'long', tick: boot + 4, side: 'home', man: null, other: null, at: e.at } as AussieEvent].sort((a, b) => a.tick - b.tick);
+        pressed++;
+        for (const c of new Commentary(teams, 'home', seed).calls(log, last(ticksOf(seed)))) if (/^(paid|bite):/.test(c.key)) expect(c.of, c.text).not.toBe(e.tick);
+      }
+    }
+    expect(pressed).toBeGreaterThan(15);
+  }, 15_000);
+
+  it('are in the paper, unless they were off again before anybody heard', () => {
+    const long = calling(2, [[900, 'long'], [2500, 'extra']]);
+    expect(matchReport(long.log, teams, 'home', long.end).lines.join(' ')).toMatch(/the long ball and an extra man back/);
+    const brief = calling(2, [[900, 'long'], [960, 'drop']]);
+    expect(matchReport(brief.log, teams, 'home', brief.end).lines.join(' ')).not.toMatch(/the long ball|called for/);
+  });
+});
+
+describe('a mark, and one that got away', () => {
+  it('never has him in too much room with a man on him', () => {
+    for (const seed of [...SEEDS, 5, 6]) for (const c of callsOf(seed)) {
+      if (!/too much room|all alone|on his own/i.test(c.text)) continue;
+      const e = eventsTo(seed).find((x) => x.tick === c.of && x.kind === 'mark');
+      if (e) expect(e.contested, c.text).not.toBe(true);
+    }
+  });
+  it('is not a sitter when he only just got to it', () => {
+    const [seed] = SEEDS;
+    let late = 0;
+    const log = eventsTo(seed!).map((e) => (e.kind === 'drop' && e.other === null ? { ...e, late: true } : e));
+    for (const c of new Commentary(teams, 'home', seed!).calls(log, last(ticksOf(seed!)))) {
+      if (c.key.startsWith('drop:')) late++;
+      expect(c.key).not.toBe('drop:alone');
+      expect(c.text).not.toMatch(/sitter/i);
+    }
+    expect(late + log.filter((e) => e.kind === 'drop').length).toBeGreaterThan(0);
+    expect(CALLER_LINES['drop:late']!.join(' ')).not.toMatch(/sitter|soft|spill/i);
+  });
 });
 
 describe('a handball out of a tackle', () => {

@@ -68,6 +68,8 @@ export function hangTicks(metres: number): number {
   return ticksIn(Math.max(metres / k.speed, 2 * Math.sqrt((2 * peak) / 9.81)));
 }
 
+const ABOUT_CALL = /^(?:call|paid|bite):/;
+
 interface Waiting extends Moment {
   tick: number;
   /** Not before this tick. */
@@ -88,6 +90,8 @@ export class Commentary {
   /** The board at the first bounce, if it was seen: it can still be changed until then. */
   private start = '';
   private waiting: Waiting[] = [];
+  /** The line up now is about a call that has since been changed or dropped: whatever is next need not wait for it to be read. */
+  private untrue = false;
   private readonly used = new Set<string>();
   /** The tick each of Deb's subjects was last raised on. */
   private readonly told = new Map<string, number>();
@@ -130,6 +134,7 @@ export class Commentary {
     this.taken = 0;
     this.lastTaken = null;
     this.waiting = [];
+    this.untrue = false;
     this.used.clear();
     this.told.clear();
     this.mix = hashText(`box:${this.seed}`);
@@ -211,6 +216,11 @@ export class Commentary {
 
   /** Once a thing has moved on, a word on how it got there is old news. */
   private overtaken(e: AussieEvent): void {
+    // Another call, or none: what was still to be said about the last one is not true any more. All three of Go long's kicks gone is not that.
+    if (e.kind === 'call' || (e.kind === 'call-off' && e.why !== 'done')) {
+      this.waiting = this.waiting.filter((w) => !w.call || w.call !== e.side);
+      this.untrue = ABOUT_CALL.test(this.said[this.said.length - 1]?.key ?? '');
+    }
     if (e.kind === 'rebound' || e.kind === 'swap' || e.kind === 'call' || e.kind === 'call-off' || e.kind === 'passage' || e.kind === 'set-shot') return;
     const over = DEAD.has(e.kind) || e.kind === 'bounce';
     // A ball that has come down makes the kick old news; a kick only makes filler of what was small.
@@ -244,14 +254,15 @@ export class Commentary {
         // Two people can share a silence sooner than one can fill it.
         // And the goal is the end of the line about the shot.
         const through = next.who === 'call' && next.keys[0]!.startsWith('goal') && now.key.startsWith('shot');
-        const least = next.weight === 4 || through ? hold.now : next.sharp ? hold.bigger : next.weight === 0 ? hold.filler : bigger ? hold.bigger : next.weight === now.weight || next.who !== now.who ? hold.equal : hold.smaller;
-        const read = next.weight === 4 || next.sharp || through ? 0 : Math.min(CALLS.most, now.text.length / (bigger ? CALLS.skim : CALLS.read));
+        const least = next.weight === 4 || through ? hold.now : next.sharp || this.untrue ? hold.bigger : next.weight === 0 ? hold.filler : bigger ? hold.bigger : next.weight === now.weight || next.who !== now.who ? hold.equal : hold.smaller;
+        const read = next.weight === 4 || next.sharp || this.untrue || through ? 0 : Math.min(CALLS.most, now.text.length / (bigger ? CALLS.skim : CALLS.read));
         if (tick - now.tick < ticksIn(Math.max(least, read))) return;
       }
       const line = this.deal(next, tick);
       // What happened before it, or with it, has been passed over; a big one still gets its turn, and so does whatever was timed for later.
       this.waiting = this.waiting.filter((w) => w !== next && (line === null || w.weight >= 3 || w.from > tick || w.tick > next.tick));
       if (line === null) continue;
+      this.untrue = false;
       this.said.push({ tick, of: next.tick, weight: next.weight, who: next.who, ...line });
       if (next.then) this.waiting.push({ ...next.then, tick, from: tick + ticksIn(Math.max(hold.equal, line.text.length / CALLS.read)) });
       return;
@@ -303,7 +314,7 @@ export class Commentary {
   private remark(r: Remark, tick: number, o: { after: number; keep: number; weight: Weight }): void {
     const as = (x: Remark): Moment => {
       this.told.set(x.topic, tick).set(`~${x.keys[0]!}`, tick);
-      return { keys: x.keys, fill: x.fill, weight: o.weight, who: 'colour', keep: o.keep };
+      return { keys: x.keys, fill: x.fill, weight: o.weight, who: 'colour', keep: o.keep, ...(x.call && { call: x.call }) };
     };
     const then = r.then && this.fresh(r.then, tick) ? as(r.then) : null;
     this.add({ ...as(r), after: o.after, ...(then && { then }) }, tick);

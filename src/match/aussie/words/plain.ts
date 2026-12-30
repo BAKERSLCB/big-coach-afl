@@ -27,7 +27,7 @@ export function plainLine(e: AussieEvent, teams: Teams): string {
     case 'run-bounce': return `${man} takes a bounce on the run.`;
     case 'mark': return `${and(`${man} marks${other && e.contested ? ` over ${other}` : ''}`, e.grab && 'a big grab', e.contested && !e.grab && 'contested', e.intercept && 'an intercept', e.led && 'on the lead')}.`;
     case 'spoil': return `${man} spoils${other ? ` ${other}` : ''}.`;
-    case 'drop': return `${man} drops the mark${other ? `, with ${other} on him` : ''}.`;
+    case 'drop': return e.late ? `${man} only just gets a hand to it.` : `${man} drops the mark${other ? `, with ${other} on him` : ''}.`;
     case 'tackle': return `${man} tackles ${other ?? 'his man'}${e.away ? ', who gets a handball off' : ', and the ball spills'}.`;
     case 'rebound': return `${team} bring it out of their back half.`;
     case 'set-shot': return `${man} goes back for a set shot${metres}.`;

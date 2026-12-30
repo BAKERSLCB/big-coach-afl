@@ -240,5 +240,15 @@ export const MAGNETS: Lines<Magnet> = {
   home: ['Then the magnets went back.', 'After that they both went home to their own spots.'],
   more: ['{team} moved their magnets {n} times in all.', 'It was {n} swaps in all for {team}.'],
   theirs: ['{team} had a go at it too.', '{team} moved a magnet of their own.'],
+  calls: [
+    'The runner went out for {calls} as well.',
+    'From the bench, {team} also called for {calls}.',
+    'The coach asked for {calls} on top of that.',
+  ],
+  'calls:alone': [
+    'No magnets moved for {team}, but the coach called for {calls}.',
+    '{team} left the board alone. The runner went out for {calls}.',
+    'The coach kept his hands off the magnets and called for {calls}.',
+  ],
   none: ['No magnets moved for {team}. The board finished as it started.', '{team} left the magnets where they were.', 'The {team} board was not touched all day.'],
 };

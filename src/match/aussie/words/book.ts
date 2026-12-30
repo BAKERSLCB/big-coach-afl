@@ -28,6 +28,8 @@ export const BOOK = {
   late: 60,
   /** Ticks after the last of Go long's kicks that a mark or a goal is still off it: ten seconds, for a set shot. */
   lands: Math.round(10 / TICK_S),
+  /** Ticks a call has to be on before the paper will mention it: five seconds. */
+  brief: Math.round(5 / TICK_S),
   /** A behind this close to the big stick, and this close to the little one. */
   shaved: 0.9,
   barely: 1.3,
@@ -51,7 +53,7 @@ export interface Day extends Tally {
 const newDay = (): Day => ({ ...nothing(), behinds: 0, contested: 0, cuts: 0, tackles: 0, taps: 0, touches: 0, over: new Map() });
 
 /** One of the two men in a swap, from the stoppage he took his new spot at: what he has done since, who he found there, and what each man has done while standing him. */
-export interface Moved { man: number; was: number; now: number; own: Tally; met: number; foes: Map<number, Tally> }
+export interface Moved { man: number; was: number; now: number; own: Tally; met: number; foes: Map<number, Tally>; /** He has been moved on again: his half of it is over, whatever the other one does. */ done: boolean }
 export const doneBy = (m: Moved, foe: number): Tally => m.foes.get(foe) ?? nothing();
 export interface Swap {
   tick: number;
@@ -75,6 +77,8 @@ export interface Chain {
   from: number;
   at: number;
   disposals: number;
+  /** The tick of each of them. */
+  ticks: number[];
   switched: boolean;
   /** Straight off a kick the other side had just let go. */
   turnover: boolean;
@@ -138,8 +142,11 @@ export class Book {
   flight: AussieEvent | null = null;
   /** The last thing anybody did, and the one before: a kick, then the drop, then who swooped. */
   last: AussieEvent | null = null;
-  /** The last mark. */
+  /** The tick the last kick or shot left the boot. */
+  boot = -Infinity;
+  /** The last mark, and the tick that kick left the boot. */
   mark: AussieEvent | null = null;
+  markBoot = -Infinity;
   /** The last ball off hands in the air. */
   hands: AussieEvent | null = null;
   /** The man going back for a kick, and the tick he starts his run in. */
@@ -236,15 +243,17 @@ export class Book {
         break;
       case 'kick':
         day!.touches++;
-        this.disposal(side!, e.at);
+        this.boot = e.tick;
+        this.disposal(side!, e.at, e.tick);
         if (e.across && this.chain) this.chain.switched = true;
         break;
       case 'handball':
         day!.touches++;
-        this.disposal(side!, e.at);
+        this.disposal(side!, e.at, e.tick);
         break;
       case 'shot':
         day!.touches++;
+        this.boot = e.tick;
         break;
       case 'mark': {
         const cut = !!e.intercept;
@@ -255,6 +264,7 @@ export class Book {
         if (e.contested && e.other !== null) this.beat(e);
         if (e.grab) this.spell.grab = e;
         this.mark = e;
+        this.markBoot = this.boot;
         break;
       }
       case 'gather':
@@ -301,11 +311,12 @@ export class Book {
     }
     if (this.chain) this.spell.turnovers++;
     const from = upfield(side, at);
-    this.chain = { side, from, at: from, disposals: 0, switched: false, turnover };
+    this.chain = { side, from, at: from, disposals: 0, ticks: [], switched: false, turnover };
   }
-  private disposal(side: Side, at: Vec): void {
+  private disposal(side: Side, at: Vec, tick: number): void {
     this.won(side, at, false);
     this.chain!.disposals++;
+    this.chain!.ticks.push(tick);
   }
   private beat(e: AussieEvent): void {
     const { over } = this.day(e.man!);
@@ -333,10 +344,10 @@ export class Book {
   private swap(e: AussieEvent): void {
     const [a, b] = [e.man!, e.other!];
     const [nowA, nowB] = e.spots!;
-    for (const s of this.swaps) if (s.ends.some((m) => m.man === a || m.man === b)) s.closed = true;
+    for (const s of this.swaps) for (const m of s.ends) if (m.man === a || m.man === b) s.closed = m.done = true;
     this.spots[a] = nowA;
     this.spots[b] = nowB;
-    const moved = (man: number, was: number, now: number): Moved => ({ man, was, now, own: nothing(), met: this.opponentOf(man), foes: new Map() });
+    const moved = (man: number, was: number, now: number): Moved => ({ man, was, now, own: nothing(), met: this.opponentOf(man), foes: new Map(), done: false });
     const pair = [moved(a, nowB, nowA), moved(b, nowA, nowB)].sort((x, y) => SPOTS[y.now]!.x - SPOTS[x.now]!.x || x.man - y.man) as [Moved, Moved];
     this.swaps.push({ tick: e.tick, at: this.playedAt(e.tick), side: e.side!, start: this.bounces === 0, ends: pair, home: [a, b].every((m) => this.spots[m] === this.start[m]), closed: false });
   }
@@ -349,7 +360,7 @@ export class Book {
       if (kind === 'goal') t.goals++;
       if (kind === 'spoil') t.spoils++;
     };
-    for (const s of this.swaps) if (!s.closed) for (const m of s.ends) {
+    for (const s of this.swaps) for (const m of s.ends) if (!m.done) {
       if (m.man === man) add(m.own);
       else if (sideOf(man) !== s.side && this.spotOf(man) === SPOTS[m.now]!.opponent) {
         const t = doneBy(m, man);
