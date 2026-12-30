@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Runner, replayTo } from '../../../src/match/core/engine';
 import { boardOf } from '../../../src/match/aussie/board';
+import { AUSSIE } from '../../../src/match/aussie/knobs';
 import { exitOf, inside } from '../../../src/match/aussie/ground';
 import { playOut } from '../../../src/match/aussie/measure';
 import { SPOTS, TEAMS, fitAt, ratingsAt } from '../../../src/match/aussie/sheets';
@@ -44,7 +45,7 @@ describe('the passages', () => {
         for (const e of sim.state.events) if (e.side && (e.kind === 'goal' || e.kind === 'behind')) n[e.side] += e.kind === 'goal' ? 6 : 1;
       }
       expect(astray).toBe(0);
-      expect(sim.state.passage).toBe(10);
+      expect(sim.state.passage).toBe(AUSSIE.passage.count);
       expect({ home: points(sim.state.score.home), away: points(sim.state.score.away) }).toEqual(n);
     }
   });
@@ -69,17 +70,94 @@ describe('the passages', () => {
   });
 });
 
-describe('the magnet board', () => {
-  it('waits for the stoppage, then moves both men and their opponents', () => {
-    const sim = new AussieSim(local!, mallee!, 3, [{ ...swing, tick: 60 }]);
-    let changed = -1;
-    for (let i = 0; i < 6000 && changed < 0; i++) {
-      sim.step();
-      const board = boardOf(sim.snapshot().men, 'home');
-      if (board[11] === 0) changed = sim.state.passage;
-      else if (sim.tick > 60) expect(sim.state.pending.home).toEqual([0, 11]);
+describe('starting again', () => {
+  it('is from where the ball went dead: a throw-in, a kick-in, or the middle after a goal', () => {
+    const n = { 'throw-in': 0, 'kick-in': 0, goal: 0 };
+    for (let seed = 1; seed <= 12; seed++) {
+      const sim = new AussieSim(local!, mallee!, seed);
+      let why = '';
+      let at = { x: 0, y: 0 };
+      let side: string | null = null;
+      let began = 0;
+      while (!sim.finished) {
+        sim.step();
+        if (sim.finished) break;
+        for (const e of sim.state.events) {
+          if (e.kind === 'goal' || e.kind === 'behind' || e.kind === 'out' || e.kind === 'time') { why = e.kind; at = e.at; side = e.side; began = sim.tick; }
+          if (e.kind === 'throw-in') {
+            expect(why).toBe('out');
+            expect(Math.hypot(e.at.x - at.x, e.at.y - at.y)).toBeLessThan(0.5);
+            expect((sim.tick - began) / 20).toBeLessThan(AUSSIE.passage.deadPause + AUSSIE.throwIn.most + 0.1);
+            const both = Object.values(sim.state.rucks).map((id) => sim.state.men[id]!);
+            expect(both.map((m) => m.side).sort()).toEqual(['away', 'home']);
+            n['throw-in']++;
+          }
+          if (e.kind === 'kick-in') {
+            expect(why).toBe('behind');
+            const m = sim.state.men[e.man!]!;
+            expect(m.side).not.toBe(side);
+            // From his own goal square, on foot.
+            expect(m.side === 'home' ? m.body.pos.x : 100 - m.body.pos.x).toBeLessThan(6);
+            expect(SPOTS[m.spot]!.x).toBeLessThan(40);
+            n['kick-in']++;
+          }
+          if (e.kind === 'passage' && sim.state.passage > 1) { expect(why).not.toBe(''); if (why === 'goal') n.goal++; }
+        }
+      }
     }
-    expect(changed).toBe(2);
+    expect(Math.min(...Object.values(n))).toBeGreaterThan(5);
+  });
+
+  it('gets them set in a few seconds, with the midfield round the circle for the bounce', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const sim = new AussieSim(local!, mallee!, seed);
+      while (!sim.finished) {
+        sim.step();
+        if (sim.finished || !sim.state.events.some((e) => e.kind === 'bounce')) continue;
+        const mids = sim.state.men.filter((m) => SPOTS[m.spot]!.position === 'midfielder' || SPOTS[m.spot]!.position === 'ruck');
+        for (const m of mids) expect(Math.hypot(m.body.pos.x - 50, m.body.pos.y - 38), `seed ${seed} at ${sim.tick}`).toBeLessThan(11);
+      }
+    }
+  });
+});
+
+describe('a ball coming down', () => {
+  it('has five in the pack at most, and the smalls either side of it', () => {
+    let packs = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const sim = new AussieSim(local!, mallee!, seed);
+      while (!sim.finished) {
+        sim.step();
+        const p = sim.state.pack;
+        if (sim.finished || !p) continue;
+        packs++;
+        expect(p.up.length).toBeLessThanOrEqual(AUSSIE.pack.up);
+        expect(new Set([...p.up, ...p.crumbs.map((c) => c.man)]).size).toBeLessThanOrEqual(5);
+        // One in front of it and one behind, never the pair on one spot.
+        if (p.crumbs.length === 2) expect(p.crumbs[0]!.front).not.toBe(p.crumbs[1]!.front);
+      }
+    }
+    expect(packs).toBeGreaterThan(500);
+  });
+});
+
+describe('the magnet board', () => {
+  it('waits for the stoppage, whichever kind it is, then moves both men and their opponents', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const sim = new AussieSim(local!, mallee!, seed, [{ ...swing, tick: 60 }]);
+      let stopped = false;
+      while (boardOf(sim.snapshot().men, 'home')[11] !== 0) {
+        expect(stopped, `seed ${seed} at ${sim.tick}`).toBe(false);
+        sim.step();
+        if (sim.tick > 60 && sim.state.phase.kind === 'dead') expect(sim.state.pending.home).toEqual([0, 11]);
+        stopped = ['set-up', 'throw-in', 'kick-in'].includes(sim.snapshot().phase) && sim.tick > 60;
+      }
+      seen.add(sim.snapshot().phase);
+    }
+    expect([...seen].sort()).toEqual(['kick-in', 'set-up', 'throw-in']);
+    const sim = new AussieSim(local!, mallee!, 3, [{ ...swing, tick: 60 }]);
+    while (boardOf(sim.snapshot().men, 'home')[11] !== 0) sim.step();
     expect(sim.state.events.some((e) => e.kind === 'swap')).toBe(true);
     const board = boardOf(sim.snapshot().men, 'home');
     expect(board[0]).toBe(11);
@@ -89,7 +167,7 @@ describe('the magnet board', () => {
   it('tells the rival nothing: a waiting swap changes no body, ball or roll before the stoppage', () => {
     const with_ = new AussieSim(local!, mallee!, 3, [{ ...swing, tick: 60 }]);
     const without = new AussieSim(local!, mallee!, 3);
-    while (without.state.passage === 1) {
+    while (without.tick < 100 || without.state.phase.kind === 'play') {
       const a = with_.snapshot();
       const b = without.snapshot();
       expect(a.men).toEqual(b.men);

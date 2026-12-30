@@ -6,8 +6,8 @@
 //   npm run aussie -- --knobs kick.long:55,mark.attacker:34
 //   npm run aussie -- --from 1001 --seeds 100     another block of seeds, to run in parallel
 //   npm run aussie -- --list               every knob and its value
-import { applyAussie, listAussie } from '../src/match/aussie/knobs';
-import { compareSwap, measure } from '../src/match/aussie/measure';
+import { AUSSIE, applyAussie, listAussie } from '../src/match/aussie/knobs';
+import { compareSwap, looks, measure } from '../src/match/aussie/measure';
 import { teamSheet } from '../src/match/aussie/sheets';
 import { parseKnobs } from '../src/match/lab/runControl';
 
@@ -36,10 +36,16 @@ console.log(`           ${each(t.spoils)} spoils, ${each(t.tackles)} tackles, ${
 console.log(`Ends in: goal ${f((100 * t.goals) / t.passages, 1)}%, behind ${f((100 * t.behinds) / t.passages, 1)}%, out ${f((100 * t.outs) / t.passages, 1)}%, time ${f((100 * t.times) / t.passages, 1)}%`);
 console.log(`Points a run ${f(t.points.home / t.runs, 1)} to ${f(t.points.away / t.runs, 1)}; home win share ${f((100 * t.wins.home) / t.runs, 1)}%`);
 
+const l = looks(home, away, seeds.slice(0, 40));
+const three = (v: readonly number[]): string => v.map((x) => f(x)).join(' / ');
+console.log(`Looks: glued pairs ${f(l.glued, 1)}%, gap ${f(l.gap, 1)} m, with room ${f(l.room, 1)}%, crowd ${f(l.crowd, 1)}%, heap ${f(l.heap, 1)}%, standing ${f(l.still, 1)}%, turns on his heel ${f(l.jinks)} a man a minute`);
+console.log(`       control to disposal ${three(l.control)} s, to tackle ${three(l.caught)} s, kicks to handballs ${f(l.ratio)}`);
+console.log(`       contested ${f(l.contested, 1)}% of marks, spoils a contested mark ${f(l.spoils)}, kicks back ${f(l.back, 1)}%, straight back to him ${f(l.returned, 1)}%\n`);
+
 const swap = opt('swap', '').split(',').map(Number);
 if (swap.length === 2) {
   const s = compareSwap(home, away, seeds, [{ tick: 0, side: 'home', a: swap[0]!, b: swap[1]! }]);
-  console.log(`\nSwap ${home.men[swap[0]!]!.name} and ${home.men[swap[1]!]!.name}, same seeds, a run of ten passages:`);
+  console.log(`\nSwap ${home.men[swap[0]!]!.name} and ${home.men[swap[1]!]!.name}, same seeds, a run of ${AUSSIE.passage.count} passages:`);
   const row = (label: string, r: (typeof s)['for']): void => console.log(`  ${label.padEnd(30)} ${f(r.before)} to ${f(r.after)}  (${r.change >= 0 ? '+' : ''}${f(r.change)} ± ${f(r.within)})`);
   row('entries aimed at full forward', s.deepTargets);
   row('marked, ours', s.deepMarks);

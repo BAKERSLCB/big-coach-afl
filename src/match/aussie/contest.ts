@@ -13,7 +13,7 @@ import { act, anyWay, between, launch, roam, roll, say, spill, type Flight } fro
 import { manAt } from './board';
 import { take } from './carry';
 import { draw, looseChances, markTable, ruckWins } from './contests';
-import { goersTo, nearest, ticks } from './jobs';
+import { nearest, packFor, ticks } from './jobs';
 import type { AussieState, Contest, Man } from './state';
 
 /** Seconds before it lands that this ball is settled. */
@@ -32,16 +32,11 @@ export function settleKick(st: AussieState, f: Flight): void {
   const at = f.to;
   const side = f.side!;
   const m = AUSSIE.mark;
-  const c = AUSSIE.contest;
   const lands = f.t0 + f.ticks;
   const left = (lands - st.tick) * TICK_S;
-  const goers = goersTo(st, f).filter((x) => x.up && st.tick >= x.man.stunned && short(x.man, at, left) <= 0.4).map((x) => x.man);
-  const near = (s: Side): Man[] => {
-    const own = nearest(goers.filter((x) => x.side === s), at);
-    // The man it was meant for is always one of them.
-    const meant = own.find((x) => x.id === f.target);
-    return (meant ? [meant, ...own.filter((x) => x !== meant)] : own).slice(0, c.perSide);
-  };
+  const pack = st.pack?.t0 === f.t0 ? st.pack : packFor(st, f);
+  const goers = pack.up.map((id) => st.men[id]!).filter((x) => st.tick >= x.stunned && short(x, at, left) <= 0.4);
+  const near = (s: Side): Man[] => nearest(goers.filter((x) => x.side === s), at);
   const attackers = near(side);
   const defenders = near(otherSide(side));
   if (!attackers.length && !defenders.length) return;
@@ -119,7 +114,7 @@ export function landKick(st: AussieState, f: Flight): void {
   who.body.vel = { x: who.body.vel.x * 0.4, y: who.body.vel.y * 0.4 };
   if (c.outcome === 'gather') {
     say(st, 'gather', who, at, { contested: c.contested });
-    return take(st, who, 'gather');
+    return take(st, who, 'gather', c.contested);
   }
   say(st, 'mark', who, at, { other: c.contested ? c.loser : null, contested: c.contested, grab: c.grab, intercept: who.side !== f.side, metres: f.metres });
   take(st, who, 'mark');
@@ -127,8 +122,7 @@ export function landKick(st: AussieState, f: Flight): void {
 
 export function settleRuck(st: AussieState, f: Flight): void {
   const lands = f.t0 + f.ticks;
-  const h = manAt(st, 'home', 4);
-  const a = manAt(st, 'away', 4);
+  const [h, a] = f.what === 'throw-in' ? [st.men[st.rucks.home]!, st.men[st.rucks.away]!] : [manAt(st, 'home', 4), manAt(st, 'away', 4)];
   const [won, lost] = roll(st, ruckWins(h.ratings.ruck - a.ratings.ruck)) ? [h, a] : [a, h];
   const mid = manAt(st, won.side, [5, 6][st.rng.int(0, 1)]!);
   st.contest = {
@@ -169,7 +163,8 @@ export function contestLoose(st: AussieState, at: Vec): void {
   const by = Math.min(0.35, d * 0.5) / Math.max(0.01, d);
   m.body.pos = { x: m.body.pos.x + (at.x - m.body.pos.x) * by, y: m.body.pos.y + (at.y - m.body.pos.y) * by };
   act(st, m, 'gather');
-  say(st, 'gather', m, at, { contested: three.some((x) => x.side !== m.side) });
-  take(st, m, 'gather');
+  const hard = three.some((x) => x.side !== m.side);
+  say(st, 'gather', m, at, { contested: hard });
+  take(st, m, 'gather', hard);
 }
 

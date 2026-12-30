@@ -10,7 +10,8 @@ import { AUSSIE } from './knobs';
 import { SPOTS, ratingsAt, type TeamSheet } from './sheets';
 import { commitSwaps, queueSwap } from './board';
 import type { SwapInput } from './inputs';
-import { bounceSpot, moveOthers, opponentOf, settle } from './jobs';
+import { moveOthers, opponentOf, settle } from './jobs';
+import { bounceSpot } from './restarts';
 import { scoreNow, startPassage, stepPlay } from './play';
 import type { AussieSnapshot, BallView, ManView } from './snapshot';
 import type { AussieState, Man } from './state';
@@ -28,13 +29,14 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
       return {
         id: s * SPOTS.length + who, side, who, spot: who,
         body: makeBody({ x: 0, y: 0 }, maxSpeedFor(f.stats.speed), { x: attackDir(side), y: 0 }),
-        ratings: ratingsAt(f, spot.position), act: null, stunned: 0, lead: null, leadAgain: 0, runUp: 0,
+        ratings: ratingsAt(f, spot.position), act: null, stunned: 0, lead: null, leadAgain: 0, hold: null, seen: null, job: 'set', runUp: 0,
       };
     }));
     for (const m of men) m.body.pos = bounceSpot(m);
     this.state = {
       tick: 0, rng: makeRng(seed), teams, men, ball: { kind: 'loose', at: { x: 50, y: 38 } },
-      phase: { kind: 'reset', start: 0 }, carry: null, contest: null, wrap: null, possession: null, reboundFor: null, lastTouch: null,
+      phase: { kind: 'reset', start: 0 }, carry: null, contest: null, wrap: null, pack: null, fedBy: null,
+      restart: { kind: 'bounce' }, ready: 0, rucks: { home: 4, away: 16 }, spare: { home: null, away: null }, possession: null, reboundFor: null, lastTouch: null,
       score: { home: { goals: 0, behinds: 0 }, away: { goals: 0, behinds: 0 } },
       passage: 0, passageStart: 0, pending: { home: null, away: null }, events: [], finished: false,
     };
@@ -97,7 +99,7 @@ export class AussieSim implements MatchSim<AussieSnapshot> {
 function ballView(st: AussieState): BallView {
   const b = st.ball;
   if (b.kind !== 'flight') return b.kind === 'held' ? { kind: 'held', by: b.by } : { kind: 'loose', at: b.at };
-  const x = b.what === 'bounce' ? null : exitOf(b.from, b.to);
+  const x = b.what === 'bounce' || b.what === 'throw-in' ? null : exitOf(b.from, b.to);
   return {
     kind: 'air', what: b.what, from: b.from, to: b.to, z0: b.lift0, z1: b.lift1, peak: b.peak, t0: b.t0, ticks: b.ticks,
     hops: b.what === 'spill' ? Math.max(1, Math.round(b.metres / 1.6)) : 0,

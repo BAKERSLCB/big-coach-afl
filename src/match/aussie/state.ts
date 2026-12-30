@@ -9,8 +9,6 @@ import type { Side } from './ground';
 import type { Ratings, TeamSheet } from './sheets';
 import type { Act, AussieEvent, DeadReason, FlightKind, Line } from './snapshot';
 
-
-
 export interface Man {
   id: number;
   side: Side;
@@ -26,6 +24,12 @@ export interface Man {
   stunned: number;
   lead: { to: Vec; until: number } | null;
   leadAgain: number;
+  /** The place he has taken up, until his job moves it from under him. */
+  hold: Vec | null;
+  /** Where he thinks his opponent is: a moment behind where he is. */
+  seen: Vec | null;
+  /** What he is doing off the ball. For the harness and for looking at: nothing in the sim reads it. */
+  job: Job;
   /** His pace a moment ago, so a run-up still counts on the tick he leaves the ground. */
   runUp: number;
 }
@@ -42,11 +46,27 @@ export type Ball =
     }
   | { kind: 'loose'; at: Vec };
 
+export type Job = 'ball' | 'lead' | 'outlet' | 'wide' | 'hold' | 'guard' | 'press' | 'cover' | 'spare' | 'up' | 'crumb' | 'chase' | 'mark' | 'set';
+
 export type Phase =
   | { kind: 'reset'; start: number }
   | { kind: 'bounce'; start: number }
+  | { kind: 'throw-in'; start: number }
+  | { kind: 'kick-in'; start: number }
   | { kind: 'play'; start: number }
   | { kind: 'dead'; start: number; reason: DeadReason };
+
+/**
+ * How the ball comes back once it is dead. `throw-in`: over the umpire's head from `from` to the rucks at
+ * `at`, `way` being straight in from the line. `kick-in`: by `by`, from `at` in his own goal square.
+ */
+export type Restart =
+  | { kind: 'bounce' }
+  | { kind: 'throw-in'; from: Vec; at: Vec; way: Vec }
+  | { kind: 'kick-in'; side: Side; by: number; from: Vec; at: Vec };
+
+/** Who has what to do with a ball in the air, named as it is kicked: no more than three go up and two wait at their feet. */
+export interface Pack { t0: number; up: number[]; crumbs: { man: number; front: boolean }[] }
 
 /** The man with the ball: how he got it and when he next decides. */
 export interface Carry {
@@ -63,8 +83,14 @@ export interface Carry {
   windup: Windup | null;
   /** Metres carried when he last bounced it. */
   bounced: number;
+  /** No tackling him before this tick. */
+  safe: number;
+  /** The man running past for the handball, and which side of him he goes. */
+  outlet: number | null;
+  side: 1 | -1;
 }
-export interface Windup { kind: 'kick' | 'snap' | 'handball'; release: number; target: number | null; shot: ShotKind | null; pressured: boolean }
+/** `at`: a kick to a place, for him to get to. */
+export interface Windup { kind: 'kick' | 'snap' | 'handball'; release: number; target: number | null; at: Vec | null; shot: ShotKind | null; pressured: boolean }
 
 /**
  * A ball coming down with men under it, settled `contest.lead` seconds before it lands. The men in it
@@ -98,6 +124,15 @@ export interface AussieState {
   carry: Carry | null;
   contest: Contest | null;
   wrap: Wrap | null;
+  pack: Pack | null;
+  /** The last man to kick it to a mate: it does not go straight back to him. */
+  fedBy: { man: number; until: number } | null;
+  /** The restart that is coming, or the last one there was; the tick everybody should be in his place for it; and who is going up at a throw-in. */
+  restart: Restart;
+  ready: number;
+  rucks: Record<Side, number>;
+  /** The man each side has free behind the ball. */
+  spare: Record<Side, { man: number; until: number } | null>;
   /** Who last had it under control. */
   possession: Side | null;
   /** The ball was won deep in defence and has not crossed the middle yet. */
@@ -105,9 +140,9 @@ export interface AussieState {
   lastTouch: Side | null;
   score: Record<Side, Line>;
   passage: number;
+  /** When it was bounced: the time cap runs from here. */
   passageStart: number;
   pending: Record<Side, readonly [number, number] | null>;
   events: AussieEvent[];
   finished: boolean;
 }
-

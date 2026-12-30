@@ -7,14 +7,21 @@ import { AUSSIE } from './knobs';
 import { ARC, CENTRE, HALF_GOAL, HALF_MOUTH, attackDir, goalOf, keepIn, otherSide, upfield, type Side } from './ground';
 import { act, anyWay, between, kickShape, launch, roll, say, secondsOf, spill, type Flight } from './ball';
 import { getsItAway, handballReaches, kickOnTarget, markTable, shotChance, type ShotKind } from './contests';
-import { nearest, opponentOf, space, ticks } from './jobs';
+import { closest, nearest, opponentOf, space, ticks } from './jobs';
 import { SPOTS } from './sheets';
 import type { AussieState, Carry, Man, Windup } from './state';
 
 const shotPoints = (chance: number): number => (chance / 100) * 6 + (1 - chance / 100) * (AUSSIE.shot.behind / 100);
+/** Back `metres` from a mark, on the line from the goals. */
+function backFrom(m: Man, mark: Vec, metres: number): Vec {
+  const goal = goalOf(m.side);
+  const away = norm({ x: mark.x - goal.x, y: mark.y - goal.y });
+  return keepIn({ x: mark.x + away.x * metres, y: mark.y + away.y * metres }, 0.6);
+}
+/** From where he would be kicking it. */
 function setShotWorth(m: Man): number {
-  if (dist(m.body.pos, goalOf(m.side)) > AUSSIE.shot.most) return 0;
-  return shotPoints(shotChance(m.body.pos, m.side, m.ratings.kicking, 'set'));
+  const from = backFrom(m, m.body.pos, AUSSIE.shot.short);
+  return dist(from, goalOf(m.side)) > AUSSIE.shot.most ? 0 : shotPoints(shotChance(from, m.side, m.ratings.kicking, 'set'));
 }
 
 /** He means to be rid of it on tick `due`, so he has to make up his mind before that. */
@@ -23,8 +30,8 @@ function decideBy(st: AussieState, carry: Carry, seconds: number): void {
   carry.decideAt = Math.max(st.tick + 1, carry.due - ticks(AUSSIE.wind.kick));
 }
 
-/** The ball is his. */
-export function take(st: AussieState, m: Man, how: 'mark' | 'gather' | 'handball'): void {
+/** The ball is his. `hard`: he won it with a man on him, and has a moment before he can be tackled. */
+export function take(st: AussieState, m: Man, how: 'mark' | 'gather' | 'handball' | 'kick-in', hard = false): void {
   const c = AUSSIE.choose;
   const won = st.possession !== m.side;
   st.ball = { kind: 'held', by: m.id };
@@ -35,7 +42,11 @@ export function take(st: AussieState, m: Man, how: 'mark' | 'gather' | 'handball
   m.stunned = 0;
   if (won) st.reboundFor = upfield(m.side, m.body.pos) < 38 ? m.side : null;
   const clear = space(st, m.side, m.body.pos);
-  const carry: Carry = (st.carry = { since: st.tick, from: { ...m.body.pos }, decideAt: 0, due: 0, protectedMark: how === 'mark', setShot: null, windup: null, bounced: 0 });
+  const carry: Carry = (st.carry = {
+    since: st.tick, from: { ...m.body.pos }, decideAt: 0, due: 0, protectedMark: how === 'mark' || how === 'kick-in', setShot: null, windup: null, bounced: 0,
+    safe: st.tick + ticks(AUSSIE.tackle.prior + (hard ? AUSSIE.tackle.safe : 0)), outlet: null, side: 1,
+  });
+  if (how === 'kick-in') return decideBy(st, carry, AUSSIE.kickIn.look);
   if (how !== 'mark') return decideBy(st, carry, clear < c.pressureAt ? c.rushed : c.think);
   const mk = AUSSIE.mark;
   if (setShotWorth(m) >= AUSSIE.shot.setWorth) return lineUp(st, m, carry);
@@ -46,17 +57,14 @@ export function take(st: AussieState, m: Man, how: 'mark' | 'gather' | 'handball
 function lineUp(st: AussieState, m: Man, carry: Carry): void {
   const s = AUSSIE.shot;
   const mark = { ...m.body.pos };
-  const goal = goalOf(m.side);
-  const away = norm({ x: mark.x - goal.x, y: mark.y - goal.y });
-  const from = (metres: number): Vec => keepIn({ x: mark.x + away.x * metres, y: mark.y + away.y * metres }, 0.6);
   const sight = st.tick + ticks(s.walk);
   const run = sight + ticks(s.sight);
   const leaves = run + ticks(s.runIn);
-  const kick = from(s.short);
+  const kick = backFrom(m, mark, s.short);
   const chance = shotChance(kick, m.side, m.ratings.kicking, 'set');
-  carry.setShot = { start: st.tick, mark, back: from(s.back), kick, sight, run, leaves, chance };
+  carry.setShot = { start: st.tick, mark, back: backFrom(m, mark, s.back), kick, sight, run, leaves, chance };
   carry.decideAt = carry.due = leaves;
-  say(st, 'set-shot', m, mark, { metres: dist(kick, goal), chance });
+  say(st, 'set-shot', m, mark, { metres: dist(kick, goalOf(m.side)), chance });
 }
 function stepSetShot(st: AussieState, m: Man, carry: Carry): void {
   const s = carry.setShot!;
@@ -107,10 +115,10 @@ function gapAt(st: AussieState, side: Side, at: Vec, seconds: number): number {
   return least;
 }
 
-function kickTo(st: AussieState, m: Man, target: Man, pressured: boolean): void {
+function kickTo(st: AussieState, m: Man, target: Man, pressured: boolean, place: Vec | null = null): void {
   const k = AUSSIE.kick;
   const from = { ...m.body.pos };
-  const at = meet(from, target).at;
+  const at = place ?? meet(from, target).at;
   const metres = dist(from, at);
   const onTarget = roll(st, kickOnTarget(metres, m.ratings.delivery, pressured));
   let to = at;
@@ -123,6 +131,7 @@ function kickTo(st: AussieState, m: Man, target: Man, pressured: boolean): void 
   const forward = upfield(m.side, at) - upfield(m.side, from);
   const across = Math.abs(at.y - from.y) >= k.switchAcross && forward <= k.switchGain;
   const goal = goalOf(m.side);
+  st.fedBy = { man: m.id, until: st.tick + shape.ticks + ticks(AUSSIE.choose.giveBack) };
   say(st, 'kick', m, from, { other: target.id, toSpot: target.spot, metres, across, inside50: dist(from, goal) > ARC && dist(at, goal) <= ARC });
   launch(st, { what: 'kick', from, to, ...shape, lift0: 0.5, lift1: 2.4, by: m.id, side: m.side, target: target.id, onTarget, metres: dist(from, to), result: null });
 }
@@ -132,7 +141,7 @@ function handballTo(st: AussieState, m: Man, target: Man, pressured: boolean, in
   const from = { ...m.body.pos };
   const metres = dist(from, target.body.pos);
   const t = metres / h.speed;
-  const at = keepIn({ x: target.body.pos.x + target.body.vel.x * t, y: target.body.pos.y + target.body.vel.y * t }, 1);
+  const at = keepIn({ x: target.body.pos.x + target.body.vel.x * t, y: target.body.pos.y + target.body.vel.y * t }, 2);
   const good = roll(st, handballReaches(metres, m.ratings.handling, pressured));
   say(st, 'handball', m, from, { other: target.id, metres, away: inTackle });
   let to = at;
@@ -175,16 +184,36 @@ function shoot(st: AussieState, m: Man, kind: ShotKind): void {
 }
 
 /** He has made up his mind. It leaves him when he meant it to, or a wind-up from now if that is later. */
-function wind(st: AussieState, m: Man, carry: Carry, w: Omit<Windup, 'release'>): void {
+function wind(st: AussieState, m: Man, carry: Carry, w: Omit<Windup, 'release' | 'at'> & { at?: Vec }): void {
   const release = Math.max(carry.due, st.tick + ticks(AUSSIE.wind[w.kind]));
-  carry.windup = { ...w, release };
+  carry.windup = { at: null, ...w, release };
   act(st, m, w.kind, release, { with: w.target });
 }
 function letGo(st: AussieState, m: Man, w: Windup): void {
   if (w.shot) return shoot(st, m, w.shot);
   const mate = st.men[w.target!]!;
   if (w.kind === 'handball') handballTo(st, m, mate, w.pressured);
-  else kickTo(st, m, mate, w.pressured);
+  else kickTo(st, m, mate, w.pressured, w.at);
+}
+
+const fedHim = (st: AussieState, mate: Man): boolean => mate.id === st.fedBy?.man && st.tick < st.fedBy.until;
+
+/** Nobody on: long down the line, to the best mark who can get to it. */
+function downTheLine(st: AussieState, m: Man, offer: (target: Man, at: Vec) => void): void {
+  const c = AUSSIE.choose;
+  const here = m.body.pos;
+  const x = here.x + attackDir(m.side) * c.line * 0.95;
+  const edge = keepIn({ x, y: here.y < CENTRE.y ? 0 : CENTRE.y * 2 }, c.lineIn);
+  const way = norm({ x: edge.x - here.x, y: edge.y - here.y });
+  const at = keepIn({ x: here.x + way.x * c.line, y: here.y + way.y * c.line }, 4);
+  if (dist(here, at) < AUSSIE.kick.mediumTo) return;
+  const seconds = secondsOf(dist(here, at));
+  let best: Man | null = null;
+  for (const mate of st.men) {
+    if (mate.side !== m.side || mate === m || st.tick < mate.stunned || fedHim(st, mate) || dist(mate.body.pos, at) > mate.body.maxSpeed * (seconds - 0.4)) continue;
+    if (!best || mate.ratings.aerial > best.ratings.aerial) best = mate;
+  }
+  if (best) offer(best, at);
 }
 
 function decide(st: AussieState, m: Man, carry: Carry): void {
@@ -206,15 +235,19 @@ function decide(st: AussieState, m: Man, carry: Carry): void {
     if (worth >= AUSSIE.shot.runWorth) offer(worth + 0.4, () => wind(st, m, carry, { kind: kind === 'snap' ? 'snap' : 'kick', target: null, shot: kind, pressured }));
   }
 
+  const up = upfield(m.side, here);
+  let on = false;
   for (const mate of st.men) {
     if (mate.side !== m.side || mate === m || st.tick < mate.stunned) continue;
     const metres = dist(here, mate.body.pos);
-    if (metres <= AUSSIE.handball.most && !carry.protectedMark) {
+    if (metres <= AUSSIE.handball.most && (!carry.protectedMark || mate.id === carry.outlet)) {
       const p = handballReaches(metres, m.ratings.handling, pressured) / 100;
       const room = Math.min(1, space(st, m.side, mate.body.pos) / 5);
       const worth = p * (worthAt(m.side, mate.body.pos) + room * c.free * 2) - (1 - p) * c.turnover * worthAt(otherSide(m.side), here);
       offer(worth - (pressured ? c.handballRushed : c.handball) + noise(), () => wind(st, m, carry, { kind: 'handball', target: mate.id, shot: null, pressured }));
     }
+    // It never goes straight back to the man who kicked it to him.
+    if (fedHim(st, mate)) continue;
     const { at, seconds } = meet(here, mate);
     const length = dist(here, at);
     if (length < c.kickLeast || length > AUSSIE.kick.longTo) continue;
@@ -224,11 +257,16 @@ function decide(st: AussieState, m: Man, carry: Carry): void {
     // In the air he is backed at the odds the contest will use, counting half of what spills.
     const odds = markTable({ edge });
     const held = open ? AUSSIE.kick.clearMark / 100 : (odds.attacker + (odds.spoil + odds.drop) / 2) / 100;
+    const near = dist(at, goalOf(m.side)) <= ARC + 4;
     // A key forward who has his man covered is the one they look for, going in.
-    const targetMan = SPOTS[mate.spot]!.position === 'key-forward' && dist(at, goalOf(m.side)) <= ARC + 4 ? Math.max(0, edge) * c.target : 0;
+    const targetMan = SPOTS[mate.spot]!.position === 'key-forward' && near ? Math.max(0, edge) * c.target : 0;
+    const gain = upfield(m.side, at) - up;
+    const back = gain < -1 ? c.back * Math.min(1.5, 0.5 - gain / 12) * (up < 40 ? 2 : 1) : 0;
     const keep = p * held + (1 - p) * 0.35;
-    offer(keep * worthAt(m.side, at) - (1 - keep) * c.turnover * worthAt(otherSide(m.side), at) + (open ? c.free : 0) + targetMan + noise(), () => wind(st, m, carry, { kind: 'kick', target: mate.id, shot: null, pressured }));
+    on ||= open && gain > -6;
+    offer(keep * worthAt(m.side, at) - (1 - keep) * c.turnover * worthAt(otherSide(m.side), at) + (open ? c.free : near ? 0 : -c.pack) - back + targetMan + noise(), () => wind(st, m, carry, { kind: 'kick', target: mate.id, shot: null, pressured }));
   }
+  if (!on && goalDist > AUSSIE.shot.most) downTheLine(st, m, (target, at) => offer(c.lineWorth + worthAt(m.side, at) / 2 + noise(), () => wind(st, m, carry, { kind: 'kick', target: target.id, at, shot: null, pressured })));
 
   const carried = dist(carry.from, here);
   if (!pressured && carried < c.carryMost - 2) {
@@ -257,13 +295,10 @@ function moveCarrier(st: AussieState, m: Man, carry: Carry): void {
   const here = m.body.pos;
   const goal = goalOf(m.side);
   const to = norm({ x: goal.x - here.x, y: (goal.y - here.y) * 0.6 });
-  const [opp] = nearest(st.men.filter((o) => o.side !== m.side), here);
-  let dir = to;
-  if (opp) {
-    const d = Math.max(0.5, dist(opp.body.pos, here));
-    const push = Math.min(1.2, 4 / d);
-    dir = norm({ x: to.x + ((here.x - opp.body.pos.x) / d) * push, y: to.y + ((here.y - opp.body.pos.y) / d) * push });
-  }
+  const opp = closest(st, m.side, here).body.pos;
+  const d = Math.max(0.5, dist(opp, here));
+  const push = Math.min(1.2, 4 / d);
+  const dir = norm({ x: to.x + ((here.x - opp.x) / d) * push, y: to.y + ((here.y - opp.y) / d) * push });
   const pace = AUSSIE.shape.run * (carry.windup ? AUSSIE.wind.pace : 1);
   arrive(m.body, keepIn({ x: here.x + dir.x * 8, y: here.y + dir.y * 8 }, 2.5), TICK_S, { through: true, maxSpeed: m.body.maxSpeed * pace });
   // The law: bounce it or touch it down as you go.
@@ -320,7 +355,7 @@ export function stepCarry(st: AussieState, m: Man): void {
   if (carry.setShot) return stepSetShot(st, m, carry);
   if (carry.windup && st.tick >= carry.windup.release) return letGo(st, m, carry.windup);
   if (!carry.windup && st.tick >= carry.decideAt) decide(st, m, carry);
-  else if (!carry.protectedMark && (st.tick - carry.since) * TICK_S >= AUSSIE.tackle.prior) {
+  else if (!carry.protectedMark && st.tick >= carry.safe) {
     const [opp] = nearest(st.men.filter((o) => o.side !== m.side && st.tick >= o.stunned), m.body.pos);
     if (opp && dist(opp.body.pos, m.body.pos) <= AUSSIE.tackle.reach) return grabbed(st, m, opp);
   }

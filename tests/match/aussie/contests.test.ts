@@ -7,18 +7,18 @@ const sum = (t: Record<string, number>): number => Object.values(t).reduce((n, v
 const at = (metres: number, wide = 0) => ({ x: 100 - metres, y: 38 + wide });
 
 describe('contest tables', () => {
-  it('is the spec table for an even mark once A3 turns the free kick row on', () => {
+  it('is the tuning reference for an even mark once A3 turns the free kick row on', () => {
     const undo = applyAussie({ 'mark.free': 7 });
     try {
       const t = markTable({ edge: 0 });
-      for (const [k, v] of Object.entries({ attacker: 30, defender: 20, spoil: 34, drop: 9, free: 7 })) expect(t[k as keyof typeof t]).toBeCloseTo(v, 9);
+      for (const [k, v] of Object.entries({ attacker: 25, defender: 13, spoil: 46, drop: 9, free: 7 })) expect(t[k as keyof typeof t]).toBeCloseTo(v, 9);
     } finally { undo(); }
   });
 
   it('shares the missing free kick row out in proportion until then', () => {
     const t = markTable({ edge: 0 });
     expect(sum(t)).toBeCloseTo(100, 9);
-    expect(t.attacker / t.defender).toBeCloseTo(1.5, 9);
+    expect(t.attacker / t.defender).toBeCloseTo(25 / 13, 9);
   });
 
   it('moves one point for two of Aerial, stops at ten, and takes it from the other man', () => {
