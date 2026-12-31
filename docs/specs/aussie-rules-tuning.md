@@ -84,7 +84,7 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `mark.front` | 4 | Points for the front spot | A1 |
 | `mark.runUp` | 3 | Points for a run at it | A1 |
 | `mark.runUpFrom` | 5.2 | Metres a second that count as a run. At 4.5 there were 2.0 big grabs in four quarters, over the band | A2 |
-| `mark.known` | 20 | Percentage points of spoils that become marks to the other side when everybody knows who it is for and he is no better than his man (`call.tell`). **What makes Go long cost without a mismatch** | §7 |
+| `mark.known` | 30 | Percentage points of spoils that become marks to the other side when everybody knows who it is for and he is no better than his man (`call.tell`). **What makes Go long cost without a mismatch** | §7 |
 | `mark.extraDefender` | 9 | Points off for each extra defender | §5.2 |
 | `mark.extraAttacker` | 6 | Points on for each extra attacker | §5.2 |
 | `mark.spoilLeast` | 2.5 | Shortest a spoil travels, metres | A1 |
@@ -265,24 +265,30 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `call.second` | 0.8 | … and for the other one | §7 |
 | `call.others` | 1.6 | … and loses for anybody else | §7 |
 | `call.direct` | 0.5 | … and gains for every ten metres of ground made on the way there | §7 |
-| `call.reach` | 8 | Metres past `kick.longTo` they will have a go at finding him from. The first one goes in sooner for it | §7 |
+| `call.reach` | 14 | Metres past `kick.longTo` they will have a go at finding him from. The first one goes in sooner for it | §7 |
 | `call.square` | 9 | Metres from goal he stands for it. He runs there flat out as soon as it is called, and may lead once he is there | §7 |
-| `call.tell` | 4 | Times over what he has on his man counts, `mark.most` included, when everybody knows it is coming to him. **What makes it pay with a mismatch** | §7 |
-| `call.known` | 1.2 | … and how many more men that is worth to the other side in the pack, in `mark.extraDefender`, whoever he is | §7 |
-| `call.hold` | 9 | **Slow it down**: seconds he stands there with a mark before he moves it on … | §7 |
-| `call.look` | 14 | … and the longest when there is nobody he is sure of | §7 |
+| `call.tell` | 3 | Times over what he has on his man counts, `mark.most` included, when everybody knows it is coming to him. **What makes it pay with a mismatch**. At 4 it was worth 9 points a match to a tall with 23, over four times what it had been | §7 |
+| `call.room` | 30 | Metres from goal the other forwards keep, so he has the square to himself | §7 |
+| `call.sent` | 0.8 | The spare defender stands in front of him, and is worth this many more men than one in the pack, in `mark.extraDefender` | §7 |
+| `call.hold` | 15 | **Slow it down**: seconds he stands there with a mark before he moves it on … | §7 |
+| `call.look` | 22 | … and the longest when there is nobody he is sure of | §7 |
 | `call.sure` | 86 | % on target that is sure | §7 |
-| `call.steady` | 40 | Delivery a man with a mark gains from taking his time | §7 |
-| `call.safe` | 1 | Points a kick he is sure of gains | §7 |
-| `call.rash` | 0.5 | … and any other one loses, unless it is going into the 50 | §7 |
+| `call.steady` | 80 | Delivery a man with a mark gains from taking his time | §7 |
+| `call.safe` | 2 | Points a kick he is sure of gains | §7 |
+| `call.rash` | 1.2 | … and any other one loses, unless it is going into the 50 | §7 |
 | `call.noLine` | 0.6 | … and one long down the line loses | §7 |
 | `call.handy` | 3 | Metres shorter a lead is run | §7 |
 | `call.until` | 50 | Metres from goal they stop being choosy and have a go | §7 |
-| `call.tight` | 0.2 | Share of the usual slack (`shape.sag`, `shape.fold`) the other side gets off the ball | §7 |
+| `call.tight` | 0 | Share of the usual slack (`shape.sag`, `shape.fold`) the other side gets off the ball | §7 |
+| `call.sight` | 10 | Seconds longer he looks at the goals before a set shot | §7 |
+| `call.out` | 15 | Seconds before any siren that a man with a mark stops kicking it at all | §7 |
 | `call.home` | 30 | Men whose spot is this far from their own goal or nearer stay on their man instead of running on | §7 |
-| `call.front` | 3 | **Extra back**: metres in front of their best tall he plants himself | §7 |
-| `call.jump` | 0.1 | Seconds before he is off after a kick to that man | §7 |
-| `call.wall` | 2 | How many more men he is worth in a pack, in `mark.extraDefender`. The man he left does the same to us at the other end and is worth one, which is the price | §7 |
+| `call.front` | 5 | **Extra back**: metres in front of their best tall he plants himself | §7 |
+| `call.jump` | 0.1 | Seconds before he is off after a kick into the 50. The man on the target of a side going long is as quick: everybody knows where it is going | §7 |
+| `call.deep` | 50 | Metres from his own goal one has to be coming down for him to go up for it, whoever it is for | §7 |
+| `call.wall` | 2 | How many more men he is worth in a pack, in `mark.extraDefender`. The man he left is worth the same to them at the other end, which is the price | §7 |
+| `call.cut` | 45 | Percentage points of spoils a free man in front marks instead, since nobody is holding him: the man sent back, the one he left, and the spare defender sent to the target of Go long | §7 |
+| `call.cover` | 0.35 | With him behind them, the share of their usual slack the other defenders give their men | §7 |
 | `suits.lead` | 24 | **The light on a call button** (`board.ts`; the sim never reads these). Points up at most for Extra back and Slow it down | §7 |
 | `suits.extra` | 300 | Seconds to go that Extra back is lit from, with a lead, until `suits.slow` | §7 |
 | `suits.slow` | 240 | … and Slow it down | §7 |
@@ -293,8 +299,9 @@ or in the lab: `/#aussielab?knobs=mark.attacker:34`.
 | `suits.run` | 2 | … or goals in a row they have kicked | §7 |
 | `entry.alone` | 21 | **What the buttons quote** (`entryMarks`; the sim never reads these). Of the kicks into the 50 meant for a tall, % he marks on his own … | count |
 | `entry.missed` | 45 | … and % that are never a contest. The rest go by the marking table | count |
-| `entry.longAlone` | 27 | The first of those with Go long on | count |
-| `entry.longMissed` | 58 | The second | count |
+| `entry.longAlone` | 15 | The first of those with Go long on | count |
+| `entry.longMissed` | 36 | The second | count |
+| `entry.sent` | 47 | % of them the spare man they send is in the pack for | count |
 | `entry.wallAlone` | 6 | The first with Extra back on | count |
 | `entry.wallMissed` | 35 | The second | count |
 | `entry.there` | 60 | % of them the extra man is in the pack for | count |
@@ -338,17 +345,38 @@ The target is 70 to 75%. This is the first time it has been measured, and **noth
 
 Points for and points against rise in all three blocks, as they did in A1. Still a gamble and not a free upgrade.
 
-**The calls**, a check on far fewer matches than they were tuned on, and not a new tuning:
+**The calls, made about twice as strong.** Leon's choice on 30 December: "about twice as strong, so coaching feels like it matters", and a bad call
+hurts more too. All of it is what the men do. Before and after on the same fresh seeds, 95%, change against no call:
 
-| Call | Match | Matches | Margin | Won |
+| Call | When | Before | Now |
+|---|---|---|---|
+| **Go long**, all match | A tall with 23 over his man (1500 matches each) | +2.2 ± 1.1 points | **+5.5 ± 1.2** |
+| | A tall 9 under (1500) | −2.3 ± 1.2 points | **−4.8 ± 1.1** |
+| **Slow it down** | 1 to 24 up, 240 s to go | +2.3 ± 1.0 wins in 100 | **+4.3 ± 0.9** |
+| | 1 to 24 up, 100 s to go | +3.0 ± 0.7 | **+4.5 ± 0.6** |
+| | 1 to 24 down, 240 s to go | −3.3 ± 1.0 | **−6.4 ± 0.9** |
+| **Extra back** | "He's hot", a tall with 18 (251 moments) | +0.2 ± 1.3 points | **+1.4 ± 1.4** |
+| | "He's hot", a tall with 23 (275 moments) | +0.2 ± 1.3 points | **+1.5 ± 1.3** |
+| | 1 to 24 up, 240 s to go | +3.3 ± 1.0 wins in 100 | +3.2 ± 1.0 |
+| | 1 to 24 up, 100 s to go | +1.4 ± 0.7 | **+2.4 ± 0.7** |
+| | 1 to 24 down, 240 s to go | −0.5 ± 1.0 | **−4.0 ± 1.0** |
+
+- With a lead the 240 s and 100 s rows are 12,000 readings of level sides; the two counts of Go long are on different seeds (`call.tell` was brought down from 4 to 3 between them).
+- **Extra back is no stronger to protect a lead with four or five minutes left**, though it costs more. A version whose spare man at the other end was
+  slower off the mark did double it (+6.2 ± 0.8), but it also won 6.9 ± 2.2 more in 100 left on all match with level sides, which is a free upgrade and not a call. It was put back.
+- All match with level sides nothing pays: Go long −1.5 ± 0.7 points, Slow it down −0.7 ± 0.6, Extra back −0.2 ± 0.6.
+- Following every light in Coolibah Flat v Mallee Towers is worth nothing that can be measured (−0.7 ± 1.1 points a match over 1000, and −0.9 ± 1.1 before). "Stop them" (`suits.run`) still does not pay.
+- The numbers under 30 December below are from the one-quarter match and the weaker calls.
+
+What the buttons say against the ground, 400 to 500 matches:
+
+| Aerial over his man | Go long | Button | Extra back | Button |
 |---|---|---|---|---|
-| **Go long**, all match | Mallee Towers v Coolibah Flat, a tall with 23 | 300 | +1.7 ± 2.5 | +8.2 ± 7.5 |
-| **Extra back**, all match | Bay Sprinters v Foundry West, against a tall with 18 | 150 | −0.4 ± 3.7 | +4.3 ± 11.9 |
-| **Extra back**, 1 to 24 up, 240 s to go | Level sides | 133 | +2.5 ± 2.4 | +10.2 ± 10.1 |
-| **Slow it down**, 1 to 24 up, 240 s to go | Level sides | 133 | −0.2 ± 2.3 | −0.4 ± 10.0 |
-
-Nothing here disagrees with the longer counts below. Go long's wins and Extra back's with a lead are only just clear of luck, and the other two are inside it. The buttons still quote the ground: Go long's says 42% to 51%, and he marked 43% and 49%.
-Extra back's says 41% to 20%, and it was 43% and 20%. `--left` counts to the last siren, not the end of the quarter.
+| 23 | 46% | 47% | 25% | 20% |
+| 18 | 47% | 45% | 21% | 20% |
+| 3 | 33% | 31% | | |
+| 0 | 27% | 28% | 13% | 14% |
+| −9 | 23% | 20% | 13% | 12% |
 
 ## Readings, 30 December 2026
 
