@@ -100,6 +100,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   window: Rect = { x: 0, y: 0, w: 1, h: 1 };
   /** Canvas px to a world px that everything is put down on whole ones of; 0 while the picture is easing back or in, when that would be a shiver. */
   private grid = 1;
+  private texels: 'sharp' | 'back' | 'moving' = 'sharp';
   private from!: AussieSceneData;
   private director!: Director;
   private venue: Ground | null = null;
@@ -146,6 +147,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     this.dark = false;
     this.most = 0;
     this.match++;
+    this.texels = 'sharp';
   }
 
   create(): void {
@@ -186,27 +188,29 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     for (const till = performance.now() + AHEAD.most; this.frames.ahead(AHEAD.slice) < 1 && performance.now() < till && this.match === match;) await breath();
     if (this.match !== match) return;
     this.venue = addVenue(this, { ...o, painted: ground.painted });
-    this.soften(false);
     this.from.onReady?.(this);
   }
 
   /**
    * Shown smaller than it was painted, a picture gives each canvas px a fair share of the texels under it: picked
-   * out one by one they come and go as it moves. Shown bigger it is sharp, but for the while its size is `changing`,
-   * when the wide ones and the narrow ones would crawl across it.
+   * out one by one they come and go. Shown bigger it is sharp, but for the while its size is changing, when the
+   * wide ones and the narrow ones would crawl across it. At the usual size every art px is whole, and none of this is needed.
    */
-  private soften(changing: boolean): void {
+  private soften(how: 'sharp' | 'back' | 'moving'): void {
+    if (this.texels === how) return;
+    this.texels = how;
     const { gl } = this.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
     if (!gl) return;
-    const magFilter = changing ? gl.LINEAR : gl.NEAREST;
+    const minFilter = how === 'sharp' ? gl.NEAREST : gl.LINEAR;
+    const magFilter = how === 'moving' ? gl.LINEAR : gl.NEAREST;
     gl.activeTexture(gl.TEXTURE0);
     const bound = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
     for (const key of this.textures.getTextureKeys()) for (const { glTexture: t } of this.textures.get(key).source) {
       if (!key.startsWith('aussie-') || !t) continue;
       // Phaser keeps them for when the chip has been away as well.
-      Object.assign(t, { minFilter: gl.LINEAR, magFilter });
+      Object.assign(t, { minFilter, magFilter });
       gl.bindTexture(gl.TEXTURE_2D, t.webGLTexture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, minFilter);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, magFilter);
     }
     gl.bindTexture(gl.TEXTURE_2D, bound);
@@ -330,7 +334,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   private aim(alpha: number, lean: number, at: Point | undefined, shake: Point): void {
     const l = this.layout;
     const w = this.cam.frame(alpha, this.stage.ball, lean, at);
-    if (this.cam.easing !== (this.grid === 0)) this.soften(this.cam.easing);
+    this.soften(this.cam.easing ? 'moving' : this.cam.size < 1 ? 'back' : 'sharp');
     this.grid = this.cam.easing ? 0 : l.zoom * this.cam.size;
     this.window = { x: this.snap(w.x), y: this.snap(w.y), w: w.w, h: w.h };
     // The jolt is the glass's, not the camera's: nothing that is worked out from the window feels it.

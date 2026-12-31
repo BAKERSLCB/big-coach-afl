@@ -8,7 +8,7 @@
 // which the pixels like best, and a step between one and a half and one, or he would lose a third of himself at
 // once. Under one, for the longest of them upright and in a small window, there is no size the pixels like.
 import { dist, type Vec } from '../../core/vec';
-import { kickShape } from '../ball';
+import { kickPeak } from '../contests';
 import { CENTRE, HALF_GOAL, HALF_MOUTH, LENGTH } from '../ground';
 import type { AussieSnapshot, ShotView } from '../snapshot';
 import { cardSeats, corners, easedBack, FIGURE_HALF, FIGURE_PX, GOAL_POST_H, PAINTED, type AussieLayout, type Point, type Rect } from './layout';
@@ -116,7 +116,7 @@ function work(l: AussieLayout, shot: ShotView, way: 1 | -1): ShotPicture {
   const him = hisGround(shot);
   const goal = { x: way > 0 ? LENGTH : 0, y: CENTRE.y };
   // The way the ball goes up and over, wherever between the posts it ends.
-  const { peak } = kickShape(shot.metres + 4);
+  const peak = kickPeak(shot.metres + 4);
   const flight = Array.from({ length: 11 }, (_, i): Rect => {
     const u = i / 10;
     const p = toWorld(shot.from.x + (goal.x - shot.from.x) * u, shot.from.y + (goal.y - shot.from.y) * u);
