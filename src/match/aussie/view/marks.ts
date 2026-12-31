@@ -15,7 +15,7 @@ import type { Kit, TeamSheet } from '../sheets';
 import { goingTo, type AussieEvent, type AussieSnapshot } from '../snapshot';
 import { DEPTH, type Puff, type StageApi } from './contracts';
 import { chipUnit, edgeChip, paintChip, turnOf } from './edge';
-import { GOAL_POST_H, snapPx, type AussieLayout, type Point, type Rect } from './layout';
+import { GOAL_POST_H, type AussieLayout, type Point, type Rect } from './layout';
 import { dirOnScreen, PX_X, toField, toWorld } from './project';
 
 const FINE = 2;
@@ -277,6 +277,7 @@ export class Marks {
   private readonly chip: Phaser.GameObjects.Image;
   private chipKey = '';
   private l!: AussieLayout;
+  private snap!: (v: number) => number;
 
   constructor(private readonly scene: Phaser.Scene, private readonly teams: Readonly<Record<Side, TeamSheet>>, private readonly calm: boolean) {
     const { buf, frames } = markSheet({ home: teams.home.kit, away: teams.away.kit });
@@ -286,8 +287,9 @@ export class Marks {
     this.chip = scene.add.image(0, 0, KEY, 'dot').setDepth(DEPTH.weather + 10).setVisible(false);
   }
 
-  draw(s: AussieSnapshot, stage: StageApi, time: number, l: AussieLayout, window: Rect, covered: number, history: readonly AussieEvent[]): void {
+  draw(s: AussieSnapshot, stage: StageApi, time: number, l: AussieLayout, window: Rect, snap: (v: number) => number, covered: number, history: readonly AussieEvent[]): void {
     this.l = l;
+    this.snap = snap;
     this.used = 0;
     const live = s.phase === 'play' || s.phase === 'bounce' || s.phase === 'ball-up' || s.phase === 'throw-in' || s.phase === 'kick-in' || s.phase === 'free';
     const target = live ? meantFor(s) : null;
@@ -306,7 +308,7 @@ export class Marks {
     let g = this.pool[this.used];
     if (!g) this.pool.push((g = this.scene.add.image(0, 0, KEY, 'dot').setScale(1 / FINE)));
     this.used++;
-    return g.setFrame(frame).setPosition(snapPx(this.l, x), snapPx(this.l, y)).setDepth(depth).setAlpha(alpha).setVisible(true);
+    return g.setFrame(frame).setPosition(this.snap(x), this.snap(y)).setDepth(depth).setAlpha(alpha).setVisible(true);
   }
 
   /** Under whoever has it, and the way he is going. Loose, round the ball. */
@@ -399,7 +401,7 @@ export class Marks {
       toTexture(this.scene, CHIP, paintChip(m.num, chip.turn, unit, { main, ink }));
     }
     const k = l.field.w / window.w;
-    this.chip.setTexture(CHIP).setScale(1 / (k * l.density)).setPosition(snapPx(l, window.x + (chip.x - l.field.x) / k), snapPx(l, window.y + (chip.y - l.field.y) / k));
+    this.chip.setTexture(CHIP).setScale(1 / (k * l.density)).setPosition(this.snap(window.x + (chip.x - l.field.x) / k), this.snap(window.y + (chip.y - l.field.y) / k));
   }
 
   destroy(): void {

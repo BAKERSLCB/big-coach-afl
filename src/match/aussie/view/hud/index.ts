@@ -138,7 +138,7 @@ export class Hud {
     if (s.phase !== 'dead' || s.reason !== 'goal') return null;
     const man = this.log.filter((e) => e.kind === 'goal' && e.tick <= s.tick).pop()?.man ?? null;
     const head = man === null ? null : f.whereIs(man);
-    return head && head.y + FIGURE_PX * f.layout.artPx;
+    return head && head.y + (FIGURE_PX * f.layout.field.w) / f.window.w;
   }
 
   /** The event log, with the moves made before the first bounce on the front of it. */

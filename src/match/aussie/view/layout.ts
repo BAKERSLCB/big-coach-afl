@@ -3,7 +3,8 @@
 // whole width. A 34 px scoreboard sits along the top; the map, the buttons and the caller's line have
 // fixed corners, which the camera knows about, and cards lie over the foot only at a dead ball (`cover`).
 //
-// A world px is an art px. The camera sits at a whole number of canvas px to each and never changes it.
+// A world px is an art px. The camera sits at a whole number of canvas px to each, and leaves it for one
+// thing only: a shot too far out to have the kicker and the goals in together (shotPicture.ts, `easedBack`).
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Point { x: number; y: number }
@@ -33,8 +34,10 @@ export const FIGURE_HALF = 13;
 /** The posts, soles to top, world px: the big pair and the ones outside them. */
 export const GOAL_POST_H = 118;
 export const BEHIND_POST_H = 76;
-/** The world the venue paints and the camera may show, world px. The oval is x -521 to 762, y 119 to 761. */
+/** The world the camera may show in play, world px. The oval is x -521 to 762, y 119 to 761. */
 export const GROUND: Rect = { x: -800, y: -40, w: 1840, h: 920 };
+/** And all the venue paints: more paddock over the top and under the foot, for a tall phone with the picture eased back. */
+export const PAINTED: Rect = { x: -800, y: -300, w: 1840, h: 1440 };
 
 export interface AussieLayout {
   vp: Viewport;
@@ -94,11 +97,32 @@ export function aussieLayout(vp: Viewport, safe: Insets = NO_INSETS, density = 1
     density: d, zoom, artPx, view: { w: field.w / artPx, h: field.h / artPx },
   };
 }
+/** The same screen with the picture at `size` of what it usually is: everything over it stays put, and there is more ground behind. */
+export const easedBack = (l: AussieLayout, size: number): AussieLayout =>
+  size === 1 ? l : { ...l, zoom: l.zoom * size, artPx: l.artPx * size, view: { w: l.view.w / size, h: l.view.h / size } };
+
+/** The set shot card, CSS px: always this big, whoever's name is on it. */
+export const SHOT_CARD = { w: 212, h: 68 } as const;
+/** Under the caller's line; held upright that hangs lower and may take two rows. */
+const UNDER = { wide: 5, upright: 48 } as const;
+/** The places for it: top left, top right, bottom left, bottom right, inside whatever has each corner already. */
+export function cardSeats(l: AussieLayout): Rect[] {
+  const up = l.orientation === 'portrait';
+  const left = l.map.x;
+  const right = l.boardButton.x + l.boardButton.w - SHOT_CARD.w;
+  const top = l.ticker.y + l.ticker.h + (up ? UNDER.upright : UNDER.wide);
+  const over = (r: Rect): number => (up ? l.calls : r).y - EDGE - SHOT_CARD.h;
+  // In a short window the board button's corner is up against the play buttons: go beside them.
+  const low = over(l.boardButton);
+  const beside = l.dock.x - EDGE - SHOT_CARD.w;
+  return [[left, top], [beside, top], [left, over(l.map)], [low < l.dock.y + l.dock.h + EDGE ? beside : right, low]].map(([x, y]) => ({ x: x!, y: y!, ...SHOT_CARD }));
+}
+
 /** What is always over the picture, for the camera to keep the ball out from under. */
 export const corners = (l: AussieLayout): Rect[] => [l.map, l.boardButton, l.calls, l.dock, l.ticker];
 
-/** A world position on the canvas's own pixels, so art pixels land whole. */
-export const snapPx = (l: AussieLayout, v: number): number => Math.round(v * l.zoom) / l.zoom;
+/** A world position on the canvas's own pixels, `grid` of them to a world px, so art pixels land whole. 0: where it is. */
+export const snapPx = (grid: number, v: number): number => (grid ? Math.round(v * grid) / grid : v);
 
 /** The world the window shows when it is centred on `cam`, leaning in by `lean` (0: not at all, 0.25: a quarter closer). */
 export function windowAt(l: AussieLayout, cam: Point, lean = 0): Rect {

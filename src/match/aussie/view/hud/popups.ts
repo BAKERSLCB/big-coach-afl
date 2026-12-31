@@ -12,7 +12,7 @@ import { AUSSIE } from '../../knobs';
 import { points, type AussieEvent, type Line, type ManView } from '../../snapshot';
 import type { HudFrame } from '../contracts';
 import { FIGURE_HALF, FIGURE_PX, type AussieLayout, type Rect } from '../layout';
-import { LOOK } from '../shotSeat';
+import { LOOK } from '../shotPicture';
 import { onPage, put, sheetOf, some, ticksIn, wear, type Teams } from './host';
 
 export interface Popup {
@@ -103,9 +103,9 @@ export function popupsIn(events: readonly AussieEvent[], time: number, teams: Te
     else if (e.kind === 'mark' || e.kind === 'gather') was.kick = null;
     else if (e.kind === 'time') was.siren = true;
     else if (e.kind === 'quarter-start') was.siren = false;
-    // He has the glass to himself. What is still up about his own mark comes down while the picture is away at the goals; a tag hangs off the man, so it goes as the picture does.
+    // He has the glass to himself. What is still up about his own mark comes down before the picture of the shot is there; a tag hangs off the man, so it goes as the picture does.
     const up = out[out.length - 1];
-    if (e.kind === 'set-shot' && up) up.until = e.tick + (up.man !== e.man ? 0 : up.size === 'tag' ? LOOK.from : LOOK.from + LOOK.for);
+    if (e.kind === 'set-shot' && up) up.until = e.tick + (up.man !== e.man ? 0 : up.size === 'tag' ? LOOK.from : LOOK.word);
     if (!p || (p.size === 'tag' && p.tick - last < TAG_GAP_S / TICK_S)) continue;
     last = p.tick;
     out.push(p);
@@ -258,7 +258,7 @@ export class PopupLayer {
     if (!l) return;
     Object.assign(this.big.style, { left: '0', width: '', height: '' });
     const size = { w: Math.min(l.clear.w, Math.max(this.strong.offsetWidth, this.sub.offsetWidth) + 2 * GAP), h: this.big.offsetHeight };
-    const k = l.artPx;
+    const k = l.field.w / f.window.w;
     const box = (x: number, y: number): Rect => ({ x: x - FIGURE_HALF * k, y, w: 2 * FIGURE_HALF * k, h: FIGURE_PX * k });
     const men = Array.from({ length: this.teams.home.men.length * 2 }, (_, id) => (id === p.man ? null : f.whereIs(id))).filter((m) => m !== null).map((m) => box(m.x, m.y));
     // A goal is about whoever kicked it, a point about the posts it went between, and a siren about nobody.

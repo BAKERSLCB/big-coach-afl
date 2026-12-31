@@ -5,7 +5,7 @@ import { crowdPose } from '../../../src/art/match/crowd';
 import { inside, LENGTH, CENTRE, POST_GAP } from '../../../src/match/aussie/ground';
 import type { AussieEvent, AussieSnapshot } from '../../../src/match/aussie/snapshot';
 import { DEPTH, type ClubPaint, type PaintedVenue, type VenueOptions, type Weather } from '../../../src/match/aussie/view/contracts';
-import { GROUND } from '../../../src/match/aussie/view/layout';
+import { PAINTED } from '../../../src/match/aussie/view/layout';
 import { depthOf, toField, toWorld } from '../../../src/match/aussie/view/project';
 import { castAt } from '../../../src/match/aussie/view/venue/cast';
 import { crowdMood } from '../../../src/match/aussie/view/venue/crowd';
@@ -40,9 +40,9 @@ const all = (p: PaintedVenue) => [...p.back, ...p.front, ...p.standing];
 
 describe('the picture of the ground', () => {
   it('covers all the camera can show, with no hole in it', () => {
-    const seen = new Uint8Array(GROUND.w * GROUND.h);
+    const seen = new Uint8Array(PAINTED.w * PAINTED.h);
     for (const c of fine.back) for (let y = 0; y < c.buf.h; y++) for (let x = 0; x < c.buf.w; x++) {
-      if (c.buf.data[(y * c.buf.w + x) * 4 + 3] === 255) seen[(c.y - GROUND.y + y) * GROUND.w + c.x - GROUND.x + x] = 1;
+      if (c.buf.data[(y * c.buf.w + x) * 4 + 3] === 255) seen[(c.y - PAINTED.y + y) * PAINTED.w + c.x - PAINTED.x + x] = 1;
     }
     expect(seen.indexOf(0)).toBe(-1);
     // It is laid down without a look at what is under it, so a clear pixel would be a black one.
@@ -171,7 +171,7 @@ describe('over the ground', () => {
     expect(clouds('rain', 5000, false)).toEqual([]);
     for (let t = 0; t < 400_000; t += 1000) clouds('fine', t, false).forEach((c, i) => {
       const n = clouds('fine', t + 1000, false)[i]!;
-      if (n.x < c.x) expect(c.x - 220).toBeGreaterThan(GROUND.x + GROUND.w - 12);
+      if (n.x < c.x) expect(c.x - 220).toBeGreaterThan(PAINTED.x + PAINTED.w - 12);
       else expect(n.x - c.x).toBeLessThan(20);
     });
     expect(clouds('fine', 90_000, true)).toEqual(clouds('fine', 0, true));

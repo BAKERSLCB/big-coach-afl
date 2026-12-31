@@ -289,7 +289,7 @@ async function watchShots() {
       const since = scene.showing - shot.start;
       // Back by 50, and the last pixel of it a tick or two after.
       if (!at || (since > 18 && since < 52)) continue;
-      const k = scene.layout.artPx;
+      const k = scene.layout.field.w / scene.window.w;
       const him = { x0: at.x - 13 * k, x1: at.x + 13 * k, y0: at.y + 4 * k, y1: at.y + 41 * k };
       worst.looks++;
       for (const q of ['.ah-shot', '.ah-map', '.ah-open', '.ah-calls', '.ah-price', '.ah-banner', '.ah-receipt', '.al-dock', '.ah-ticker > *', '.ah-word', '.ah-pop']) for (const node of document.querySelectorAll(q)) {

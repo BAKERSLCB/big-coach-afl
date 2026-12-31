@@ -1,8 +1,9 @@
 // src/match/aussie/view/scene.ts — the match's Phaser scene. World units are art px in project.ts's 2:1
-// projection; the camera shows a window of them at a whole number of canvas px to each. Each frame it
-// reads the Runner's two snapshots, asks stage.ts where everybody and the ball are, moment.ts how fast to
-// play it and camera.ts where to look, and puts them there. The scoreboard, the names and the words are
-// DOM over it (hud/), told about this same moment through `showing`, `window` and `whereIs`.
+// projection; the camera shows a window of them at a whole number of canvas px to each, but for a long set
+// shot (shotPicture.ts). Each frame it reads the Runner's two snapshots, asks stage.ts where everybody and
+// the ball are, moment.ts how fast to play it and camera.ts where to look, and puts them there. The
+// scoreboard, the names and the words are DOM over it (hud/), told about this same moment through
+// `showing`, `window` and `whereIs`.
 //
 // Every man has a cell of his own on one texture, which takes his next picture when it changes. The
 // pictures are painted the first time they are wanted and kept (art/footballer/frames.ts), and only the
@@ -43,6 +44,8 @@ const TAP = { still: 12, near: 26 } as const;
 const CHIP = { gone: 'losewebgl', back: 'restorewebgl' } as const;
 /** Ms behind the curtain spent on painting men ahead, and how long a slice of that is. */
 const AHEAD = { most: 900, slice: 8 } as const;
+/** The window changing size by more than this between two frames is a cut, not easing back. */
+const CUT = 0.1;
 /** The page gets its turn, without the wait a timer adds. */
 const breath = (): Promise<void> => new Promise((next) => {
   const { port1, port2 } = new MessageChannel();
@@ -95,6 +98,8 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   layout!: AussieLayout;
   showing = 0;
   window: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  /** Canvas px to a world px that everything is put down on whole ones of; 0 while the picture is easing back or in, when that would be a shiver. */
+  private grid = 1;
   private from!: AussieSceneData;
   private director!: Director;
   private venue: Ground | null = null;
@@ -151,7 +156,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     this.stage = new Stage(runner.cur, rig, this.calm);
     this.director = new Director(this.calm);
     this.layout = this.measure();
-    this.cam = new Camera(this.layout, runner.cur, this.stage.lastBall);
+    this.cam = new Camera(this.layout, runner.cur, this.stage.lastBall, this.calm);
     this.cameras.main.setOrigin(0, 0).setBackgroundColor(OUTSIDE).setRoundPixels(false);
     this.makeMen();
     this.marks = new Marks(this, teams, this.calm);
@@ -181,7 +186,30 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     for (const till = performance.now() + AHEAD.most; this.frames.ahead(AHEAD.slice) < 1 && performance.now() < till && this.match === match;) await breath();
     if (this.match !== match) return;
     this.venue = addVenue(this, { ...o, painted: ground.painted });
+    this.soften(false);
     this.from.onReady?.(this);
+  }
+
+  /**
+   * Shown smaller than it was painted, a picture gives each canvas px a fair share of the texels under it: picked
+   * out one by one they come and go as it moves. Shown bigger it is sharp, but for the while its size is `changing`,
+   * when the wide ones and the narrow ones would crawl across it.
+   */
+  private soften(changing: boolean): void {
+    const { gl } = this.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+    if (!gl) return;
+    const magFilter = changing ? gl.LINEAR : gl.NEAREST;
+    gl.activeTexture(gl.TEXTURE0);
+    const bound = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
+    for (const key of this.textures.getTextureKeys()) for (const { glTexture: t } of this.textures.get(key).source) {
+      if (!key.startsWith('aussie-') || !t) continue;
+      // Phaser keeps them for when the chip has been away as well.
+      Object.assign(t, { minFilter: gl.LINEAR, magFilter });
+      gl.bindTexture(gl.TEXTURE_2D, t.webGLTexture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, magFilter);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, bound);
   }
 
   private close(): void {
@@ -287,11 +315,13 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     const s = alpha < 1 ? prev : cur;
     const way = this.director.update(time, r.playing || r.finished ? real / 1000 : 0, r.speed);
     this.pace = way.pace;
+    const { w: was } = this.window;
     this.aim(alpha, way.lean, way.at, way.shake);
+    const cut = jumped || Math.abs(this.window.w - was) > was * CUT;
     this.venue.update(s, time * TICK_MS, this.calm, r.history);
-    this.marks.draw(s, this.stage, time, this.layout, this.window, this.from.covered(), r.history);
+    this.marks.draw(s, this.stage, time, this.layout, this.window, this.snap, this.from.covered(), r.history);
     this.venue.uncover(this.subject());
-    this.drawMen(s, jumped || !r.playing);
+    this.drawMen(s, cut || !r.playing);
     this.drawBall();
     if (r.playing && !jumped) this.frames.spare(delta, s.phase !== 'play' || !!s.shot);
     this.cost += (performance.now() - began - this.cost) * 0.05;
@@ -300,10 +330,14 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   private aim(alpha: number, lean: number, at: Point | undefined, shake: Point): void {
     const l = this.layout;
     const w = this.cam.frame(alpha, this.stage.ball, lean, at);
-    this.window = { x: snapPx(l, w.x), y: snapPx(l, w.y), w: w.w, h: w.h };
+    if (this.cam.easing !== (this.grid === 0)) this.soften(this.cam.easing);
+    this.grid = this.cam.easing ? 0 : l.zoom * this.cam.size;
+    this.window = { x: this.snap(w.x), y: this.snap(w.y), w: w.w, h: w.h };
     // The jolt is the glass's, not the camera's: nothing that is worked out from the window feels it.
-    this.cameras.main.setZoom(l.zoom * (1 + lean)).setScroll(snapPx(l, this.window.x + shake.x / l.artPx), snapPx(l, this.window.y + shake.y / l.artPx));
+    this.cameras.main.setZoom((l.zoom * l.view.w) / w.w).setScroll(this.snap(this.window.x + shake.x / l.artPx), this.snap(this.window.y + shake.y / l.artPx));
   }
+
+  private readonly snap = (v: number): number => snapPx(this.grid, v);
 
   /** Who has it in the picture, or the ball on its own. */
   private subject(): { x: number; ground: number; up: number; half: number } {
@@ -313,8 +347,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   }
 
   private drawMen(s: AussieSnapshot, all: boolean): void {
-    const l = this.layout;
-    const w = this.window;
+    const { window: w, snap } = this;
     const before = this.frames.stats().painted;
     this.frames.begin(all);
     const { bodies } = this.stage;
@@ -332,9 +365,9 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
       if (key !== null) {
         this.wear(b, this.frames.read(who, at.picture, this.scratch, key));
       }
-      b.sprite.setPosition(snapPx(l, at.x), snapPx(l, at.ground - at.up)).setDepth(at.depth);
+      b.sprite.setPosition(snap(at.x), snap(at.ground - at.up)).setDepth(at.depth);
       const { x, y, rx, ry, alpha } = at.shadow;
-      b.shadow.setPosition(snapPx(l, x + SHADOW.across + at.up * SHADOW.perUp), snapPx(l, y)).setDisplaySize(rx * 2, ry * 2).setAlpha(alpha);
+      b.shadow.setPosition(snap(x + SHADOW.across + at.up * SHADOW.perUp), snap(y)).setDisplaySize(rx * 2, ry * 2).setAlpha(alpha);
     }
     this.send();
     this.sent = this.frames.stats().painted - before;
@@ -388,7 +421,7 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
   }
 
   private drawBall(): void {
-    const l = this.layout;
+    const { snap } = this;
     const b = this.stage.ball;
     this.ball.setVisible(b.visible);
     this.ballShadow.setVisible(b.visible);
@@ -397,9 +430,9 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     if (!b.visible) return;
     const round = (v: number, n: number): number => ((v % n) + n) % n;
     this.ball.setFrame(round(Math.floor(b.turn * BALL_SPINS), BALL_SPINS) * BALL_ANGLES + round(Math.round((b.angle / 360) * BALL_ANGLES), BALL_ANGLES));
-    this.ball.setPosition(snapPx(l, b.x), snapPx(l, b.ground - b.height)).setDepth(b.depth);
+    this.ball.setPosition(snap(b.x), snap(b.ground - b.height)).setDepth(b.depth);
     if (this.ballLine.visible) this.ballLine.setFrame(this.ball.frame.name).setPosition(this.ball.x, this.ball.y).setAlpha(veil);
-    this.ballShadow.setPosition(snapPx(l, b.shadow.x), snapPx(l, b.shadow.y)).setDisplaySize(b.shadow.rx * 2, b.shadow.ry * 2).setAlpha(b.shadow.alpha);
+    this.ballShadow.setPosition(snap(b.shadow.x), snap(b.shadow.y)).setDisplaySize(b.shadow.rx * 2, b.shadow.ry * 2).setAlpha(b.shadow.alpha);
   }
 
   // ── For the DOM over it ────────────────────────────────────────────────────
@@ -430,7 +463,8 @@ export class AussieScene extends Phaser.Scene implements AussieSceneApi {
     const x = w.x + (p.upX / l.density - l.field.x) * (w.w / l.field.w);
     const y = w.y + (p.upY / l.density - l.field.y) * (w.h / l.field.h);
     let best: StageBody | null = null;
-    let near: number = TAP.near;
+    // As near on the glass however far back it is.
+    let near = TAP.near * (w.w / l.view.w);
     // Players only: nobody has a card on an umpire.
     for (const b of this.stage.bodies.slice(0, this.from.runner.cur.men.length)) {
       if (!b.on) continue;
