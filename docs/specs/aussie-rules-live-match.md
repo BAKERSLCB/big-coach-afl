@@ -257,9 +257,9 @@ same seed with the same list is the same match.
 
 | Call | What the men do | What it buys | What it costs |
 |---|---|---|---|
-| **Go long** | The key forward with the most on his man runs for the goal square at once, and the next three kicks into the 50 look for him first, from further out. Everybody knows it: what he has on his man counts for more, and the pack is thicker | Goals, when he beats his man in the air | Nobody short is free. Against a man as good as he is, they mark it and it comes back out |
-| **Slow it down** | Until it is within 50 m of goal, a man with a mark waits nine seconds or more and finds somebody he is sure of. Short leads, truer kicks, the men at the back stay home and nobody gives his man room | The clock, and fewer shots at our end | Shots at theirs |
-| **Extra back** | One named small forward stands in front of their most dangerous tall and goes up with him | Fewer marks and goals against | A target at our end. The man he left is free to do the same to us |
+| **Go long** | The key forward with the most on his man runs for the goal square at once, and the next three kicks into the 50 look for him first, from further out. The other forwards keep 30 m from goal to leave him the room. Everybody knows it: what he has on his man counts for more, and their spare defender goes and stands in front of him | Goals, when he beats his man in the air | Nobody short is free. Against a man as good as he is, they mark it and it comes back out |
+| **Slow it down** | Until it is within 50 m of goal, a man with a mark waits fifteen seconds or more and finds somebody he is sure of. Short leads, truer kicks, a long look before a set shot, the men at the back stay home and nobody gives his man room. With fifteen seconds to a siren he keeps it | The clock, and fewer shots at our end | Shots at theirs |
+| **Extra back** | One named small forward stands in front of their most dangerous tall and goes up for anything that comes in, with nobody holding him. The rest play closer to their men with him behind them | Fewer marks and goals against | A target at our end. The man he left is free to do the same to us |
 
 **Quarter breaks** let the coach change the plan and say one thing to the group. As built the match waits for him at each: the card has
 the score by quarters, which way his side kicks next and the magnet board, and swaps made there happen at once, as many as he likes.

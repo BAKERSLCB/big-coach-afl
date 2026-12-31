@@ -272,7 +272,8 @@ export function compareSwap(home: TeamSheet, away: TeamSheet, seeds: readonly nu
 /**
  * What `previewCall` promises, counted on the ground: of the home side's kicks into the 50 meant for its key
  * forward with the most on his man, how many he marks, %, with `call` on all match or without one. For
- * 'extra' it is the other side's forward, and `there` is how often the man sent back is in the pack with him.
+ * 'extra' it is the other side's forward. `there` is how often the man sent back is in the pack with him, or
+ * for 'long' the spare man they send.
  */
 export function readEntries(home: TeamSheet, away: TeamSheet, seeds: readonly number[], of: Side, call: CallKind | null): { kicks: number; marked: number; there: number } {
   let kicks = 0;
@@ -294,11 +295,8 @@ export function readEntries(home: TeamSheet, away: TeamSheet, seeds: readonly nu
         up = e.inside50 && e.side === of && e.other === best && st.ball.kind === 'flight' ? { man: best, lands: st.ball.t0 + st.ball.ticks } : null;
         if (up) kicks++;
       }
-      const back = extraBack(st, 'home');
-      if (up && back !== null && st.tick === up.lands - 1) {
-        const [him, drop] = [st.men[back]!, st.ball.kind === 'flight' ? st.ball.to : null];
-        if (st.contest?.men.includes(back) || (drop && dist(him.body.pos, drop) <= AUSSIE.call.front)) there++;
-      }
+      const back = call === 'long' ? st.spare.away?.man : extraBack(st, 'home');
+      if (up && st.tick === up.lands - 1 && st.contest?.men.includes(back ?? -1)) there++;
     }
   }
   return { kicks, marked: (100 * marked) / Math.max(1, kicks), there: (100 * there) / Math.max(1, kicks) };

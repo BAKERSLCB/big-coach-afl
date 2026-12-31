@@ -55,6 +55,12 @@ const go = (m: Man, to: Vec, pace: number, opts: SteerOpts = {}): void => {
   arrive(m.body, to, TICK_S, { ...opts, maxSpeed: m.body.maxSpeed * pace });
 };
 
+/** Seconds before he reads a kick off the boot. A man sent back is only watching the ball, and when a side goes long the man on their target knows where it is going as well as anybody. */
+function readsIn(st: AussieState, m: Man): number {
+  const them = otherSide(m.side);
+  return extraBack(st, m.side) === m.id || (goingLong(st, them) && opponentOf(st, m) === bigTarget(st, them)) ? AUSSIE.call.jump : AUSSIE.shape.react + readOf(m);
+}
+
 /**
  * Who has what to do with a ball in the air, named once, as it is kicked. Up for it: the man it is for,
  * the man on him, and one more who can get there. At their feet, when there is going to be a contest: one
@@ -64,7 +70,7 @@ export function packFor(st: AussieState, b: Flight): Pack {
   const p = AUSSIE.pack;
   const secs = b.ticks * TICK_S;
   const off = (m: Man): number => dist(m.body.pos, b.to);
-  const gets = (m: Man): boolean => off(m) <= m.body.maxSpeed * Math.max(0, secs - 0.25 - (m.side === b.side ? 0 : AUSSIE.shape.react + readOf(m))) + 0.5;
+  const gets = (m: Man): boolean => off(m) <= m.body.maxSpeed * Math.max(0, secs - 0.25 - (m.side === b.side ? 0 : readsIn(st, m))) + 0.5;
   const men = nearest(st.men.filter((m) => m.id !== b.by && st.tick >= m.stunned - secs / TICK_S), b.to);
   const up: Man[] = [];
   if (b.target !== null) up.push(st.men[b.target]!, opponentOf(st, st.men[b.target]!));
@@ -72,8 +78,8 @@ export function packFor(st: AussieState, b: Flight): Pack {
   const them = up.find((m) => m.side !== b.side)!;
   // His own man is beaten to it: the next one across has to come. Otherwise it is whoever has a run at it, the spare man first.
   const rest = men.filter((m) => !up.includes(m) && gets(m) && (gets(them) || m.side !== b.side));
-  // Extra back: the man in front of him has nothing else to watch. So has the one he left, in front of ours.
-  const wall = b.target === null || b.side === null || st.men[b.target] !== bigTarget(st, b.side) ? undefined : men.find((m) => m.side !== b.side && isLoose(st, m) && !up.includes(m) && off(m) <= m.body.maxSpeed * (secs - AUSSIE.call.jump));
+  // Extra back: the free man goes up for anything coming in, whoever it is for. So does the one he left, at our end.
+  const wall = b.target === null || b.side === null || dist(b.to, goalOf(b.side, st.ends)) > AUSSIE.call.deep ? undefined : men.find((m) => m.side !== b.side && isLoose(st, m) && !up.includes(m) && off(m) <= m.body.maxSpeed * (secs - readsIn(st, m)));
   const eager = (m: Man): number => off(m) - (st.spare[m.side]?.man === m.id || extraBack(st, m.side) === m.id ? 6 : 0) - (isTall(m) ? 3 : 0);
   const [extra] = rest.sort((a, z) => eager(a) - eager(z) || a.id - z.id);
   if (wall) up.push(wall);
@@ -163,7 +169,7 @@ function underIt(st: AussieState, b: Flight, busy: Set<number>): void {
   if (st.pack?.t0 !== b.t0) st.pack = packFor(st, b);
   const left = Math.max(1, b.t0 + b.ticks - st.tick) * TICK_S;
   // Until he reads the kick a defender is still minding his man.
-  const read = (m: Man): boolean => m.side === b.side || st.tick - b.t0 >= ticks(isLoose(st, m) ? AUSSIE.call.jump : s.react + readOf(m));
+  const read = (m: Man): boolean => m.side === b.side || st.tick - b.t0 >= ticks(readsIn(st, m));
   for (const id of st.pack.up) {
     const m = st.men[id]!;
     if (busy.has(id) || !read(m)) continue;
@@ -417,7 +423,7 @@ export function moveOthers(st: AussieState): void {
       place = goingLong(st, m.side) && m === bigTarget(st, m.side) ? inTheSquare(st, m) : support(st, m, ball);
     } else {
       m.lead = null;
-      place = opponentOf(st, m).id === extraBack(st, otherSide(m.side)) ? inFront(st, m, ball) : m === spare ? sweep(st, m, ball) : guard(st, m, ball);
+      place = opponentOf(st, m).id === extraBack(st, otherSide(m.side)) ? inFront(st, m, ball) : m === spare ? (goingLong(st, attacking!) ? inFront(st, m, ball) : sweep(st, m, ball)) : guard(st, m, ball);
     }
     if (carrier && st.carry?.setShot) {
       const to = offTheLine(st, carrier, m, place.to);
