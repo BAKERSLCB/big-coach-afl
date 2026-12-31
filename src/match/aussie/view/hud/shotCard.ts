@@ -1,13 +1,13 @@
 // src/match/aussie/view/hud/shotCard.ts — while he walks back: how far out, what sort of angle, and the
-// chance of a goal, with the angle chalked up beside it. It goes up once the picture is back from looking at
-// the goals, in the corner away from him and from them (view/shotSeat.ts, which the camera reads as well),
+// chance of a goal, with the angle chalked up beside it. It goes up once the picture has him and the goals
+// in it and is still, in the corner away from him and from them (view/shotPicture.ts, which the camera reads as well),
 // and is gone the moment it leaves his boot.
 import { el } from '../../../../ui/dom';
 import type { Vec } from '../../../core/vec';
 import { ARC, CENTRE, HALF_GOAL, HALF_MOUTH, LENGTH, saidMetres } from '../../ground';
 import type { AussieSnapshot } from '../../snapshot';
 import type { AussieLayout } from '../layout';
-import { shotCardAt } from '../shotSeat';
+import { shotCardAt } from '../shotPicture';
 import { put, shirt, sheetOf, sideOf, type Teams } from './host';
 
 export interface ShotModel {

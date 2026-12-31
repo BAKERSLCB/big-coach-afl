@@ -3,6 +3,7 @@
 // an act begun).
 import { TICK_S } from '../core/engine';
 import type { Vec } from '../core/vec';
+import { kickPeak } from './contests';
 import { AUSSIE } from './knobs';
 import { ticks } from './jobs';
 import type { ActKind, AussieEvent, EventKind } from './snapshot';
@@ -37,7 +38,7 @@ export function act(st: AussieState, m: Man, kind: ActKind, hit = st.tick, o: { 
 const hang = (peak: number): number => 2 * Math.sqrt((2 * peak) / 9.81);
 export function kickShape(metres: number): { peak: number; ticks: number } {
   const k = AUSSIE.kick;
-  const peak = metres < k.shortTo ? k.peakShort : metres < k.mediumTo ? k.peakMedium : k.peakLong;
+  const peak = kickPeak(metres);
   return { peak, ticks: ticks(Math.max(metres / k.speed, hang(peak))) };
 }
 

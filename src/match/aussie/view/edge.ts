@@ -1,6 +1,6 @@
 // src/match/aussie/view/edge.ts — a man worth knowing about who is out of the picture: a chip with his
-// number on it at the edge of the glass, and a nub on it pointing his way. The camera never pulls out,
-// so this is how a kick to somebody out of sight still says who. Pure: where it goes, and its paint.
+// number on it at the edge of the glass, and a nub on it pointing his way. The camera never pulls out
+// for a pass, so this is how a kick to somebody out of sight still says who. Pure: where it goes, and its paint.
 import { PixelBuffer } from '../../../art/pixel';
 import { corners, insideRect, toScreen, type AussieLayout, type Point, type Rect } from './layout';
 

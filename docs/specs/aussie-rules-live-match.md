@@ -308,7 +308,12 @@ For 60 v 60, Balanced against One on one, four 2:00 quarters. The counts were gu
 **Following the ball is the risk that could sink this.** 24 players on a ground about half as big again
 as rugby league's, with kicks that cross a third of it.
 
-- The camera frames the ball and the likely target together, and pulls out as a long kick leaves the boot.
+- The camera frames the ball and the likely target together. In play it never zooms: the men stay one size, and
+  what will not fit is left out, least important first.
+- **A set shot has one picture, and it stands still:** the kicker from where he turns round to his mark, both big posts
+  and the ball's whole way between them, with the card in a corner none of that is in. From near in it is the usual size. From too far out
+  for them all to fit, which goes by the phone and the angle but is most shots from 45 m, the picture eases back until they do.
+  That is the one time it changes size. See [the long set shot](#the-long-set-shot).
 - A ring marks where the kick will land, as it does for bombs today.
 - Only players within about 25 m of the ball are drawn in full detail. The rest are simpler, which
   also protects the frame rate with a third more players on.
@@ -316,6 +321,27 @@ as rugby league's, with kicks that cross a third of it.
 - Pop-ups: MARK!, BIG GRAB!, HOLDING THE BALL!, GOAL!, BEHIND.
 
 **If A1 does not read,** test camera framing, stronger contrast, landing cues and simpler far-off players. Keep twelve a side unless Leon reopens the decision.
+
+### The long set shot
+
+Decided 31 December 2026. Until then a shot from 50 m left the goals out while he lined it up: the picture went over to have
+a look at them and came back.
+
+| | |
+|---|---|
+| When it eases back | 0.9 seconds after the mark, over 1.3, so it is still before he turns to look. A big word over him has gone by the time it is most of the way |
+| How far | No further than it has to. Canvas px to an art px, from the usual 2 on a phone: 1.5, 1.25, 1, 0.85, 0.7, and at the last as far as there is ground painted |
+| How often | At 844 × 390 on a sharp screen, a little under half of all set shots, and seven in ten of the ones from 45 m and more. On a screen with two canvas px to a CSS px, one in five to one in seven |
+| While he lines up and kicks | Dead still, for the 10 seconds more that Slow it down gives him as well. It moves again only for a ball going wide of it, or to keep him in as he follows through |
+| When it eases in | 0.6 seconds after the ball is through or wide, over 1.2, on whatever play or the goal wants. If somebody marks it short, at once |
+| At a siren | He has his kick, in the same picture, and the big word for it keeps off him, the goals and his card. Then the one underneath goes to the middle for the break, and this one lets go of it |
+| Reduced motion | A cut there and a cut back |
+| What is not in it | A kick for goal on the run. There is no telling it is coming, so the picture would have to jump back as it left the boot, in the middle of play |
+
+Shown smaller than it was painted, the art is averaged and not skipped through, so nothing shimmers; while the size is changing the ground is as well. A phone held
+upright sees taller than the ground was painted, so there is more paddock over the top and under the foot of it now: 1840 × 1440 art px
+where it was 1840 × 920. The numbers are in `view/shotPicture.ts` and `view/camera.ts`; `tests/match/aussie/shotPicture.test.ts` holds the kicker
+and the big posts in the picture for every set shot of twelve matches on twelve screens.
 
 ## 11. Code
 
@@ -397,6 +423,7 @@ What A2 decided:
 | **A ball-up is only for a man held with the ball under him,** about 2.4 a match | It has to be plain why it was called |
 | **An event carries its quarter** | Which end it happened at cannot be told from the side alone any more |
 | **The picture goes to the middle at a break** and leaves the ball where it lies | The next thing that happens is there |
+| **[The long set shot](#the-long-set-shot) is seen whole,** with the picture eased back for it | Whether he gets there from where he is takes both of them to see |
 
 ### Decided while building
 

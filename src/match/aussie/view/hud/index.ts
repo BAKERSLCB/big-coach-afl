@@ -123,7 +123,7 @@ export class Hud {
     this.root.toggleAttribute('data-resting', resting);
     this.banner.sync(log, f.time, r.speed, asking || over || resting || s.shot !== null || (this.calls?.telling ?? false));
     this.slip?.sync(log, f.time, r.speed, asking || over || resting || s.shot !== null);
-    const up = this.words.sync(log, f, r.speed, s.men);
+    const up = this.words.sync(log, f, r.speed, s);
     this.tags.sync(s, f, busy || (up !== null && up.size !== 'tag'));
     this.calls?.sync(s, f, over);
     this.button?.sync(this.host.pending(), over && this.final.away);
@@ -138,7 +138,7 @@ export class Hud {
     if (s.phase !== 'dead' || s.reason !== 'goal') return null;
     const man = this.log.filter((e) => e.kind === 'goal' && e.tick <= s.tick).pop()?.man ?? null;
     const head = man === null ? null : f.whereIs(man);
-    return head && head.y + FIGURE_PX * f.layout.artPx;
+    return head && head.y + (FIGURE_PX * f.layout.field.w) / f.window.w;
   }
 
   /** The event log, with the moves made before the first bounce on the front of it. */

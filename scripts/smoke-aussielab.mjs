@@ -4,8 +4,8 @@
 // it opens the page in a shut-in frame, as a chat app does. It fails if the page complains, if there is
 // ever more or less than one ball, if the textures keep growing, if a man is drawn small, if two pieces of
 // the HUD lie on each other or if any words are cut by their box. It also watches every set shot of three
-// matches at every size, for anything lying on the man who has the kick. Three minutes or so; the pictures
-// are for looking at.
+// matches at every size, for anything lying on the man who has the kick, and for him and the big posts all
+// being in the picture. Four minutes or so; the pictures are for looking at.
 //
 //   npm run smoke:aussie                                builds the one-file page and opens that
 //   npm run smoke:aussie -- --shots <folder>            ... and keeps the pictures there
@@ -242,7 +242,7 @@ async function visit(size) {
   }
 }
 
-/** Every set shot of one match, at every size: nothing may lie on the man who has it. And a link to a match that is over has nothing to press play on. */
+/** Every set shot of one match, at every size: nothing may lie on the man who has it, and he and the goals are in the picture. And a link to a match that is over has nothing to press play on. */
 async function setShots(seed) {
   const bad = (what) => problems.push(`seed ${seed}: ${what}`);
   const { context, page } = await phone(SHOT_SIZES[0], bad, linkTo(`seed=${seed}&tick=99999`));
@@ -251,22 +251,34 @@ async function setShots(seed) {
   if (await page.locator('.al-play').isVisible()) bad('a play button over a match that is over');
   // Closed for the rest of it: what is wanted is the ground.
   await page.keyboard.press('Escape');
-  let seen = 0;
+  let [seen, back] = [0, 0];
   for (const size of SHOT_SIZES) {
     await page.setViewportSize(size);
     const upright = page.getByRole('button', { name: 'Watch it upright' });
     if (size.height > size.width) await upright.click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(400);
-    for (const { n, tick, share, by, looks } of await page.evaluate(watchShots)) {
+    const all = await page.evaluate(watchShots);
+    for (const { n, tick, share, by, looks, lost, size: of } of all) {
       seen += looks;
+      if (of < 1) back++;
+      if (lost) bad(`${size.width}x${size.height}: set shot ${n}, ${lost}`);
       if (looks < 3) bad(`${size.width}x${size.height}: set shot ${n} was hardly seen`);
       if (share > COVERED) bad(`${size.width}x${size.height}: ${Math.round(share * 100)}% of the kicker under ${by} at tick ${tick}`);
     }
+    // The longest of them, as he lines it up, with the ball on its way, and after.
+    const longest = all.reduce((a, b) => (b.metres > a.metres ? b : a));
+    if (shots) for (const [as, after] of [['lining-up', 62], ['on-its-way', 122], ['after', 190]]) {
+      await page.evaluate((t) => { const { ctrl } = window.__aussielab; ctrl.seek(t - 4); ctrl.runner.setSpeed(1); ctrl.play(); }, longest.start + after);
+      await page.waitForFunction((t) => window.__aussielab.ctrl.tick >= t, longest.start + after, { timeout: 15_000 }).catch(() => bad(`stuck after a set shot at tick ${longest.start}`));
+      await page.evaluate(() => window.__aussielab.ctrl.runner.pause());
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: join(shots, `shot-${seed}-${size.width}x${size.height}-${as}.png`) });
+    }
   }
-  console.log(`seed ${seed}: the kicker looked at ${seen} times in his set shots`);
+  console.log(`seed ${seed}: the kicker looked at ${seen} times in his set shots, and the picture eased back for ${back} of them`);
   await context.close();
 }
-/** Runs in the page: plays each set shot from the mark to the boot, and says how much of the kicker was ever under something. Not while the picture has gone to look at the goals: he is on his way off the glass and back. */
+/** Runs in the page: plays each set shot from the mark to the boot, and says how much of the kicker was ever under something. And whether he, the ball and both big posts were in the picture from before he turned until the ball was through or not. */
 async function watchShots() {
   const { ctrl, scene } = window.__aussielab;
   const { runner } = ctrl;
@@ -275,21 +287,35 @@ async function watchShots() {
   runner.setSpeed(4);
   ctrl.seek(0);
   for (let n = 1; ctrl.jump((s) => s.events.some((e) => e.kind === 'set-shot'), 12); n++) {
-    const worst = { n, tick: 0, share: 0, by: '', looks: 0 };
-    let on = false;
+    const worst = { n, tick: 0, share: 0, by: '', looks: 0, lost: '', size: 1, start: 0, metres: 0 };
+    let his = null;
+    let way = 0;
     ctrl.play();
     for (let frames = 0; frames < 900; frames++) {
       await frame();
-      const { shot, tick, finished } = ctrl.snap;
-      if (finished || (on && !shot)) break;
-      if (!shot || scene.showing < shot.start) continue;
-      on = true;
-      if (shot.leaves !== null && shot.leaves !== undefined && tick > shot.leaves) break;
-      const at = scene.whereIs(shot.by);
-      const since = scene.showing - shot.start;
-      // Back by 50, and the last pixel of it a tick or two after.
-      if (!at || (since > 18 && since < 52)) continue;
-      const k = scene.layout.artPx;
+      const { shot, tick, finished, ball, men, attack } = ctrl.snap;
+      if (shot && !his) {
+        his = shot;
+        way = attack[men[his.by].side];
+        Object.assign(worst, { start: his.start, metres: his.metres });
+      }
+      const away = !shot && his && ball.kind === 'air' && ball.what === 'shot' && ball.by === his.by;
+      if (finished || (his && !shot && !away)) break;
+      if (!his || scene.showing < his.start) continue;
+      const { window: w, layout: { clear, field } } = scene;
+      const k = field.w / w.w;
+      const onGlass = (x, y) => x >= clear.x - 1 && x <= clear.x + clear.w + 1 && y >= clear.y - 1 && y <= clear.y + clear.h + 1;
+      const at = scene.whereIs(his.by);
+      if (scene.showing > his.start + 45) {
+        worst.size = scene.layout.view.w / w.w;
+        // The ground is 100 m by 76 and the goals 6.4 across: the feet of the big posts.
+        const posts = [-3.2, 3.2].map((off) => [((way > 0 ? 100 : 0) - 38 - off) * 10, ((way > 0 ? 100 : 0) + 38 + off) * 5]);
+        const { x, ground, height } = scene.stage.ball;
+        for (const [what, px, py] of [['a post', ...posts[0]], ['a post', ...posts[1]], ['the ball', x, ground - height]]) if (!onGlass(field.x + (px - w.x) * k, field.y + (py - w.y) * k)) worst.lost ||= `${what} out of the picture at tick ${tick}`;
+        // Once it is away he may run right off a narrow one after it.
+        if (shot && (!at || !onGlass(at.x, at.y))) worst.lost ||= `the kicker out of the picture at tick ${tick}`;
+      }
+      if (!shot || !at) continue;
       const him = { x0: at.x - 13 * k, x1: at.x + 13 * k, y0: at.y + 4 * k, y1: at.y + 41 * k };
       worst.looks++;
       for (const q of ['.ah-shot', '.ah-map', '.ah-open', '.ah-calls', '.ah-price', '.ah-banner', '.ah-receipt', '.al-dock', '.ah-ticker > *', '.ah-word', '.ah-pop']) for (const node of document.querySelectorAll(q)) {

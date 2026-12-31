@@ -9,6 +9,12 @@ import { AUSSIE } from './knobs';
 import { CENTRE, goalOf, type Ends, type Side } from './ground';
 import { dist, type Vec } from '../core/vec';
 
+/** How high a kick this long goes, metres. */
+export function kickPeak(metres: number): number {
+  const k = AUSSIE.kick;
+  return metres < k.shortTo ? k.peakShort : metres < k.mediumTo ? k.peakMedium : k.peakLong;
+}
+
 export type Table<K extends string> = Record<K, number>;
 const keysOf = <K extends string>(t: Table<K>): K[] => Object.keys(t) as K[];
 const total = <K extends string>(t: Table<K>): number => keysOf(t).reduce((n, k) => n + t[k], 0);

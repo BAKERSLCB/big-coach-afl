@@ -25,7 +25,7 @@ import { tickerModel } from '../../../src/match/aussie/view/hud/ticker';
 import { Camera } from '../../../src/match/aussie/view/camera';
 import { aussieLayout, FIGURE_HALF, FIGURE_PX, NO_INSETS, toScreen, type Rect } from '../../../src/match/aussie/view/layout';
 import { toWorld } from '../../../src/match/aussie/view/project';
-import { LOOK } from '../../../src/match/aussie/view/shotSeat';
+import { LOOK } from '../../../src/match/aussie/view/shotPicture';
 import { Stage } from '../../../src/match/aussie/view/stage';
 import { writeUp } from '../../../src/match/aussie/words/reportFacts';
 import { parseSwaps } from '../../../src/match/aussie/inputs';
@@ -130,10 +130,12 @@ describe('a goal', () => {
         const { l, cam } = x;
         cam.see(s, stage.lastBall, stage.cutAt);
         if (!p?.star && (!x.up || s.tick > x.up.tick + 40)) continue;
-        const on = (at: { x: number; y: number }) => toScreen(l, cam.view(1), toWorld(at.x, at.y));
+        const w = cam.frame(1, stage.lastBall);
+        const k = l.field.w / w.w;
+        const on = (at: { x: number; y: number }) => toScreen(l, { x: w.x + w.w / 2, y: w.y + w.h / 2 }, toWorld(at.x, at.y), l.view.w / w.w - 1);
         const body = (id: number): Rect => {
           const f = on(s.men[id]!.at);
-          return { x: f.x - FIGURE_HALF * l.artPx, y: f.y - FIGURE_PX * l.artPx, w: 2 * FIGURE_HALF * l.artPx, h: FIGURE_PX * l.artPx };
+          return { x: f.x - FIGURE_HALF * k, y: f.y - FIGURE_PX * k, w: 2 * FIGURE_HALF * k, h: FIGURE_PX * k };
         };
         if (p?.star) x.up = { tick: s.tick, man: p.man!, at: wordSpot(l, x.size, wayToStar(l, on(s.men[p.man!]!.at), on(runsTo(s.men[p.man!]!)), on(p.at)), s.men.filter((m) => m.id !== p.man).map((m) => body(m.id))) };
         expect(share(body(x.up!.man), x.up!.at), `${x.name} tick ${s.tick}`).toBeLessThanOrEqual(0.15);

@@ -4,7 +4,7 @@
 // page still answering. The clubs and the weather are all it is told: the same fixture is the same picture.
 import { PixelBuffer } from '../../../../art/pixel';
 import type { Chunk, PaintedVenue, VenueOptions } from '../contracts';
-import { BEHIND_POST_H, GOAL_POST_H, GROUND, type Rect } from '../layout';
+import { BEHIND_POST_H, GOAL_POST_H, PAINTED, type Rect } from '../layout';
 import { VenueCanvas } from './canvas';
 import { carShade, paintCar } from './cars';
 import { crowdAtlas } from './crowd';
@@ -32,7 +32,7 @@ const ROWS = 8;
 /** What goes over the crowd on the far side and under every man: roofs, awnings. */
 export const OVER_DEPTH = -8500;
 const OVER: Rect = { x: 340, y: -40, w: 700, h: 560 };
-const FRONT: Rect = { x: GROUND.x, y: 200, w: GROUND.w, h: GROUND.y + GROUND.h - 200 };
+const FRONT: Rect = { x: PAINTED.x, y: 200, w: PAINTED.w, h: PAINTED.y + PAINTED.h - 200 };
 
 /**
  * One tile of a layer, trimmed to what is painted; null when nothing is. Each runs a pixel into the next,
@@ -116,11 +116,11 @@ export function* venueJobs(o: VenueOptions): Generator<void, PaintedVenue> {
   yield;
   const people = seats(home, away);
   yield;
-  const wood = groves(GROUND, (x, y) => hillKept(x, y) || parked(far, x, y, 2.4) || parked(near, x, y, 1.6) || people.some((p) => Math.hypot(p.at.x - x, p.at.y - y) < 1.8));
+  const wood = groves(PAINTED, (x, y) => hillKept(x, y) || parked(far, x, y, 2.4) || parked(near, x, y, 1.6) || people.some((p) => Math.hypot(p.at.x - x, p.at.y - y) < 1.8));
   yield;
 
   // Where the sun does not get.
-  const mask = new ShadeMask(GROUND, lookOf(weather).sun);
+  const mask = new ShadeMask(PAINTED, lookOf(weather).sun);
   for (const p of POSTS) mask.pole(p.x, p.y, p.tall ? GOAL_POST_H : BEHIND_POST_H, 3);
   standShade(mask); roomsShade(mask); fixtureShade(mask); boardShade(mask);
   for (const c of [...far, ...near, ...road]) carShade(mask, c);
@@ -134,9 +134,9 @@ export function* venueJobs(o: VenueOptions): Generator<void, PaintedVenue> {
   tiles();
   yield;
 
-  const back = new VenueCanvas(GROUND);
+  const back = new VenueCanvas(PAINTED);
   const mow = turfPainter(back, o, mask, siteGround(weather));
-  for (let y = 0; y < GROUND.h; y += ROWS) { mow(y, y + ROWS); yield; }
+  for (let y = 0; y < PAINTED.h; y += ROWS) { mow(y, y + ROWS); yield; }
   for (let i = 0; i < 5; i++) { paintHill(back, weather, i, 5); yield; }
 
   // Whatever stands on the far side, from the back of the picture to the front.
@@ -218,7 +218,7 @@ export function paintVenue(o: VenueOptions): PaintedVenue {
 }
 
 /** How many jobs there are, near enough, for a loading bar: some weather is a coat of light over the lot. */
-const JOBS = { fine: 174, dusk: 222, rain: 222 } as const;
+const JOBS = { fine: 266, dusk: 329, rain: 329 } as const;
 
 /** How long it works before it lets the page have a turn, ms. Every turn costs a whole picture of the curtain, so a turn after each small job is most of the wait. */
 const STINT = 26;

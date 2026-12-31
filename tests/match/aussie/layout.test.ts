@@ -56,7 +56,9 @@ describe('the screen', () => {
       expect(toScreen(l, cam, { x: r.x, y: r.y }, lean).x).toBeCloseTo(l.field.x, 6);
       expect(toScreen(l, cam, { x: r.x, y: r.y }, lean).y).toBeCloseTo(l.field.y, 6);
     }
-    expect(snapPx(l, 10.26) * l.zoom).toBe(Math.round(10.26 * l.zoom));
+    expect(snapPx(l.zoom, 10.26) * l.zoom).toBe(Math.round(10.26 * l.zoom));
+    // On the move there is no grid to be on.
+    expect(snapPx(0, 10.26)).toBe(10.26);
     expect(clampLabel({ x: 0, y: 0, w: 100, h: 50 }, { x: 99, y: -4 }, 20, 10)).toEqual({ x: 90, y: 5 });
   });
 
