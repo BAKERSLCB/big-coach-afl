@@ -345,17 +345,38 @@ The target is 70 to 75%. This is the first time it has been measured, and **noth
 
 Points for and points against rise in all three blocks, as they did in A1. Still a gamble and not a free upgrade.
 
-**The calls**, a check on far fewer matches than they were tuned on, and not a new tuning:
+**The calls, made about twice as strong.** Leon's choice on 30 December: "about twice as strong, so coaching feels like it matters", and a bad call
+hurts more too. All of it is what the men do. Before and after on the same fresh seeds, 95%, change against no call:
 
-| Call | Match | Matches | Margin | Won |
+| Call | When | Before | Now |
+|---|---|---|---|
+| **Go long**, all match | A tall with 23 over his man (1500 matches each) | +2.2 ± 1.1 points | **+5.5 ± 1.2** |
+| | A tall 9 under (1500) | −2.3 ± 1.2 points | **−4.8 ± 1.1** |
+| **Slow it down** | 1 to 24 up, 240 s to go | +2.3 ± 1.0 wins in 100 | **+4.3 ± 0.9** |
+| | 1 to 24 up, 100 s to go | +3.0 ± 0.7 | **+4.5 ± 0.6** |
+| | 1 to 24 down, 240 s to go | −3.3 ± 1.0 | **−6.4 ± 0.9** |
+| **Extra back** | "He's hot", a tall with 18 (251 moments) | +0.2 ± 1.3 points | **+1.4 ± 1.4** |
+| | "He's hot", a tall with 23 (275 moments) | +0.2 ± 1.3 points | **+1.5 ± 1.3** |
+| | 1 to 24 up, 240 s to go | +3.3 ± 1.0 wins in 100 | +3.2 ± 1.0 |
+| | 1 to 24 up, 100 s to go | +1.4 ± 0.7 | **+2.4 ± 0.7** |
+| | 1 to 24 down, 240 s to go | −0.5 ± 1.0 | **−4.0 ± 1.0** |
+
+- With a lead the 240 s and 100 s rows are 12,000 readings of level sides; the two counts of Go long are on different seeds (`call.tell` was brought down from 4 to 3 between them).
+- **Extra back is no stronger to protect a lead with four or five minutes left**, though it costs more. A version whose spare man at the other end was
+  slower off the mark did double it (+6.2 ± 0.8), but it also won 6.9 ± 2.2 more in 100 left on all match with level sides, which is a free upgrade and not a call. It was put back.
+- All match with level sides nothing pays: Go long −1.5 ± 0.7 points, Slow it down −0.7 ± 0.6, Extra back −0.2 ± 0.6.
+- Following every light in Coolibah Flat v Mallee Towers is worth nothing that can be measured (−0.7 ± 1.1 points a match over 1000, and −0.9 ± 1.1 before). "Stop them" (`suits.run`) still does not pay.
+- The numbers under 30 December below are from the one-quarter match and the weaker calls.
+
+What the buttons say against the ground, 400 to 500 matches:
+
+| Aerial over his man | Go long | Button | Extra back | Button |
 |---|---|---|---|---|
-| **Go long**, all match | Mallee Towers v Coolibah Flat, a tall with 23 | 300 | +1.7 ± 2.5 | +8.2 ± 7.5 |
-| **Extra back**, all match | Bay Sprinters v Foundry West, against a tall with 18 | 150 | −0.4 ± 3.7 | +4.3 ± 11.9 |
-| **Extra back**, 1 to 24 up, 240 s to go | Level sides | 133 | +2.5 ± 2.4 | +10.2 ± 10.1 |
-| **Slow it down**, 1 to 24 up, 240 s to go | Level sides | 133 | −0.2 ± 2.3 | −0.4 ± 10.0 |
-
-Nothing here disagrees with the longer counts below. Go long's wins and Extra back's with a lead are only just clear of luck, and the other two are inside it. The buttons still quote the ground: Go long's says 42% to 51%, and he marked 43% and 49%.
-Extra back's says 41% to 20%, and it was 43% and 20%. `--left` counts to the last siren, not the end of the quarter.
+| 23 | 46% | 47% | 25% | 20% |
+| 18 | 47% | 45% | 21% | 20% |
+| 3 | 33% | 31% | | |
+| 0 | 27% | 28% | 13% | 14% |
+| −9 | 23% | 20% | 13% | 12% |
 
 ## Readings, 30 December 2026
 
