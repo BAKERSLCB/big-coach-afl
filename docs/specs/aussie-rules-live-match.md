@@ -334,7 +334,7 @@ a look at them and came back.
 | How often | At 844 × 390 on a sharp screen, a little under half of all set shots, and seven in ten of the ones from 45 m and more. On a screen with two canvas px to a CSS px, one in five to one in seven |
 | While he lines up and kicks | Dead still, for the 10 seconds more that Slow it down gives him as well. It moves again only for a ball going wide of it, or to keep him in as he follows through |
 | When it eases in | 0.6 seconds after the ball is through or wide, over 1.2, on whatever play or the goal wants. If somebody marks it short, at once |
-| At a siren | He has his kick, in the same picture. Then the one underneath goes to the middle for the break, and this one lets go of it |
+| At a siren | He has his kick, in the same picture, and the big word for it keeps off him, the goals and his card. Then the one underneath goes to the middle for the break, and this one lets go of it |
 | Reduced motion | A cut there and a cut back |
 | What is not in it | A kick for goal on the run. There is no telling it is coming, so the picture would have to jump back as it left the boot, in the middle of play |
 

@@ -9,6 +9,7 @@ import type { Spot } from '../../../src/match/aussie/view/contracts';
 import { aussieLayout, BEHIND_POST_H, corners, FIGURE_HALF, FIGURE_PX, GOAL_POST_H, insideRect, NO_INSETS, PAINTED, toScreen, type AussieLayout, type Insets, type Rect, type Viewport } from '../../../src/match/aussie/view/layout';
 import { toWorld } from '../../../src/match/aussie/view/project';
 import { LOOK, shotCardAt, shotPicture } from '../../../src/match/aussie/view/shotPicture';
+import { shotRoom, wordSpot } from '../../../src/match/aussie/view/hud/popups';
 import { Stage } from '../../../src/match/aussie/view/stage';
 import { densityFor } from '../../../src/world/viewport';
 import { teams, ticksOf } from './match';
@@ -212,6 +213,33 @@ describe('a set shot with the siren going', { timeout: 30_000 }, () => {
 });
 
 const over = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+describe('the word for a siren while somebody has his kick', { timeout: 30_000 }, () => {
+  it('is on neither him nor the goals he is looking at, nor his card or the buttons', () => {
+    const wrong: string[] = [];
+    let n = 0;
+    for (const seed of SEEDS) for (const t of takes(seed)) for (const l of HELD) film(l, t, (window, { s }) => {
+      const p = s.events.find((e) => e.kind === 'time');
+      if (!p || !s.shot) return;
+      n++;
+      const f = { layout: l, window };
+      const k = l.field.w / window.w;
+      const [him, foot] = [toWorld(s.men[s.shot.by]!.at.x, s.men[s.shot.by]!.at.y), toWorld(t.way > 0 ? LENGTH : 0, CENTRE.y)];
+      const [boots, goals] = [onPage(l, window, him.x, him.y), onPage(l, window, foot.x, foot.y)];
+      const body: Rect = { x: boots.x - FIGURE_HALF * k, y: boots.y - FIGURE_PX * k, w: 2 * FIGURE_HALF * k, h: FIGURE_PX * k };
+      // As big as hud.css can make it.
+      const font = l.orientation === 'portrait' ? Math.min(66, 0.12 * l.vp.w) : Math.min(66, Math.max(40, 0.15 * l.vp.h));
+      const word = wordSpot(l, { w: Math.max(font * 3.3, 180), h: font + 38 }, [body], [], shotRoom(f, s));
+      const card = shotCardAt(l, s);
+      const mouth: Rect = { x: goals.x - 32 * k, y: goals.y - 30 * k, w: 64 * k, h: 40 * k };
+      for (const [what, r] of [['him', body], ['the goals', mouth], ...(card ? [['his card', card] as const] : []), ...corners(l).map((c) => ['a button', c] as const)] as const) {
+        if (over(word, r) > 0.02 * r.w * r.h) wrong.push(`${nameOf(l)}: seed ${seed}, tick ${s.tick}: on ${what}, ${Math.round((100 * over(word, r)) / (r.w * r.h))}%`);
+      }
+    });
+    expect(n).toBeGreaterThan(40);
+    expect(wrong).toEqual([]);
+  });
+});
 
 describe('a set shot, with the card up', { timeout: 15000 }, () => {
   it.each([1, 3, 45])('never has him under anything, nor the goals under the card, from the walk back to the kick: seed %i', (seed) => {

@@ -9,10 +9,10 @@ import { el } from '../../../../ui/dom';
 import { breakName } from '../../clock';
 import { saidMetres, type Side } from '../../ground';
 import { AUSSIE } from '../../knobs';
-import { points, type AussieEvent, type Line, type ManView } from '../../snapshot';
+import { points, type AussieEvent, type AussieSnapshot, type Line, type ManView } from '../../snapshot';
 import type { HudFrame } from '../contracts';
-import { FIGURE_HALF, FIGURE_PX, type AussieLayout, type Rect } from '../layout';
-import { LOOK } from '../shotPicture';
+import { corners, FIGURE_HALF, FIGURE_PX, type AussieLayout, type Rect } from '../layout';
+import { LOOK, shotCardAt, sticks } from '../shotPicture';
 import { onPage, put, sheetOf, some, ticksIn, wear, type Teams } from './host';
 
 export interface Popup {
@@ -142,6 +142,8 @@ const STAR_RUNS = 1.1;
 /** He runs about: a word nearer than this to where he should be costs this much for each px nearer. */
 const WIDE = 60;
 const CLOSE = 45;
+/** The places down the middle, as shares of the way from the top one to the foot. */
+const DOWN = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9] as const;
 
 const apart = (a: Rect, b: Rect): number => Math.hypot(Math.max(0, b.x - a.x - a.w, a.x - b.x - b.w), Math.max(0, b.y - a.y - a.h, a.y - b.y - b.h));
 const overlap = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -149,8 +151,9 @@ const overlap = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x + a.w, b.
 /**
  * Where a big word goes, CSS px: under the caller's line or over the corners at the foot, in the middle for
  * choice, or to one side. `about`: what it must not lie on, all the places that will be while it is up. `men`: the rest of them.
+ * `taken`: with a kick to come there is a good deal more to keep off (`shotRoom`), so it may go anywhere down the middle as well.
  */
-export function wordSpot(l: AussieLayout, size: { w: number; h: number }, about: readonly Rect[], men: readonly Rect[]): Rect {
+export function wordSpot(l: AussieLayout, size: { w: number; h: number }, about: readonly Rect[], men: readonly Rect[], taken: readonly Rect[] = []): Rect {
   const { clear } = l;
   // Upright the caller's line hangs under the chip, and takes two rows when it has to.
   const high = l.ticker.y + l.ticker.h + GAP + (l.orientation === 'portrait' ? UPRIGHT_ROWS : 0);
@@ -161,10 +164,21 @@ export function wordSpot(l: AussieLayout, size: { w: number; h: number }, about:
     [middle, high], [middle, foot],
     [clear.x + GAP, high], [Math.min(right, l.dock.x - GAP - size.w), high],
     [clear.x + GAP, l.map.y - GAP - size.h], [right, l.boardButton.y - GAP - size.h],
+    ...(taken.length ? DOWN.map((u): [number, number] => [middle, high + (foot - high) * u]) : []),
   ];
   const close = (r: Rect): number => Math.max(0, ...about.map((b) => WIDE - apart(r, b)));
-  const cost = (r: Rect): number => about.reduce((n, b) => n + overlap(r, b) * 20, 0) + close(r) * CLOSE + MAN_COSTS * men.filter((m) => overlap(r, m) > 0).length + ASIDE * (Math.abs(r.x - middle) > 1 ? 1 : 0);
+  const cost = (r: Rect): number => [...about, ...taken].reduce((n, b) => n + overlap(r, b) * 20, 0) + close(r) * CLOSE + MAN_COSTS * men.filter((m) => overlap(r, m) > 0).length + ASIDE * (Math.abs(r.x - middle) > 1 ? 1 : 0);
   return at.map(([x, y]): Rect => ({ x: Math.max(clear.x, x), y, w: size.w, h: size.h })).reduce((a, b) => (cost(b) < cost(a) ? b : a));
+}
+/** The siren goes and somebody still has his kick, or it is on its way: the big posts he is kicking at, his card, and everything that has a corner already, CSS px. Nobody has one: nothing. */
+export function shotRoom(f: Pick<HudFrame, 'layout' | 'window'>, s: AussieSnapshot): Rect[] {
+  const by = s.shot?.by ?? (s.ball.kind === 'air' && s.ball.what === 'shot' ? s.ball.by : null);
+  if (by === null) return [];
+  const { layout: l, window: w } = f;
+  const k = l.field.w / w.w;
+  const g = sticks(s.attack[s.men[by]!.side]);
+  const card = shotCardAt(l, s);
+  return [{ x: l.field.x + (g.x - w.x) * k, y: l.field.y + (g.y - w.y) * k, w: g.w * k, h: g.h * k }, ...(card ? [card] : []), ...corners(l)];
 }
 /** Air the picture leaves round the goals while they are what it is about, CSS px: to a side, over them, under them. */
 const POSTS_IN = { side: 70, over: 130, under: 30 } as const;
@@ -219,14 +233,14 @@ export class PopupLayer {
   }
 
   /** What is up now, for whatever has to keep out of the way of it. */
-  sync(events: readonly AussieEvent[], f: HudFrame, speed: number, on: readonly ManView[]): Popup | null {
+  sync(events: readonly AussieEvent[], f: HudFrame, speed: number, s: AussieSnapshot): Popup | null {
     const p = popupAt(events, f.time, this.teams, this.mine, speed);
     const key = p ? `${p.tick}:${p.text}` : '';
     if (key !== this.key) {
       this.key = key;
       this.big.hidden = !p || p.size === 'tag';
       this.tag.hidden = p?.size !== 'tag';
-      if (p) this.write(p, f, speed, on);
+      if (p) this.write(p, f, speed, s);
     }
     if (p?.size === 'tag') {
       const at = p.man === null ? null : f.whereIs(p.man);
@@ -239,7 +253,7 @@ export class PopupLayer {
     return p;
   }
 
-  private write(p: Popup, f: HudFrame, speed: number, on: readonly ManView[]): void {
+  private write(p: Popup, f: HudFrame, speed: number, s: AussieSnapshot): void {
     const node = p.size === 'tag' ? this.tag : this.big;
     node.dataset.tone = p.tone;
     node.dataset.size = p.size;
@@ -265,9 +279,9 @@ export class PopupLayer {
     const him = p.man === null ? null : f.whereIs(p.man);
     const at = onPage(f, p.at);
     const boots = him ? { x: him.x, y: him.y + FIGURE_PX * k } : onPage(f, p.star ?? p.at);
-    const m = p.man === null ? undefined : on[p.man];
+    const m = p.man === null ? undefined : s.men[p.man];
     const [now, soon] = m ? [onPage(f, m.at), onPage(f, runsTo(m))] : [boots, boots];
     const about = p.star ? wayToStar(l, boots, { x: boots.x + soon.x - now.x, y: boots.y + soon.y - now.y }, at) : p.tall ? [{ x: at.x - TAG_ROOM / 2, y: onPage(f, p.at, p.tall).y - GAP, w: TAG_ROOM, h: at.y - onPage(f, p.at, p.tall).y + 2 * GAP }] : [];
-    put(this.big, { ...wordSpot(l, size, about, men) });
+    put(this.big, { ...wordSpot(l, size, about, men, p.man === null ? shotRoom(f, s) : []) });
   }
 }

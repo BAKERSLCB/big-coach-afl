@@ -123,7 +123,7 @@ export class Hud {
     this.root.toggleAttribute('data-resting', resting);
     this.banner.sync(log, f.time, r.speed, asking || over || resting || s.shot !== null || (this.calls?.telling ?? false));
     this.slip?.sync(log, f.time, r.speed, asking || over || resting || s.shot !== null);
-    const up = this.words.sync(log, f, r.speed, s.men);
+    const up = this.words.sync(log, f, r.speed, s);
     this.tags.sync(s, f, busy || (up !== null && up.size !== 'tag'));
     this.calls?.sync(s, f, over);
     this.button?.sync(this.host.pending(), over && this.final.away);
