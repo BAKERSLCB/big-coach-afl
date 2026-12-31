@@ -55,10 +55,10 @@ const go = (m: Man, to: Vec, pace: number, opts: SteerOpts = {}): void => {
   arrive(m.body, to, TICK_S, { ...opts, maxSpeed: m.body.maxSpeed * pace });
 };
 
-/** Seconds before he reads a kick off the boot. A man sent back is only watching the ball, and when a side goes long the man on their target knows where it is going as well as anybody. */
+/** Seconds before he reads a kick off the boot. A man with nobody to mind is only watching the ball, and when a side goes long the man on their target knows where it is going as well as anybody. */
 function readsIn(st: AussieState, m: Man): number {
   const them = otherSide(m.side);
-  return extraBack(st, m.side) === m.id || (goingLong(st, them) && opponentOf(st, m) === bigTarget(st, them)) ? AUSSIE.call.jump : AUSSIE.shape.react + readOf(m);
+  return isLoose(st, m) || (goingLong(st, them) && opponentOf(st, m) === bigTarget(st, them)) ? AUSSIE.call.jump : AUSSIE.shape.react + readOf(m);
 }
 
 /**
@@ -79,7 +79,7 @@ export function packFor(st: AussieState, b: Flight): Pack {
   // His own man is beaten to it: the next one across has to come. Otherwise it is whoever has a run at it, the spare man first.
   const rest = men.filter((m) => !up.includes(m) && gets(m) && (gets(them) || m.side !== b.side));
   // Extra back: the free man goes up for anything coming in, whoever it is for. So does the one he left, at our end.
-  const wall = b.target === null || b.side === null || dist(b.to, goalOf(b.side, st.ends)) > AUSSIE.call.deep ? undefined : men.find((m) => m.side !== b.side && isLoose(st, m) && !up.includes(m) && off(m) <= m.body.maxSpeed * (secs - readsIn(st, m)));
+  const wall = b.target === null || b.side === null || dist(b.to, goalOf(b.side, st.ends)) > AUSSIE.call.deep ? undefined : men.find((m) => m.side !== b.side && isLoose(st, m) && !up.includes(m) && off(m) <= m.body.maxSpeed * (secs - AUSSIE.call.jump));
   const eager = (m: Man): number => off(m) - (st.spare[m.side]?.man === m.id || extraBack(st, m.side) === m.id ? 6 : 0) - (isTall(m) ? 3 : 0);
   const [extra] = rest.sort((a, z) => eager(a) - eager(z) || a.id - z.id);
   if (wall) up.push(wall);
